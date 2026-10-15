@@ -8,6 +8,7 @@ class CustomTextField extends StatelessWidget {
   final bool showForgotLink;
   final VoidCallback? onToggleVisibility;
   final TextInputType keyboardType;
+  final TextEditingController? controller;
   final String? Function(String?)? validator;
 
   const CustomTextField({
@@ -19,6 +20,7 @@ class CustomTextField extends StatelessWidget {
     this.showForgotLink = false,
     this.onToggleVisibility,
     this.keyboardType = TextInputType.text,
+    this.controller,
     this.validator,
   });
 
@@ -50,12 +52,16 @@ class CustomTextField extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         TextFormField(
+          controller: controller,
           keyboardType: keyboardType,
           obscureText: obscureText,
           validator: validator,
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: textGrey.withOpacity(0.7), fontSize: 15),
+            hintStyle: TextStyle(
+              color: textGrey.withValues(alpha: 0.7),
+              fontSize: 15,
+            ),
             prefixIcon: Icon(icon, color: textGrey, size: 20),
             suffixIcon: onToggleVisibility != null
                 ? IconButton(

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../services/auth_service.dart';
 import '../../shared/widgets/widgets.dart';
+import 'verify_email_view.dart';
 
 class RegisterView extends StatefulWidget {
   const RegisterView({super.key});
@@ -9,12 +11,31 @@ class RegisterView extends StatefulWidget {
 }
 
 class _RegisterViewState extends State<RegisterView> {
+  final _authService = AuthService();
+
   bool isClientMode = true;
+  bool _isLoading = false;
   
   // estados formularios
   bool _acceptTerms = false;
   bool _obscurePassword = true;
   String? _selectedSpecialty;
+
+  // Controladores Formulario Cliente
+  final _clientNameController = TextEditingController();
+  final _clientEmailController = TextEditingController();
+  final _clientPhoneController = TextEditingController();
+  final _clientCityController = TextEditingController();
+  final _clientPasswordController = TextEditingController();
+
+  // Controladores Formulario Sastre / Taller
+  final _tailorNameController = TextEditingController();
+  final _tailorTallerNameController = TextEditingController();
+  final _tailorAddressController = TextEditingController();
+  final _tailorPhoneController = TextEditingController();
+  final _tailorExperienceController = TextEditingController();
+  final _tailorEmailController = TextEditingController();
+  final _tailorPasswordController = TextEditingController();
   
   // llaves para validación
   final _clientFormKey = GlobalKey<FormState>();
@@ -23,6 +44,24 @@ class _RegisterViewState extends State<RegisterView> {
   final Color primaryGreen = const Color(0xFF1A4331);
   final Color textGrey = const Color(0xFF64748B);
   final Color bgColor = const Color(0xFFF8FAFC);
+
+  @override
+  void dispose() {
+    _clientNameController.dispose();
+    _clientEmailController.dispose();
+    _clientPhoneController.dispose();
+    _clientCityController.dispose();
+    _clientPasswordController.dispose();
+
+    _tailorNameController.dispose();
+    _tailorTallerNameController.dispose();
+    _tailorAddressController.dispose();
+    _tailorPhoneController.dispose();
+    _tailorExperienceController.dispose();
+    _tailorEmailController.dispose();
+    _tailorPasswordController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -129,40 +168,45 @@ class _RegisterViewState extends State<RegisterView> {
       child: Column(
         children: [
           CustomTextField(
+            controller: _clientNameController,
             label: 'NOMBRE COMPLETO', 
             hint: 'Ej. Camila Morales', 
             icon: Icons.badge_outlined,
-            validator: (value) => value == null || value.isEmpty ? 'Requerido' : null,
+            validator: (value) => value == null || value.trim().isEmpty ? 'Requerido' : null,
           ),
           const SizedBox(height: 20),
           CustomTextField(
+            controller: _clientEmailController,
             label: 'CORREO ELECTRÓNICO', 
             hint: 'ejemplo@correo.com', 
             icon: Icons.mail_outline, 
             keyboardType: TextInputType.emailAddress,
             validator: (value) {
-              if (value == null || value.isEmpty) return 'Requerido';
+              if (value == null || value.trim().isEmpty) return 'Requerido';
               if (!value.contains('@')) return 'Correo inválido';
               return null;
             },
           ),
           const SizedBox(height: 20),
           CustomTextField(
+            controller: _clientPhoneController,
             label: 'TELÉFONO MÓVIL (WHATSAPP)', 
             hint: '+57 300 123 4567', 
             icon: Icons.phone_outlined, 
             keyboardType: TextInputType.phone,
-            validator: (value) => value == null || value.isEmpty ? 'Requerido' : null,
+            validator: (value) => value == null || value.trim().isEmpty ? 'Requerido' : null,
           ),
           const SizedBox(height: 20),
           CustomTextField(
+            controller: _clientCityController,
             label: 'CIUDAD O DIRECCIÓN', 
             hint: 'Ej. Valledupar, Colombia', 
             icon: Icons.location_on_outlined,
-            validator: (value) => value == null || value.isEmpty ? 'Requerido' : null,
+            validator: (value) => value == null || value.trim().isEmpty ? 'Requerido' : null,
           ),
           const SizedBox(height: 20),
           CustomTextField(
+            controller: _clientPasswordController,
             label: 'CREAR CONTRASEÑA', 
             hint: 'Mínimo 8 caracteres', 
             icon: Icons.lock_outline,
@@ -196,16 +240,60 @@ class _RegisterViewState extends State<RegisterView> {
           ),
           const SizedBox(height: 24),
           PrimaryButton(
-            text: 'REGISTRARME COMO CLIENTE',
-            onPressed: () {
-              if (_clientFormKey.currentState!.validate() && _acceptTerms) {
-                //TODO hacer conexion a la base
-              } else if (!_acceptTerms) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Debes aceptar los términos y condiciones')),
-                );
-              }
-            },
+            text: _isLoading ? 'CREANDO CUENTA...' : 'REGISTRARME COMO CLIENTE',
+            onPressed: _isLoading
+                ? () {}
+                : () async {
+                    if (!_clientFormKey.currentState!.validate()) return;
+                    if (!_acceptTerms) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Debes aceptar los términos y condiciones'),
+                          backgroundColor: Color(0xFFEF4444),
+                        ),
+                      );
+                      return;
+                    }
+
+                    final messenger = ScaffoldMessenger.of(context);
+                    final navigator = Navigator.of(context);
+                    setState(() => _isLoading = true);
+
+                    try {
+                      await _authService.signUpClient(
+                        email: _clientEmailController.text,
+                        password: _clientPasswordController.text,
+                        fullName: _clientNameController.text,
+                        phone: _clientPhoneController.text,
+                        city: _clientCityController.text,
+                      );
+
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text('¡Cuenta de cliente creada exitosamente!'),
+                          backgroundColor: Color(0xFF10B981),
+                        ),
+                      );
+
+                      navigator.push(
+                        MaterialPageRoute(
+                          builder: (_) => const VerifyEmailView(),
+                        ),
+                      );
+                    } catch (error) {
+                      final errorMsg = AuthService.getReadableErrorMessage(error);
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(errorMsg),
+                          backgroundColor: const Color(0xFFEF4444),
+                        ),
+                      );
+                    } finally {
+                      if (mounted) {
+                        setState(() => _isLoading = false);
+                      }
+                    }
+                  },
           ),
           _buildFooterLogin(),
         ],
@@ -220,17 +308,19 @@ class _RegisterViewState extends State<RegisterView> {
       child: Column(
         children: [
           CustomTextField(
+            controller: _tailorNameController,
             label: 'NOMBRE DEL MAESTRO / SASTRE', 
             hint: 'Ej. Manuel Antonio Gómez', 
             icon: Icons.person_outline,
-            validator: (value) => value == null || value.isEmpty ? 'Requerido' : null,
+            validator: (value) => value == null || value.trim().isEmpty ? 'Requerido' : null,
           ),
           const SizedBox(height: 20),
           CustomTextField(
+            controller: _tailorTallerNameController,
             label: 'NOMBRE DEL TALLER O SASTRERÍA', 
             hint: 'Ej. El Taller de Don Manuel', 
             icon: Icons.storefront_outlined,
-            validator: (value) => value == null || value.isEmpty ? 'Requerido' : null,
+            validator: (value) => value == null || value.trim().isEmpty ? 'Requerido' : null,
           ),
           const SizedBox(height: 20),
           
@@ -243,10 +333,11 @@ class _RegisterViewState extends State<RegisterView> {
           const SizedBox(height: 20),
           
           CustomTextField(
+            controller: _tailorAddressController,
             label: 'DIRECCIÓN DEL LOCAL / TALLER', 
             hint: 'Calle 12 # 8-45, Valledupar', 
             icon: Icons.location_on_outlined,
-            validator: (value) => value == null || value.isEmpty ? 'Requerido' : null,
+            validator: (value) => value == null || value.trim().isEmpty ? 'Requerido' : null,
           ),
           const SizedBox(height: 20),
           Row(
@@ -254,39 +345,43 @@ class _RegisterViewState extends State<RegisterView> {
             children: [
               Expanded(
                 child: CustomTextField(
+                  controller: _tailorPhoneController,
                   label: 'WHATSAPP TALLER', 
                   hint: '+57 300 123 4567', 
                   icon: Icons.phone_outlined, 
                   keyboardType: TextInputType.phone,
-                  validator: (value) => value == null || value.isEmpty ? 'Requerido' : null,
+                  validator: (value) => value == null || value.trim().isEmpty ? 'Requerido' : null,
                 ),
               ),
               const SizedBox(width: 16),
               Expanded(
                 child: CustomTextField(
+                  controller: _tailorExperienceController,
                   label: 'AÑOS EXPERIENCIA', 
                   hint: 'Ej. 15', 
                   icon: Icons.workspace_premium_outlined, 
                   keyboardType: TextInputType.number,
-                  validator: (value) => value == null || value.isEmpty ? 'Requerido' : null,
+                  validator: (value) => value == null || value.trim().isEmpty ? 'Requerido' : null,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 20),
           CustomTextField(
+            controller: _tailorEmailController,
             label: 'CORREO ELECTRÓNICO', 
             hint: 'contacto@sasteriadonmanuel.com', 
             icon: Icons.alternate_email, 
             keyboardType: TextInputType.emailAddress,
             validator: (value) {
-              if (value == null || value.isEmpty) return 'Requerido';
+              if (value == null || value.trim().isEmpty) return 'Requerido';
               if (!value.contains('@')) return 'Correo inválido';
               return null;
             },
           ),
           const SizedBox(height: 20),
           CustomTextField(
+            controller: _tailorPasswordController,
             label: 'CONTRASEÑA', 
             hint: 'Mínimo 8 caracteres', 
             icon: Icons.lock_outline,
@@ -296,16 +391,68 @@ class _RegisterViewState extends State<RegisterView> {
           ),
           const SizedBox(height: 32),
           PrimaryButton(
-            text: 'REGISTRAR MI TALLER',
-            onPressed: () {
-              if (_tailorFormKey.currentState!.validate() && _selectedSpecialty != null) {
-                //TODO crear en la base
-              } else if (_selectedSpecialty == null) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Por favor selecciona una especialidad')),
-                );
-              }
-            },
+            text: _isLoading ? 'REGISTRANDO TALLER...' : 'REGISTRAR MI TALLER',
+            onPressed: _isLoading
+                ? () {}
+                : () async {
+                    if (!_tailorFormKey.currentState!.validate()) return;
+                    if (_selectedSpecialty == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Por favor selecciona una especialidad'),
+                          backgroundColor: Color(0xFFEF4444),
+                        ),
+                      );
+                      return;
+                    }
+
+                    final messenger = ScaffoldMessenger.of(context);
+                    final navigator = Navigator.of(context);
+                    setState(() => _isLoading = true);
+
+                    try {
+                      final yearsExp = int.tryParse(
+                            _tailorExperienceController.text.trim(),
+                          ) ??
+                          0;
+
+                      await _authService.signUpTailor(
+                        email: _tailorEmailController.text,
+                        password: _tailorPasswordController.text,
+                        fullName: _tailorNameController.text,
+                        tallerName: _tailorTallerNameController.text,
+                        specialty: _selectedSpecialty!,
+                        address: _tailorAddressController.text,
+                        phone: _tailorPhoneController.text,
+                        yearsExperience: yearsExp,
+                      );
+
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text('¡Taller y cuenta creados exitosamente!'),
+                          backgroundColor: Color(0xFF10B981),
+                        ),
+                      );
+
+                      navigator.push(
+                        MaterialPageRoute(
+                          builder: (_) => const VerifyEmailView(),
+                        ),
+                      );
+                    } catch (error) {
+                      final errorMsg = AuthService.getReadableErrorMessage(error);
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(errorMsg),
+                          backgroundColor: const Color(0xFFEF4444),
+                        ),
+                      );
+                    } finally {
+                      if (mounted) {
+                        setState(() => _isLoading = false);
+                      }
+                    }
+                  },
           ),
           _buildFooterLogin(),
         ],

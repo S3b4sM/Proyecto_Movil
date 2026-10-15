@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../services/auth_service.dart';
 import '../../shared/widgets/widgets.dart';
+import '../client/client_main_view.dart';
 import 'widgets/auth_logo.dart';
 import 'register_view.dart';
 
@@ -11,10 +13,22 @@ class LoginView extends StatefulWidget {
 }
 
 class _LoginViewState extends State<LoginView> {
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _authService = AuthService();
+
   bool _obscurePassword = true;
+  bool _isLoading = false;
 
   final _formKey = GlobalKey<FormState>(); 
   final Color primaryGreen = const Color(0xFF1A4331);
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +45,7 @@ class _LoginViewState extends State<LoginView> {
                 borderRadius: BorderRadius.circular(24.0),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 25,
                     offset: const Offset(0, 10),
                   ),
@@ -66,6 +80,7 @@ class _LoginViewState extends State<LoginView> {
 
                     // campo correo
                     CustomTextField(
+                      controller: _emailController,
                       label: 'Correo electrónico',
                       hint: 'ejemplo@correo.com',
                       icon: Icons.mail_outline,
@@ -84,6 +99,7 @@ class _LoginViewState extends State<LoginView> {
 
                     // campo clave
                     CustomTextField(
+                      controller: _passwordController,
                       label: 'Contraseña',
                       hint: '••••••••',
                       icon: Icons.lock_outline,
@@ -105,12 +121,45 @@ class _LoginViewState extends State<LoginView> {
 
                     // btn login
                     PrimaryButton(
-                      text: 'Iniciar Sesión',
-                      onPressed: () {
-                        if (_formKey.currentState!.validate()) {
-                          //TODO enrutamiento
-                        }
-                      },
+                      text: _isLoading ? 'Iniciando sesión...' : 'Iniciar Sesión',
+                      onPressed: _isLoading
+                          ? () {}
+                          : () async {
+                              if (!_formKey.currentState!.validate()) return;
+
+                              final messenger = ScaffoldMessenger.of(context);
+                              final navigator = Navigator.of(context);
+                              setState(() => _isLoading = true);
+
+                              try {
+                                await _authService.signInWithEmail(
+                                  email: _emailController.text,
+                                  password: _passwordController.text,
+                                );
+
+                                // Redirección segura destruyendo el historial hacia ClientMainView
+                                navigator.pushAndRemoveUntil(
+                                  MaterialPageRoute(
+                                    builder: (context) => const ClientMainView(),
+                                  ),
+                                  (route) => false,
+                                );
+                              } catch (error) {
+                                final errorMessage =
+                                    AuthService.getReadableErrorMessage(error);
+
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(errorMessage),
+                                    backgroundColor: const Color(0xFFEF4444),
+                                  ),
+                                );
+                              } finally {
+                                if (mounted) {
+                                  setState(() => _isLoading = false);
+                                }
+                              }
+                            },
                     ),
                     const SizedBox(height: 24),
 
