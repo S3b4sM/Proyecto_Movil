@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:modistapp/views/client/widgets/placeholder.dart';
+import 'home/client_home_view.dart';
 import 'map/client_map_view.dart';
+import 'orders/client_orders_view.dart';
+import 'chat/client_chat_view.dart';
+import 'profile/client_profile_view.dart';
 
 /// Controlador principal de la navegación para el rol de Cliente.
 /// Utiliza un [BottomNavigationBar] con 5 pestañas y un [IndexedStack]
@@ -10,7 +13,7 @@ class ClientMainView extends StatefulWidget {
 
   const ClientMainView({
     super.key,
-    this.initialIndex = 1, // Por defecto inicia en Mapa según la tarea
+    this.initialIndex = 0, // Inicia en la pestaña Inicio
   });
 
   @override
@@ -34,21 +37,21 @@ class _ClientMainViewState extends State<ClientMainView> {
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
-        children: [
+        children: const [
           // 0. Inicio
-          PlaceHolder(primaryGreen: primaryGreen, title: 'Inicio', icon: Icons.home_outlined, description: 'Explora novedades, sastres destacados y promociones.'),
+          ClientHomeView(),
 
           // 1. Mapa 
-          const ClientMapView(),
+          ClientMapView(),
 
           // 2. Pedidos
-          PlaceHolder(primaryGreen: primaryGreen, title: 'Mis Pedidos', icon: Icons.receipt_long_outlined, description: 'Consulta el estado y avance de tus prendas a medida.'),
+          ClientOrdersView(),
 
           // 3. Chat
-          PlaceHolder(primaryGreen: primaryGreen, title: 'Mensajes', icon: Icons.chat_bubble_outline, description: 'Comunícate directamente con tus sastres de confianza.'),
+          ClientChatView(),
 
           // 4. Perfil
-          PlaceHolder(primaryGreen: primaryGreen, title: 'Mi Perfil', icon: Icons.person_outline, description: 'Gestiona tus medidas anatómicas, direcciones y cuenta.'),
+          ClientProfileView(),
         ],
       ),
       bottomNavigationBar: Container(
