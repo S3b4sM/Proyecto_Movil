@@ -38,7 +38,7 @@ class _ClientMainViewState extends State<ClientMainView> {
           // 0. Inicio
           PlaceHolder(primaryGreen: primaryGreen, title: 'Inicio', icon: Icons.home_outlined, description: 'Explora novedades, sastres destacados y promociones.'),
 
-          // 1. Mapa (conectado a la vista del mapa)
+          // 1. Mapa 
           const ClientMapView(),
 
           // 2. Pedidos
