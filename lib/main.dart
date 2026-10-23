@@ -24,7 +24,10 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Modistapp',
       debugShowCheckedModeBanner: false,
-      home: const LoginView(), 
+      home: const LoginView(),
+      routes: {
+        '/login': (context) => const LoginView(),
+      },
     );
   }
 }
