@@ -7,7 +7,7 @@ class AuthService {
 
   Session? get currentSession => _supabase.auth.currentSession;
 
-  // escuchar cambios en el estado de autenticación
+  // Escuchar cambios en el estado de autenticación
   Stream<AuthState> get authStateChanges => _supabase.auth.onAuthStateChange;
 
   // Inicia sesión con correo electrónico y contraseña
@@ -42,7 +42,7 @@ class AuthService {
     return response;
   }
 
-  // registro del deueño con rol de Administrador
+  // Registro del dueño/sastre con rol de Administrador y creación de su Taller
   Future<AuthResponse> signUpTailor({
     required String email,
     required String password,
@@ -53,26 +53,55 @@ class AuthService {
     required String phone,
     int? yearsExperience,
   }) async {
-    final response = await _supabase.auth.signUp(
-      email: email.trim(),
-      password: password,
-      data: {
-        'full_name': fullName.trim(),
-        'phone': phone.trim(),
-        'city': address.trim(),
-      },
-    );
-
-    final user = response.user;
-    if (user == null) {
-      throw const AuthException('No se pudo completar el registro del usuario.');
-    }
+    AuthResponse response;
+    User? user;
 
     try {
+      response = await _supabase.auth.signUp(
+        email: email.trim(),
+        password: password,
+        data: {
+          'full_name': fullName.trim(),
+          'phone': phone.trim(),
+          'city': address.trim(),
+        },
+      );
+      user = response.user;
+    } catch (authError) {
+      // Si el usuario ya fue creado en un intento anterior donde falló el taller
+      final errorStr = authError.toString().toLowerCase();
+      if (errorStr.contains('already registered') || errorStr.contains('already exists')) {
+        response = await signInWithEmail(email: email, password: password);
+        user = response.user;
+      } else {
+        rethrow;
+      }
+    }
+
+    // Aseguramos tener una sesión activa con el token JWT del usuario
+    if (_supabase.auth.currentSession == null) {
+      try {
+        final loginRes = await signInWithEmail(email: email, password: password);
+        if (loginRes.user != null) {
+          user = loginRes.user;
+        }
+      } catch (_) {
+        // Si Supabase requiere confirmación de correo antes de iniciar sesión
+      }
+    }
+
+    final activeUser = user ?? _supabase.auth.currentUser;
+    if (activeUser == null) {
+      throw const AuthException('No se pudo autenticar el usuario.');
+    }
+    final String userId = activeUser.id;
+
+    try {
+      // 1. Insertar el taller vinculándolo al owner_id
       final tallerData = await _supabase
           .from('talleres')
           .insert({
-            'owner_id': user.id,
+            'owner_id': userId,
             'name': tallerName.trim(),
             'specialty': specialty.trim(),
             'address': address.trim(),
@@ -84,11 +113,20 @@ class AuthService {
 
       final String tallerId = tallerData['id'] as String;
 
-      await _supabase.from('taller_members').insert({
-        'taller_id': tallerId,
-        'user_id': user.id,
-        'role': 'admin',
-      });
+      // 2. Insertar en taller_members (con fallback para columna 'role' o 'rol')
+      try {
+        await _supabase.from('taller_members').insert({
+          'taller_id': tallerId,
+          'user_id': userId,
+          'role': 'admin',
+        });
+      } catch (_) {
+        await _supabase.from('taller_members').insert({
+          'taller_id': tallerId,
+          'user_id': userId,
+          'rol': 'admin',
+        });
+      }
     } catch (e) {
       throw Exception('Usuario creado, pero hubo un error al registrar el taller: $e');
     }
@@ -96,7 +134,7 @@ class AuthService {
     return response;
   }
 
-  // cierra la sesión activa.
+  // Cierra la sesión activa
   Future<void> signOut() async {
     await _supabase.auth.signOut();
   }

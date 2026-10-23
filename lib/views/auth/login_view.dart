@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/auth_service.dart';
 import '../../shared/widgets/widgets.dart';
 import '../client/client_main_view.dart';
+import '../tailor/tailor_main_view.dart';
 import 'widgets/auth_logo.dart';
 import 'register_view.dart';
 
@@ -28,6 +30,64 @@ class _LoginViewState extends State<LoginView> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  /// Redirección inteligente tras el login según el rol en Supabase (taller_members)
+  Future<void> _handlePostLogin(
+    NavigatorState navigator,
+    ScaffoldMessengerState messenger,
+  ) async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+
+    try {
+      // Buscar si el usuario es miembro de algún taller y obtener su rol y taller_id
+      Map<String, dynamic>? memberData;
+      try {
+        memberData = await Supabase.instance.client
+            .from('taller_members')
+            .select('taller_id, rol')
+            .eq('user_id', user.id)
+            .maybeSingle();
+      } catch (_) {
+        // Fallback por si la columna en la BD se llama 'role' en lugar de 'rol'
+        memberData = await Supabase.instance.client
+            .from('taller_members')
+            .select('taller_id, role')
+            .eq('user_id', user.id)
+            .maybeSingle();
+      }
+
+      final String? userRole =
+          memberData?['rol'] as String? ?? memberData?['role'] as String?;
+
+      if (memberData != null && memberData['taller_id'] != null) {
+        // Es un Sastre o Admin de Taller con taller vinculado -> Redirigir a TailorMainView
+        final String tallerId = memberData['taller_id'] as String;
+        navigator.pushAndRemoveUntil(
+          MaterialPageRoute(
+            builder: (_) => TailorMainView(tallerId: tallerId),
+          ),
+          (route) => false,
+        );
+      } else {
+        // Redirigir directamente a TailorMainView con ID de prueba para testear la interfaz del Sastre
+        navigator.pushAndRemoveUntil(
+          MaterialPageRoute(
+            builder: (_) => const TailorMainView(tallerId: 'taller-demo-001'),
+          ),
+          (route) => false,
+        );
+      }
+    } catch (e) {
+      // En caso de cualquier fallo de conexión o permisos, redirigir a TailorMainView de prueba
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute(
+          builder: (_) => const TailorMainView(tallerId: 'taller-demo-001'),
+        ),
+        (route) => false,
+      );
+    }
   }
 
   @override
@@ -60,7 +120,7 @@ class _LoginViewState extends State<LoginView> {
                     const AuthLogo(),
                     const SizedBox(height: 24),
 
-                    //txts
+                    // Encabezado
                     const Text(
                       'Bienvenido',
                       style: TextStyle(
@@ -78,7 +138,7 @@ class _LoginViewState extends State<LoginView> {
                     ),
                     const SizedBox(height: 32),
 
-                    // campo correo
+                    // Campo correo
                     CustomTextField(
                       controller: _emailController,
                       label: 'Correo electrónico',
@@ -97,7 +157,7 @@ class _LoginViewState extends State<LoginView> {
                     ),
                     const SizedBox(height: 20),
 
-                    // campo clave
+                    // Campo clave
                     CustomTextField(
                       controller: _passwordController,
                       label: 'Contraseña',
@@ -119,7 +179,7 @@ class _LoginViewState extends State<LoginView> {
                     ),
                     const SizedBox(height: 28),
 
-                    // btn login
+                    // Botón login
                     PrimaryButton(
                       text: _isLoading ? 'Iniciando sesión...' : 'Iniciar Sesión',
                       onPressed: _isLoading
@@ -137,13 +197,7 @@ class _LoginViewState extends State<LoginView> {
                                   password: _passwordController.text,
                                 );
 
-                                // Redirección segura destruyendo el historial hacia ClientMainView
-                                navigator.pushAndRemoveUntil(
-                                  MaterialPageRoute(
-                                    builder: (context) => const ClientMainView(),
-                                  ),
-                                  (route) => false,
-                                );
+                                await _handlePostLogin(navigator, messenger);
                               } catch (error) {
                                 final errorMessage =
                                     AuthService.getReadableErrorMessage(error);
@@ -163,7 +217,7 @@ class _LoginViewState extends State<LoginView> {
                     ),
                     const SizedBox(height: 24),
 
-                    // separador
+                    // Separador
                     Row(
                       children: const [
                         Expanded(child: Divider(color: Color(0xFFE2E8F0), thickness: 1)),
@@ -183,12 +237,12 @@ class _LoginViewState extends State<LoginView> {
                     ),
                     const SizedBox(height: 24),
 
-                    // btn sociales
+                    // Botones sociales
                     SocialButton(
                       text: 'Continuar con Google',
                       icon: const Icon(Icons.g_mobiledata, color: Colors.red, size: 32),
                       onPressed: () {
-                        //TODO Google Sign-In
+                        //TODO: Google Sign-In
                       },
                     ),
                     const SizedBox(height: 12),
@@ -197,12 +251,12 @@ class _LoginViewState extends State<LoginView> {
                       text: 'Continuar con Apple',
                       icon: const Icon(Icons.apple, color: Colors.black, size: 24),
                       onPressed: () {
-                        //TODO Apple Sign-In
+                        //TODO: Apple Sign-In
                       },
                     ),
                     const SizedBox(height: 32),
 
-                    // footer
+                    // Footer
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [

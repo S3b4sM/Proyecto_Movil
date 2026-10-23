@@ -12,7 +12,7 @@ class SpecialtyDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primaryGreen = const Color(0xFF1A4331);
+    const primaryGreen = Color(0xFF1A4331);
     final specialties = [
       'Trajes y Alta Sastrería a Medida',
       'Camisería y Pantalones',
@@ -24,16 +24,29 @@ class SpecialtyDropdown extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('ESPECIALIDAD DE CONFECCIÓN', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
+        const Text(
+          'ESPECIALIDAD DE CONFECCIÓN',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF1E293B),
+          ),
+        ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
-          value: value,
+          initialValue: value,
           icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF64748B)),
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.checkroom_outlined, color: Color(0xFF64748B), size: 20),
             contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: primaryGreen, width: 1.5)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: primaryGreen, width: 1.5),
+            ),
             filled: true,
             fillColor: Colors.white,
           ),
