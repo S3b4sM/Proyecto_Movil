@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'tailor_orders_dashboard_view.dart';
+import 'tailor_clients_view.dart';
+import 'tailor_profile_view.dart';
 
 class TailorMainView extends StatefulWidget {
   final String tallerId;
@@ -18,12 +20,13 @@ class _TailorMainViewState extends State<TailorMainView> {
 
   @override
   Widget build(BuildContext context) {
+    // Vistas asociadas a cada pestaña de la barra inferior
     final List<Widget> pages = [
-      TailorOrdersDashboardView(tallerId: widget.tallerId),
-      const Center(child: Text('Catálogo de Prendas')),
-      const Center(child: Text('Clientes y Medidas')),
-      const Center(child: Text('Chat de Clientes')),
-      const Center(child: Text('Ajustes del Taller')),
+      TailorOrdersDashboardView(tallerId: widget.tallerId), // 0: Inicio
+      TailorClientsView(tallerId: widget.tallerId),        // 1: Clientes (Módulo activo)
+      TailorOrdersDashboardView(tallerId: widget.tallerId), // 2: Pedidos (Gestión y botón de nuevo pedido)
+      const Center(child: Text('Chat con Clientes')),      // 3: Chat
+      TailorProfileView(tallerId: widget.tallerId),        // 4: Perfil / Mi Negocio
     ];
 
     return Scaffold(
@@ -52,21 +55,16 @@ class _TailorMainViewState extends State<TailorMainView> {
           },
           type: BottomNavigationBarType.fixed,
           backgroundColor: Colors.white,
-          selectedItemColor: const Color(0xFF1A4331), // Verde Esmeralda
+          selectedItemColor: const Color(0xFF1A4331), // Verde Esmeralda principal
           unselectedItemColor: Colors.grey.shade400,
-          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
-          unselectedLabelStyle: const TextStyle(fontSize: 12),
+          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11),
+          unselectedLabelStyle: const TextStyle(fontSize: 11),
           elevation: 0,
           items: const [
             BottomNavigationBarItem(
-              icon: Icon(Icons.dashboard_outlined),
-              activeIcon: Icon(Icons.dashboard),
-              label: 'Dashboard',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.checkroom_outlined),
-              activeIcon: Icon(Icons.checkroom),
-              label: 'Catálogo',
+              icon: Icon(Icons.home_outlined),
+              activeIcon: Icon(Icons.home),
+              label: 'Inicio',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.people_outline),
@@ -74,14 +72,19 @@ class _TailorMainViewState extends State<TailorMainView> {
               label: 'Clientes',
             ),
             BottomNavigationBarItem(
+              icon: Icon(Icons.assignment_outlined),
+              activeIcon: Icon(Icons.assignment),
+              label: 'Pedidos',
+            ),
+            BottomNavigationBarItem(
               icon: Icon(Icons.chat_bubble_outline),
               activeIcon: Icon(Icons.chat_bubble),
               label: 'Chat',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.storefront_outlined),
-              activeIcon: Icon(Icons.storefront),
-              label: 'Taller',
+              icon: Icon(Icons.person_outline),
+              activeIcon: Icon(Icons.person),
+              label: 'Perfil',
             ),
           ],
         ),

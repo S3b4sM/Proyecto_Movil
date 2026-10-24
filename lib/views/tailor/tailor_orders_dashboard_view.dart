@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'widgets/create_order_bottom_sheet.dart';
 
 class TailorOrdersDashboardView extends StatefulWidget {
   final String tallerId;
@@ -117,10 +118,31 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
     return _pedidos.where((p) => p['estado'] == _selectedFilter).toList();
   }
 
+  void _abrirModalCrearPedido() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => CreateOrderBottomSheet(
+        tallerId: widget.tallerId,
+        onOrderCreated: _fetchPedidos,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _abrirModalCrearPedido,
+        backgroundColor: const Color(0xFF1A4331),
+        icon: const Icon(Icons.add, color: Colors.white),
+        label: const Text(
+          'Nuevo Pedido',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+      ),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,

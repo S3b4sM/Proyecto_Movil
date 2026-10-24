@@ -62,7 +62,7 @@ class _LoginViewState extends State<LoginView> {
           memberData?['rol'] as String? ?? memberData?['role'] as String?;
 
       if (memberData != null && memberData['taller_id'] != null) {
-        // Es un Sastre o Admin de Taller con taller vinculado -> Redirigir a TailorMainView
+        // Si el usuario tiene un taller vinculado en Supabase
         final String tallerId = memberData['taller_id'] as String;
         navigator.pushAndRemoveUntil(
           MaterialPageRoute(
@@ -71,19 +71,23 @@ class _LoginViewState extends State<LoginView> {
           (route) => false,
         );
       } else {
-        // Redirigir directamente a TailorMainView con ID de prueba para testear la interfaz del Sastre
+        // Redirigir al panel del sastre TailorMainView para probar la interfaz
         navigator.pushAndRemoveUntil(
           MaterialPageRoute(
-            builder: (_) => const TailorMainView(tallerId: 'taller-demo-001'),
+            builder: (_) => const TailorMainView(
+              tallerId: 'AQUÍ_TU_TALLER_ID', // Coloca tu tallerId real o de prueba
+            ),
           ),
           (route) => false,
         );
       }
     } catch (e) {
-      // En caso de cualquier fallo de conexión o permisos, redirigir a TailorMainView de prueba
+      // Redirección de prueba al panel del sastre
       navigator.pushAndRemoveUntil(
         MaterialPageRoute(
-          builder: (_) => const TailorMainView(tallerId: 'taller-demo-001'),
+          builder: (_) => const TailorMainView(
+            tallerId: 'AQUÍ_TU_TALLER_ID',
+          ),
         ),
         (route) => false,
       );
