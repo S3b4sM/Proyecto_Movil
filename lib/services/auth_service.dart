@@ -99,7 +99,7 @@ class AuthService {
           .from('taller_members')
           .select('role')
           .eq('user_id', userId)
-          .inFilter('role', ['admin', 'sastre', 'tailor', 'receptionist'])
+          .inFilter('role', ['admin', 'tailor', 'receptionist'])
           .limit(1)
           .maybeSingle();
 
@@ -119,7 +119,7 @@ class AuthService {
           .from('taller_members')
           .select('role, taller_id')
           .eq('user_id', userId)
-          .inFilter('role', ['admin', 'sastre', 'tailor', 'receptionist'])
+          .inFilter('role', ['admin', 'tailor', 'receptionist'])
           .limit(1)
           .maybeSingle();
 

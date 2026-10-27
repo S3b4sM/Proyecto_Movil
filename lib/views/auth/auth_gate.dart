@@ -77,7 +77,7 @@ class AuthGate extends StatelessWidget {
             }
 
             // Si es sastre o recepcionista
-            if (role == 'sastre' || role == 'tailor' || role == 'receptionist') {
+            if (role == 'tailor' || role == 'receptionist') {
               return TailorMainView(tallerId: tallerId);
             }
 

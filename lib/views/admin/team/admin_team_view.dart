@@ -145,10 +145,10 @@ class _AdminTeamViewState extends State<AdminTeamView> {
                   TextFormField(
                     controller: passwordCtrl,
                     obscureText: true,
-                    decoration: _inputDecoration('Contraseña inicial (mín. 6 caracteres)', Icons.lock_outline),
+                    decoration: _inputDecoration('Contraseña inicial (mín. 8 caracteres)', Icons.lock_outline),
                     validator: (v) {
                       if (v == null || v.trim().isEmpty) return 'Ingresa una contraseña';
-                      if (v.trim().length < 6) return 'Mínimo 6 caracteres';
+                      if (v.trim().length < 8) return 'Mínimo 8 caracteres';
                       return null;
                     },
                   ),
