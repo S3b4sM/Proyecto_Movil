@@ -31,32 +31,10 @@ class TailorProfileService {
         _supabase.storage.from('talleres_media').getPublicUrl(fileName);
 
     // 3. Guardar la URL en la columna 'galeria' de la tabla 'talleres'
-    try {
-      await _supabase.rpc('add_galeria_foto', params: {
-        'p_taller_id': tallerId,
-        'p_url': publicUrl,
-      });
-    } catch (_) {
-      // Si no existe la RPC, actualización directa en la tabla
-      try {
-        final currentData = await _supabase
-            .from('talleres')
-            .select('galeria')
-            .eq('id', tallerId)
-            .single();
-
-        List<dynamic> currentGaleria = [];
-        if (currentData['galeria'] != null) {
-          currentGaleria = List<dynamic>.from(currentData['galeria'] as List);
-        }
-        currentGaleria.add(publicUrl);
-
-        await _supabase
-            .from('talleres')
-            .update({'galeria': currentGaleria})
-            .eq('id', tallerId);
-      } catch (_) {}
-    }
+    await _supabase.rpc('add_galeria_foto', params: {
+      'p_taller_id': tallerId,
+      'p_url': publicUrl,
+    });
 
     return publicUrl;
   }

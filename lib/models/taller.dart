@@ -1,21 +1,31 @@
 class Taller {
   final String id;
-  final String? ownerId;
+  final String ownerId;
   final String name;
   final String? specialty;
+  final String? description;
   final String? address;
   final String? phone;
-  final int? yearsExperience;
+  final int yearsExperience;
+  final double? latitude;
+  final double? longitude;
+  final String? bannerUrl;
+  final List<String> galeria;
   final DateTime createdAt;
 
   const Taller({
     required this.id,
-    this.ownerId,
+    required this.ownerId,
     required this.name,
     this.specialty,
+    this.description,
     this.address,
     this.phone,
-    this.yearsExperience,
+    this.yearsExperience = 0,
+    this.latitude,
+    this.longitude,
+    this.bannerUrl,
+    this.galeria = const [],
     required this.createdAt,
   });
 
@@ -23,25 +33,33 @@ class Taller {
   factory Taller.fromJson(Map<String, dynamic> json) {
     return Taller(
       id: json['id'] as String,
-      ownerId: json['owner_id'] as String?,
+      ownerId: json['owner_id'] as String,
       name: json['name'] as String,
       specialty: json['specialty'] as String?,
+      description: json['description'] as String?,
       address: json['address'] as String?,
       phone: json['phone'] as String?,
-      yearsExperience: json['years_experience'] as int?,
+      yearsExperience: json['years_experience'] as int? ?? 0,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      bannerUrl: json['banner_url'] as String?,
+      galeria: List<String>.from(json['galeria'] as List? ?? const []),
       createdAt: DateTime.parse(json['created_at'] as String),
     );
   }
 
-  // mapeo del json
-  Map<String, dynamic> toInsertJson() {
+  // Campos editables por el admin (owner_id y galeria no se envían aquí)
+  Map<String, dynamic> toUpdateJson() {
     return {
-      'owner_id': ownerId,
       'name': name,
       'specialty': specialty,
+      'description': description,
       'address': address,
       'phone': phone,
       'years_experience': yearsExperience,
+      'latitude': latitude,
+      'longitude': longitude,
+      'banner_url': bannerUrl,
     };
   }
 }

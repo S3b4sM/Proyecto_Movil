@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/supabase_config.dart';
 
 class RegisterTailorScreen extends StatefulWidget {
   final String tallerId; // ID del taller donde se vinculará el sastre
@@ -33,43 +34,34 @@ class _RegisterTailorScreenState extends State<RegisterTailorScreen> {
 
     setState(() => _isLoading = true);
 
+    // Cliente temporal sin sesión persistente: registrar al sastre con el
+    // cliente principal reemplazaría la sesión del administrador.
+    final registroClient = SupabaseClient(
+      SupabaseConfig.url,
+      SupabaseConfig.publishableKey,
+      authOptions: const AuthClientOptions(
+        autoRefreshToken: false,
+        authFlowType: AuthFlowType.implicit,
+      ),
+    );
+
     try {
-      // 1. Registrar usuario en Supabase Auth
-      final AuthResponse response = await _supabase.auth.signUp(
+      // 1. Registrar usuario en Supabase Auth (el trigger crea su perfil)
+      final AuthResponse response = await registroClient.auth.signUp(
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
-        data: {'nombre_completo': _nombreController.text.trim()},
+        data: {'full_name': _nombreController.text.trim()},
       );
 
       final user = response.user;
       if (user == null) throw Exception('No se pudo crear el usuario.');
 
-      // 2. Crear perfil en la tabla 'profiles' (si no se crea automáticamente mediante Trigger)
-      try {
-        await _supabase.from('profiles').upsert({
-          'id': user.id,
-          'nombre_completo': _nombreController.text.trim(),
-          'updated_at': DateTime.now().toIso8601String(),
-        });
-      } catch (_) {
-        // En caso de que profiles sea manejado estrictamente por un Trigger de auth.users
-      }
-
-      // 3. Vincular al usuario con el taller en 'taller_members' como 'tailor'
-      try {
-        await _supabase.from('taller_members').insert({
-          'taller_id': widget.tallerId,
-          'user_id': user.id,
-          'rol': 'tailor', // Rol asignado
-        });
-      } catch (_) {
-        // Fallback por si la columna en la BD se llama 'role' en lugar de 'rol'
-        await _supabase.from('taller_members').insert({
-          'taller_id': widget.tallerId,
-          'user_id': user.id,
-          'role': 'tailor',
-        });
-      }
+      // 2. Vincular al usuario con el taller como 'tailor' (lo hace el admin)
+      await _supabase.from('taller_members').insert({
+        'taller_id': widget.tallerId,
+        'user_id': user.id,
+        'role': 'tailor',
+      });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -90,6 +82,7 @@ class _RegisterTailorScreenState extends State<RegisterTailorScreen> {
         );
       }
     } finally {
+      await registroClient.dispose();
       if (mounted) setState(() => _isLoading = false);
     }
   }

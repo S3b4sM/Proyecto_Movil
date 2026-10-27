@@ -89,13 +89,10 @@ class _TailorProfileViewState extends State<TailorProfileView> {
       );
     }
 
-    final nombre = _tallerData?['name'] ?? _tallerData?['nombre'] ?? 'El Taller';
-    final especialidad = _tallerData?['specialty'] ??
-        _tallerData?['especialidad'] ??
-        'Sastrería · Diseños a medida';
-    final direccion = _tallerData?['address'] ??
-        _tallerData?['direccion'] ??
-        'Dirección no registrada';
+    final nombre = _tallerData?['name'] ?? 'El Taller';
+    final especialidad =
+        _tallerData?['specialty'] ?? 'Sastrería · Diseños a medida';
+    final direccion = _tallerData?['address'] ?? 'Dirección no registrada';
     final bannerUrl = _tallerData?['banner_url'];
 
     return Scaffold(

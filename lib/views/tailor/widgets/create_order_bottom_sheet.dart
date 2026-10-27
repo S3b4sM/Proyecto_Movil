@@ -43,49 +43,21 @@ class _CreateOrderBottomSheetState extends State<CreateOrderBottomSheet> {
 
   Future<void> _loadClientesYPrendas() async {
     try {
-      // 1. Cargar clientes vinculados o registrados en la plataforma
-      try {
-        final clientesRes = await _supabase
-            .from('profiles')
-            .select('id, nombre_completo');
-        _clientes = List<Map<String, dynamic>>.from(clientesRes);
-      } catch (_) {
-        final clientesRes = await _supabase
-            .from('profiles')
-            .select('id, full_name');
-        _clientes = List<Map<String, dynamic>>.from(clientesRes).map((c) {
-          return {
-            'id': c['id'],
-            'nombre_completo': c['full_name'] ?? 'Sin nombre',
-          };
-        }).toList();
-      }
+      // 1. Cargar los clientes del taller
+      final clientesRes = await _supabase
+          .from('clientes')
+          .select('id, nombre_completo')
+          .eq('taller_id', widget.tallerId)
+          .order('nombre_completo', ascending: true);
+      _clientes = List<Map<String, dynamic>>.from(clientesRes);
 
       // 2. Cargar prendas/servicios del catálogo del taller
-      try {
-        final prendasRes = await _supabase
-            .from('catalogo_prendas')
-            .select('id, nombre, precio')
-            .eq('taller_id', widget.tallerId);
-        _prendas = List<Map<String, dynamic>>.from(prendasRes);
-      } catch (_) {
-        _prendas = [];
-      }
-
-      // Opciones de prueba si aún no hay datos en la base de datos
-      if (_clientes.isEmpty) {
-        _clientes = [
-          {'id': 'cliente-demo-1', 'nombre_completo': 'Carlos Mendoza (Demo)'},
-          {'id': 'cliente-demo-2', 'nombre_completo': 'Mariana Silva (Demo)'},
-        ];
-      }
-      if (_prendas.isEmpty) {
-        _prendas = [
-          {'id': 'prenda-demo-1', 'nombre': 'Traje a Medida (2 piezas)', 'precio': 350000},
-          {'id': 'prenda-demo-2', 'nombre': 'Camisa Clásica de Lino', 'precio': 120000},
-          {'id': 'prenda-demo-3', 'nombre': 'Ajuste de Cintura y Entalle', 'precio': 45000},
-        ];
-      }
+      final prendasRes = await _supabase
+          .from('catalogo_prendas')
+          .select('id, nombre, precio_base')
+          .eq('taller_id', widget.tallerId)
+          .order('nombre', ascending: true);
+      _prendas = List<Map<String, dynamic>>.from(prendasRes);
 
       if (mounted) {
         setState(() {
@@ -95,6 +67,9 @@ class _CreateOrderBottomSheetState extends State<CreateOrderBottomSheet> {
     } catch (e) {
       if (mounted) {
         setState(() => _isLoadingData = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error al cargar clientes y prendas: $e')),
+        );
       }
     }
   }
@@ -111,14 +86,17 @@ class _CreateOrderBottomSheetState extends State<CreateOrderBottomSheet> {
     setState(() => _isSaving = true);
 
     try {
+      final prenda = _prendas.firstWhere((p) => p['id'] == _selectedPrendaId);
+      final observaciones = _observacionesController.text.trim();
+
       await _supabase.from('pedidos').insert({
         'taller_id': widget.tallerId,
         'cliente_id': _selectedClienteId,
         'prenda_id': _selectedPrendaId,
-        'estado': 'Pendiente',
-        'fecha_entrega': _fechaEntrega?.toIso8601String(),
-        'observaciones': _observacionesController.text.trim(),
-        'created_at': DateTime.now().toIso8601String(),
+        'precio_total': prenda['precio_base'] ?? 0,
+        // La columna es de tipo date: solo yyyy-MM-dd
+        'fecha_entrega': _fechaEntrega?.toIso8601String().split('T').first,
+        'observaciones': observaciones.isEmpty ? null : observaciones,
       });
 
       if (mounted) {
@@ -210,7 +188,7 @@ class _CreateOrderBottomSheetState extends State<CreateOrderBottomSheet> {
                       items: _prendas.map((p) {
                         return DropdownMenuItem<String>(
                           value: p['id'] as String?,
-                          child: Text('${p['nombre']} (\$${p['precio'] ?? 0})'),
+                          child: Text('${p['nombre']} (\$${p['precio_base'] ?? 0})'),
                         );
                       }).toList(),
                       onChanged: (val) => setState(() => _selectedPrendaId = val),

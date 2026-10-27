@@ -1,10 +1,14 @@
 class SupabaseConfig {
   SupabaseConfig._();
 
-  static const String url = 'https://eafdlmeuqgdhtelshpxr.supabase.co';
+  // Proyecto Supabase: xjnmqopvditzsyrihcyn
+  static const String url = 'https://xjnmqopvditzsyrihcyn.supabase.co';
 
-  static const String publishableKey =
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVhZmRsbWV1cWdkaHRlbHNocHhyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE4OTY4MDksImV4cCI6MjEwNzQ3MjgwOX0.8oFn9xL0ynEZ-vtlZw3WKY99MoTLVqJXNM1d9MhQ9TE';
+  // Dashboard -> Project Settings -> API Keys -> "Publishable key"
+  // (o la "anon public" en la pestaña Legacy). Es pública por diseño:
+  // la seguridad la dan las políticas RLS de supabase/migrations.
+  // NUNCA poner aquí la secret key ni la service_role.
+  static const String publishableKey = 'sb_publishable_TrrmYtGO3iZITPK11aFcVg_5CKGnYwD';
 
   // se necesita autenticacion nativa de google para android
   static const String googleWebClientId = 'YOUR_GOOGLE_WEB_CLIENT_ID';

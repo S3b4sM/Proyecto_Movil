@@ -42,27 +42,21 @@ class _LoginViewState extends State<LoginView> {
 
     try {
       // Buscar si el usuario es miembro de algún taller y obtener su rol y taller_id
-      Map<String, dynamic>? memberData;
-      try {
-        memberData = await Supabase.instance.client
-            .from('taller_members')
-            .select('taller_id, rol')
-            .eq('user_id', user.id)
-            .maybeSingle();
-      } catch (_) {
-        // Fallback por si la columna en la BD se llama 'role' en lugar de 'rol'
-        memberData = await Supabase.instance.client
-            .from('taller_members')
-            .select('taller_id, role')
-            .eq('user_id', user.id)
-            .maybeSingle();
-      }
+      final memberData = await Supabase.instance.client
+          .from('taller_members')
+          .select('taller_id, role')
+          .eq('user_id', user.id)
+          .limit(1)
+          .maybeSingle();
 
-      final String? userRole =
-          memberData?['rol'] as String? ?? memberData?['role'] as String?;
+      final String? userRole = memberData?['role'] as String?;
 
-      if (memberData != null && memberData['taller_id'] != null) {
-        // Si el usuario tiene un taller vinculado en Supabase
+      // Cualquier rol de taller_members (admin, receptionist, tailor) es
+      // personal del taller; sin membresía, el usuario es cliente.
+      if (memberData != null &&
+          userRole != null &&
+          memberData['taller_id'] != null) {
+        // Si es personal del taller -> Abrir vista del sastre
         final String tallerId = memberData['taller_id'] as String;
         navigator.pushAndRemoveUntil(
           MaterialPageRoute(
@@ -71,23 +65,19 @@ class _LoginViewState extends State<LoginView> {
           (route) => false,
         );
       } else {
-        // Redirigir al panel del sastre TailorMainView para probar la interfaz
+        // Si es Cliente regular -> Abrir vista del cliente
         navigator.pushAndRemoveUntil(
           MaterialPageRoute(
-            builder: (_) => const TailorMainView(
-              tallerId: 'AQUÍ_TU_TALLER_ID', // Coloca tu tallerId real o de prueba
-            ),
+            builder: (_) => const ClientMainView(),
           ),
           (route) => false,
         );
       }
     } catch (e) {
-      // Redirección de prueba al panel del sastre
+      // Si ocurre un error, va por defecto a la vista de cliente
       navigator.pushAndRemoveUntil(
         MaterialPageRoute(
-          builder: (_) => const TailorMainView(
-            tallerId: 'AQUÍ_TU_TALLER_ID',
-          ),
+          builder: (_) => const ClientMainView(),
         ),
         (route) => false,
       );

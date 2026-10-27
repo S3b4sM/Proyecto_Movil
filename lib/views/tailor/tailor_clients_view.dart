@@ -35,52 +35,13 @@ class _TailorClientsViewState extends State<TailorClientsView> {
   Future<void> _fetchClientes() async {
     setState(() => _isLoading = true);
     try {
-      // Consultar perfiles de clientes vinculados
-      List<Map<String, dynamic>> data = [];
-      try {
-        final response = await _supabase
-            .from('profiles')
-            .select('id, nombre_completo, email, telefono, avatar_url, created_at')
-            .order('nombre_completo', ascending: true);
-        data = List<Map<String, dynamic>>.from(response);
-      } catch (_) {
-        // Fallback en caso de que las columnas usen nombres en inglés
-        final response = await _supabase
-            .from('profiles')
-            .select('id, full_name, email, phone, created_at');
-        data = List<Map<String, dynamic>>.from(response).map((c) {
-          return {
-            'id': c['id'],
-            'nombre_completo': c['full_name'] ?? 'Sin nombre',
-            'email': c['email'] ?? 'Sin correo',
-            'telefono': c['phone'] ?? '',
-          };
-        }).toList();
-      }
-
-      // Si aún no hay clientes en la BD, ofrecer datos demostrativos para pruebas inmediatas
-      if (data.isEmpty) {
-        data = [
-          {
-            'id': 'demo-cli-1',
-            'nombre_completo': 'Carlos Mendoza',
-            'email': 'carlos.mendoza@email.com',
-            'telefono': '+57 300 123 4567',
-          },
-          {
-            'id': 'demo-cli-2',
-            'nombre_completo': 'Mariana Silva',
-            'email': 'mariana.silva@email.com',
-            'telefono': '+57 312 987 6543',
-          },
-          {
-            'id': 'demo-cli-3',
-            'nombre_completo': 'Fernando Castillo',
-            'email': 'fernando.castillo@email.com',
-            'telefono': '+57 315 456 7890',
-          },
-        ];
-      }
+      // Consultar los clientes de este taller
+      final response = await _supabase
+          .from('clientes')
+          .select('id, nombre_completo, email, telefono, perfil_id, created_at')
+          .eq('taller_id', widget.tallerId)
+          .order('nombre_completo', ascending: true);
+      final data = List<Map<String, dynamic>>.from(response);
 
       if (!mounted) return;
       setState(() {
@@ -129,7 +90,7 @@ class _TailorClientsViewState extends State<TailorClientsView> {
     if (confirm != true) return;
 
     try {
-      await _supabase.from('profiles').delete().eq('id', clienteId);
+      await _supabase.from('clientes').delete().eq('id', clienteId);
       _fetchClientes();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -140,20 +101,18 @@ class _TailorClientsViewState extends State<TailorClientsView> {
         );
       }
     } catch (e) {
-      // Fallback local para registros demo
-      setState(() {
-        _clientes.removeWhere((c) => c['id'] == clienteId);
-        _clientesFiltrados.removeWhere((c) => c['id'] == clienteId);
-      });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Cliente removido'),
-            backgroundColor: Color(0xFF1A4331),
-          ),
+          SnackBar(content: Text('Error al eliminar cliente: $e')),
         );
       }
     }
+  }
+
+  // Campos opcionales vacíos se guardan como null (el correo es único por taller)
+  String? _textoONulo(String valor) {
+    final limpio = valor.trim();
+    return limpio.isEmpty ? null : limpio;
   }
 
   // MODAL PARA CREAR / EDITAR CLIENTE
@@ -222,16 +181,17 @@ class _TailorClientsViewState extends State<TailorClientsView> {
 
                     try {
                       if (isEditing) {
-                        await _supabase.from('profiles').update({
+                        await _supabase.from('clientes').update({
                           'nombre_completo': nombreCtrl.text.trim(),
-                          'email': emailCtrl.text.trim(),
-                          'telefono': telefonoCtrl.text.trim(),
+                          'email': _textoONulo(emailCtrl.text),
+                          'telefono': _textoONulo(telefonoCtrl.text),
                         }).eq('id', cliente['id']);
                       } else {
-                        await _supabase.from('profiles').insert({
+                        await _supabase.from('clientes').insert({
+                          'taller_id': widget.tallerId,
                           'nombre_completo': nombreCtrl.text.trim(),
-                          'email': emailCtrl.text.trim(),
-                          'telefono': telefonoCtrl.text.trim(),
+                          'email': _textoONulo(emailCtrl.text),
+                          'telefono': _textoONulo(telefonoCtrl.text),
                         });
                       }
 
@@ -240,30 +200,9 @@ class _TailorClientsViewState extends State<TailorClientsView> {
                         _fetchClientes();
                       }
                     } catch (e) {
-                      // Fallback reactivo si la tabla no está creada aún en Supabase
                       if (mounted) {
-                        setState(() {
-                          if (isEditing) {
-                            cliente['nombre_completo'] = nombreCtrl.text.trim();
-                            cliente['email'] = emailCtrl.text.trim();
-                            cliente['telefono'] = telefonoCtrl.text.trim();
-                          } else {
-                            final nuevo = {
-                              'id': 'local-${DateTime.now().millisecondsSinceEpoch}',
-                              'nombre_completo': nombreCtrl.text.trim(),
-                              'email': emailCtrl.text.trim(),
-                              'telefono': telefonoCtrl.text.trim(),
-                            };
-                            _clientes.insert(0, nuevo);
-                            _clientesFiltrados = List.from(_clientes);
-                          }
-                        });
-                        Navigator.pop(ctx);
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Cliente guardado exitosamente'),
-                            backgroundColor: Color(0xFF1A4331),
-                          ),
+                          SnackBar(content: Text('Error al guardar cliente: $e')),
                         );
                       }
                     }
@@ -389,7 +328,7 @@ class _TailorClientsViewState extends State<TailorClientsView> {
                         'taller_id': widget.tallerId,
                         'datos_medidas': jsonMedidas,
                         'updated_at': DateTime.now().toIso8601String(),
-                      });
+                      }, onConflict: 'cliente_id,taller_id');
 
                       if (mounted) {
                         Navigator.pop(ctx);
@@ -402,12 +341,8 @@ class _TailorClientsViewState extends State<TailorClientsView> {
                       }
                     } catch (e) {
                       if (mounted) {
-                        Navigator.pop(ctx);
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Medidas registradas localmente'),
-                            backgroundColor: Color(0xFF1A4331),
-                          ),
+                          SnackBar(content: Text('Error al guardar medidas: $e')),
                         );
                       }
                     }

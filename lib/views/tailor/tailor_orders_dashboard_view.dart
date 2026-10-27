@@ -43,8 +43,8 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
             fecha_entrega,
             observaciones,
             created_at,
-            profiles:cliente_id (nombre_completo, foto_url),
-            catalogo_prendas:prenda_id (nombre, categoria)
+            clientes (nombre_completo),
+            catalogo_prendas (nombre, tipo)
           ''')
           .eq('taller_id', widget.tallerId)
           .order('created_at', ascending: false);
@@ -326,7 +326,7 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
   }
 
   Widget _buildOrderCard(Map<String, dynamic> pedido) {
-    final cliente = pedido['profiles'] as Map<String, dynamic>?;
+    final cliente = pedido['clientes'] as Map<String, dynamic>?;
     final prenda = pedido['catalogo_prendas'] as Map<String, dynamic>?;
     final estado = pedido['estado'] as String? ?? 'Pendiente';
 
