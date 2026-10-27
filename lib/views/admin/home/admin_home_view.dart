@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../tailor/tailor_profile_view.dart'; 
 
 class AdminHomeView extends StatefulWidget {
   final String tallerId;
-
   const AdminHomeView({super.key, required this.tallerId});
 
   @override
@@ -12,7 +12,6 @@ class AdminHomeView extends StatefulWidget {
 
 class _AdminHomeViewState extends State<AdminHomeView> {
   final _supabase = Supabase.instance.client;
-
   bool _isLoading = true;
   double _totalIngresos = 0;
   int _pedidosActivos = 0;
@@ -31,12 +30,12 @@ class _AdminHomeViewState extends State<AdminHomeView> {
   Future<void> _loadDashboard() async {
     if (!mounted) return;
     setState(() => _isLoading = true);
+
     try {
       final now = DateTime.now();
       final firstDay = DateTime(now.year, now.month, 1).toIso8601String();
       final lastDay = DateTime(now.year, now.month + 1, 0, 23, 59, 59).toIso8601String();
 
-      // Nombre del taller
       if (widget.tallerId.isNotEmpty) {
         final taller = await _supabase
             .from('talleres')
@@ -46,17 +45,16 @@ class _AdminHomeViewState extends State<AdminHomeView> {
         _nombreTaller = taller?['nombre'] ?? '';
       }
 
-      // Ingresos del mes (suma de pagos)
       final pagos = await _supabase
           .from('pagos')
           .select('monto')
           .eq('taller_id', widget.tallerId)
           .gte('created_at', firstDay)
           .lte('created_at', lastDay);
+
       _totalIngresos = (pagos as List)
           .fold(0.0, (sum, p) => sum + ((p['monto'] as num?)?.toDouble() ?? 0));
 
-      // Pedidos activos (pendiente + en_proceso)
       final activos = await _supabase
           .from('pedidos')
           .select('id')
@@ -64,7 +62,6 @@ class _AdminHomeViewState extends State<AdminHomeView> {
           .inFilter('estado', ['pendiente', 'en_proceso']);
       _pedidosActivos = (activos as List).length;
 
-      // Tareas pendientes
       final pendientes = await _supabase
           .from('pedidos')
           .select('id')
@@ -72,7 +69,6 @@ class _AdminHomeViewState extends State<AdminHomeView> {
           .eq('estado', 'pendiente');
       _tareasPendientes = (pendientes as List).length;
     } catch (_) {
-      // Si hay error de RLS/red, mantener en 0
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -86,7 +82,6 @@ class _AdminHomeViewState extends State<AdminHomeView> {
 
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
       backgroundColor: _bg,
       body: SafeArea(
@@ -124,19 +119,29 @@ class _AdminHomeViewState extends State<AdminHomeView> {
                             ],
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: _primary.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
+                        // Botón de Perfil y Configuración
+                        InkWell(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => TailorProfileView(tallerId: widget.tallerId),
+                              ),
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: _primary.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(Icons.admin_panel_settings, color: _primary),
                           ),
-                          child: const Icon(Icons.admin_panel_settings, color: _primary),
                         ),
                       ],
                     ),
                     const SizedBox(height: 24),
-
-                    // KPIs
                     const Text(
                       'Resumen del mes',
                       style: TextStyle(
@@ -175,8 +180,6 @@ class _AdminHomeViewState extends State<AdminHomeView> {
                       ],
                     ),
                     const SizedBox(height: 28),
-
-                    // Acciones rápidas
                     const Text(
                       'Acciones rápidas',
                       style: TextStyle(
@@ -227,8 +230,6 @@ class _AdminHomeViewState extends State<AdminHomeView> {
   }
 }
 
-// ── Widgets internos ──────────────────────────────────────────────────────────
-
 class _KpiCard extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -271,15 +272,9 @@ class _KpiCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label,
-                    style: const TextStyle(
-                        fontSize: 12, color: Color(0xFF64748B))),
+                Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
                 const SizedBox(height: 4),
-                Text(value,
-                    style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: color)),
+                Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color)),
               ],
             ),
           ),
