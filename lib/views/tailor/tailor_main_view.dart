@@ -1,26 +1,14 @@
 import 'package:flutter/material.dart';
-import '../../controllers/chat_list_controller.dart';
-import '../../core/app_colors.dart';
-import '../../models/usuario.dart';
-import 'chat/abrir_chat.dart';
-import 'chat/tailor_chat_list_view.dart';
-import 'orders/tailor_orders_view.dart';
+import 'tailor_orders_dashboard_view.dart';
 import 'tailor_clients_view.dart';
-import 'tailor_home_view.dart';
 import 'tailor_profile_view.dart';
 
 class TailorMainView extends StatefulWidget {
   final String tallerId;
-  final AppRole rol;
-
-  /// Solo para pruebas y vistas previas.
-  final ChatListController? chatListController;
 
   const TailorMainView({
     super.key,
-    required this.tallerId,
-    required this.rol,
-    this.chatListController,
+    this.tallerId = '',
   });
 
   @override
@@ -28,71 +16,21 @@ class TailorMainView extends StatefulWidget {
 }
 
 class _TailorMainViewState extends State<TailorMainView> {
-  static const _inicio = 0, _clientes = 1, _pedidos = 2, _chat = 3;
-
-  int _currentIndex = _inicio;
-
-  // Se incrementan al volver a Inicio o Pedidos para que recarguen
-  int _recargaInicio = 0;
-  int _recargaPedidos = 0;
-
-  // Vive con la pantalla principal: mantiene al día el contador de no
-  // leídos de la pestaña Chat aunque no esté abierta.
-  late final ChatListController _chatList;
-
-  @override
-  void initState() {
-    super.initState();
-    _chatList = widget.chatListController ??
-        ChatListController(tallerId: widget.tallerId, rol: widget.rol);
-    _chatList.iniciar();
-  }
-
-  @override
-  void dispose() {
-    if (widget.chatListController == null) _chatList.dispose();
-    super.dispose();
-  }
-
-  void _irA(int index) {
-    setState(() {
-      if (index != _currentIndex) {
-        if (index == _inicio) _recargaInicio++;
-        if (index == _pedidos) _recargaPedidos++;
-        // Puede haber clientes nuevos para iniciar chats
-        if (index == _chat) _chatList.recargarClientes();
-      }
-      _currentIndex = index;
-    });
-  }
-
-  void _escribirCliente(String clienteId) {
-    abrirChatConCliente(context, _chatList, clienteId);
-  }
+  int _currentIndex = 0;
 
   @override
   Widget build(BuildContext context) {
     // Vistas asociadas a cada pestaña de la barra inferior
     final List<Widget> pages = [
-      TailorHomeView(
-        tallerId: widget.tallerId,
-        recarga: _recargaInicio,
-        onVerPedidos: () => _irA(_pedidos),
-        onVerClientes: () => _irA(_clientes),
-      ),
-      TailorClientsView(tallerId: widget.tallerId),
-      TailorOrdersView(
-        tallerId: widget.tallerId,
-        rol: widget.rol,
-        recarga: _recargaPedidos,
-        onEscribirCliente: _escribirCliente,
-      ),
-      TailorChatListView(controller: _chatList),
-      TailorProfileView(tallerId: widget.tallerId),
+      TailorOrdersDashboardView(tallerId: widget.tallerId), // 0: Inicio
+      TailorClientsView(tallerId: widget.tallerId),        // 1: Clientes (Módulo activo)
+      TailorOrdersDashboardView(tallerId: widget.tallerId), // 2: Pedidos (Gestión y botón de nuevo pedido)
+      const Center(child: Text('Chat con Clientes')),      // 3: Chat
+      TailorProfileView(tallerId: widget.tallerId),        // 4: Perfil / Mi Negocio
     ];
 
     return Scaffold(
-      backgroundColor: AppColors.fondo,
+      backgroundColor: const Color(0xFFF8FAFC),
       body: IndexedStack(
         index: _currentIndex,
         children: pages,
@@ -108,73 +46,49 @@ class _TailorMainViewState extends State<TailorMainView> {
             ),
           ],
         ),
-        child: ListenableBuilder(
-          listenable: _chatList,
-          builder: (context, _) => BottomNavigationBar(
-            currentIndex: _currentIndex,
-            onTap: _irA,
-            type: BottomNavigationBarType.fixed,
-            backgroundColor: Colors.white,
-            selectedItemColor: AppColors.verde,
-            unselectedItemColor: Colors.grey.shade400,
-            selectedLabelStyle:
-                const TextStyle(fontWeight: FontWeight.w600, fontSize: 11),
-            unselectedLabelStyle: const TextStyle(fontSize: 11),
-            elevation: 0,
-            items: [
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.home_outlined),
-                activeIcon: Icon(Icons.home),
-                label: 'Inicio',
-              ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.people_outline),
-                activeIcon: Icon(Icons.people),
-                label: 'Clientes',
-              ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.assignment_outlined),
-                activeIcon: Icon(Icons.assignment),
-                label: 'Pedidos',
-              ),
-              BottomNavigationBarItem(
-                icon: _ConInsignia(
-                  cantidad: _chatList.totalNoLeidos,
-                  child: const Icon(Icons.chat_bubble_outline),
-                ),
-                activeIcon: _ConInsignia(
-                  cantidad: _chatList.totalNoLeidos,
-                  child: const Icon(Icons.chat_bubble),
-                ),
-                label: 'Chat',
-              ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.person_outline),
-                activeIcon: Icon(Icons.person),
-                label: 'Perfil',
-              ),
-            ],
-          ),
+        child: BottomNavigationBar(
+          currentIndex: _currentIndex,
+          onTap: (index) {
+            setState(() {
+              _currentIndex = index;
+            });
+          },
+          type: BottomNavigationBarType.fixed,
+          backgroundColor: Colors.white,
+          selectedItemColor: const Color(0xFF1A4331), // Verde Esmeralda principal
+          unselectedItemColor: Colors.grey.shade400,
+          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11),
+          unselectedLabelStyle: const TextStyle(fontSize: 11),
+          elevation: 0,
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.home_outlined),
+              activeIcon: Icon(Icons.home),
+              label: 'Inicio',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.people_outline),
+              activeIcon: Icon(Icons.people),
+              label: 'Clientes',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.assignment_outlined),
+              activeIcon: Icon(Icons.assignment),
+              label: 'Pedidos',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.chat_bubble_outline),
+              activeIcon: Icon(Icons.chat_bubble),
+              label: 'Chat',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.person_outline),
+              activeIcon: Icon(Icons.person),
+              label: 'Perfil',
+            ),
+          ],
         ),
       ),
-    );
-  }
-}
-
-/// Icono con el número de mensajes sin leer.
-class _ConInsignia extends StatelessWidget {
-  final int cantidad;
-  final Widget child;
-
-  const _ConInsignia({required this.cantidad, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Badge(
-      isLabelVisible: cantidad > 0,
-      backgroundColor: AppColors.error,
-      label: Text(cantidad > 99 ? '99+' : '$cantidad'),
-      child: child,
     );
   }
 }

@@ -90,6 +90,51 @@ class AuthService {
     return data == null ? null : TallerMember.fromJson(data);
   }
 
+  /// Obtiene el rol principal de un usuario en un taller.
+  /// Si pertenece como staff ('admin', 'sastre', 'tailor', 'receptionist') devuelve ese rol;
+  /// si no tiene membresía de staff o ocurre un error, devuelve por defecto 'client'.
+  Future<String> getUserPrimaryRole(String userId) async {
+    try {
+      final response = await _supabase
+          .from('taller_members')
+          .select('role')
+          .eq('user_id', userId)
+          .inFilter('role', ['admin', 'tailor', 'receptionist'])
+          .limit(1)
+          .maybeSingle();
+
+      if (response != null && response['role'] != null) {
+        return response['role'] as String;
+      }
+      return 'client';
+    } catch (_) {
+      return 'client';
+    }
+  }
+
+  /// Obtiene la información de membresía de staff (rol y taller_id) de un usuario.
+  Future<Map<String, String>?> getUserStaffMembership(String userId) async {
+    try {
+      final response = await _supabase
+          .from('taller_members')
+          .select('role, taller_id')
+          .eq('user_id', userId)
+          .inFilter('role', ['admin', 'tailor', 'receptionist'])
+          .limit(1)
+          .maybeSingle();
+
+      if (response != null) {
+        return {
+          'role': response['role'] as String? ?? 'client',
+          'taller_id': response['taller_id'] as String? ?? '',
+        };
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   // Cierra la sesión activa
   Future<void> signOut() async {
     await _supabase.auth.signOut();

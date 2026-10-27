@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 import '../../shared/widgets/widgets.dart';
-import 'auth_gate.dart';
 import 'widgets/auth_logo.dart';
 import 'register_view.dart';
 
@@ -128,7 +127,6 @@ class _LoginViewState extends State<LoginView> {
                               if (!_formKey.currentState!.validate()) return;
 
                               final messenger = ScaffoldMessenger.of(context);
-                              final navigator = Navigator.of(context);
                               setState(() => _isLoading = true);
 
                               try {
@@ -136,12 +134,8 @@ class _LoginViewState extends State<LoginView> {
                                   email: _emailController.text,
                                   password: _passwordController.text,
                                 );
-
-                                // AuthGate decide la pantalla según el rol
-                                navigator.pushAndRemoveUntil(
-                                  MaterialPageRoute(builder: (_) => const AuthGate()),
-                                  (route) => false,
-                                );
+                                // La navegación es manejada automáticamente por AuthGate
+                                // al escuchar el cambio de sesión en onAuthStateChange.
                               } catch (error) {
                                 final errorMessage =
                                     AuthService.getReadableErrorMessage(error);

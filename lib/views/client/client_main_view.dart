@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import '../../controllers/client_chat_list_controller.dart';
+
 import '../../core/app_colors.dart';
 import 'home/client_home_view.dart';
 import 'map/client_map_view.dart';
 import 'orders/client_orders_view.dart';
 import 'chat/client_chat_view.dart';
+import 'chat/chat_store.dart';
 import 'profile/client_profile_view.dart';
 
 /// Controlador principal de la navegación para el rol de Cliente.
@@ -13,13 +14,9 @@ import 'profile/client_profile_view.dart';
 class ClientMainView extends StatefulWidget {
   final int initialIndex;
 
-  /// Solo para pruebas y vistas previas.
-  final ClientChatListController? chatListController;
-
   const ClientMainView({
     super.key,
     this.initialIndex = 0, // Inicia en la pestaña Inicio
-    this.chatListController,
   });
 
   @override
@@ -27,33 +24,15 @@ class ClientMainView extends StatefulWidget {
 }
 
 class _ClientMainViewState extends State<ClientMainView> {
-  static const _chat = 3;
-  static const Color inactiveGrey = Color(0xFF94A3B8);
-
   late int _currentIndex;
 
-  // Vive con la pantalla principal: mantiene al día el contador de no
-  // leídos de la pestaña Chat aunque no esté abierta.
-  late final ClientChatListController _chatList;
+  static const Color primaryGreen = Color(0xFF1A4331);
+  static const Color inactiveGrey = Color(0xFF94A3B8);
 
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
-    _chatList = widget.chatListController ?? ClientChatListController();
-    _chatList.iniciar();
-  }
-
-  @override
-  void dispose() {
-    if (widget.chatListController == null) _chatList.dispose();
-    super.dispose();
-  }
-
-  void _irA(int index) {
-    // Un taller pudo haberlo registrado mientras tanto
-    if (index == _chat && index != _currentIndex) _chatList.recargarRegistros();
-    setState(() => _currentIndex = index);
   }
 
   @override
@@ -63,16 +42,20 @@ class _ClientMainViewState extends State<ClientMainView> {
         index: _currentIndex,
         children: [
           // 0. Inicio
-          const ClientHomeView(),
+          ClientHomeView(
+            onNavigate: (index) => setState(() => _currentIndex = index),
+          ),
 
           // 1. Mapa
           const ClientMapView(),
 
           // 2. Pedidos
-          const ClientOrdersView(),
+          ClientOrdersView(
+            onNavigate: (index) => setState(() => _currentIndex = index),
+          ),
 
           // 3. Chat
-          ClientChatView(controller: _chatList),
+          const ClientChatView(),
 
           // 4. Perfil
           const ClientProfileView(),
@@ -89,18 +72,24 @@ class _ClientMainViewState extends State<ClientMainView> {
           ],
         ),
         child: ListenableBuilder(
-          listenable: _chatList,
+          listenable: ChatStore.instance,
           builder: (context, _) => BottomNavigationBar(
             currentIndex: _currentIndex,
-            onTap: _irA,
+            onTap: (index) {
+              setState(() {
+                _currentIndex = index;
+              });
+            },
             type: BottomNavigationBarType.fixed,
             backgroundColor: Colors.white,
-            selectedItemColor: AppColors.verde,
+            selectedItemColor: primaryGreen,
             unselectedItemColor: inactiveGrey,
             selectedFontSize: 12,
             unselectedFontSize: 12,
             selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
-            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.normal),
+            unselectedLabelStyle: const TextStyle(
+              fontWeight: FontWeight.normal,
+            ),
             elevation: 0,
             items: [
               const BottomNavigationBarItem(
@@ -119,14 +108,8 @@ class _ClientMainViewState extends State<ClientMainView> {
                 label: 'Pedidos',
               ),
               BottomNavigationBarItem(
-                icon: _ConInsignia(
-                  cantidad: _chatList.totalNoLeidos,
-                  child: const Icon(Icons.chat_bubble_outline),
-                ),
-                activeIcon: _ConInsignia(
-                  cantidad: _chatList.totalNoLeidos,
-                  child: const Icon(Icons.chat_bubble),
-                ),
+                icon: _iconoChat(Icons.chat_bubble_outline),
+                activeIcon: _iconoChat(Icons.chat_bubble),
                 label: 'Chat',
               ),
               const BottomNavigationBarItem(
@@ -140,22 +123,15 @@ class _ClientMainViewState extends State<ClientMainView> {
       ),
     );
   }
-}
 
-/// Icono con el número de mensajes sin leer.
-class _ConInsignia extends StatelessWidget {
-  final int cantidad;
-  final Widget child;
-
-  const _ConInsignia({required this.cantidad, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
+  /// Ícono de Chat con el número de mensajes sin leer
+  Widget _iconoChat(IconData icono) {
+    final noLeidos = ChatStore.instance.totalNoLeidos;
     return Badge(
-      isLabelVisible: cantidad > 0,
-      backgroundColor: AppColors.error,
-      label: Text(cantidad > 99 ? '99+' : '$cantidad'),
-      child: child,
+      isLabelVisible: noLeidos > 0,
+      label: Text('$noLeidos'),
+      backgroundColor: AppColors.danger,
+      child: Icon(icono),
     );
   }
 }
