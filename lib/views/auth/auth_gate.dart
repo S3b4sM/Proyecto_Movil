@@ -50,7 +50,7 @@ class AuthGate extends StatelessWidget {
                       CircularProgressIndicator(color: _primaryGreen),
                       SizedBox(height: 16),
                       Text(
-                        'Verificando permisos de Modistapp...',
+                        'Preparando todo a tu medida...',
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w500,

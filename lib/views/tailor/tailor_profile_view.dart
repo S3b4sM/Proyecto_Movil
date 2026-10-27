@@ -3,7 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../controllers/tailor_profile_controller.dart';
 import '../../models/prenda.dart';
 import '../../models/taller.dart';
-import '../auth/login_view.dart';
+import '../auth/auth_gate.dart';
 import 'edit_taller_profile_view.dart';
 
 const _primaryGreen = Color(0xFF1A4331);
@@ -71,7 +71,7 @@ class _TailorProfileViewState extends State<TailorProfileView> {
     final navigator = Navigator.of(context, rootNavigator: true);
     await _controller.cerrarSesion();
     navigator.pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginView()),
+      MaterialPageRoute(builder: (_) => const AuthGate()),
       (route) => false,
     );
   }

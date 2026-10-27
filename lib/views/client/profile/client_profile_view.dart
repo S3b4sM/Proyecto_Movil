@@ -1,9 +1,8 @@
 import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
+import '../../auth/auth_gate.dart';
 import '../../../core/app_colors.dart';
 import '../widgets/order_detail_sheet.dart';
 import 'widgets/account_sheets.dart';
@@ -426,8 +425,10 @@ class _ClientProfileViewState extends State<ClientProfileView> {
     try {
       await _supabase.auth.signOut();
       if (mounted) {
-        Navigator.of(context)
-            .pushNamedAndRemoveUntil('/login', (route) => false);
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const AuthGate()), 
+          (route) => false
+          );
       }
     } catch (e) {
       if (mounted) {
