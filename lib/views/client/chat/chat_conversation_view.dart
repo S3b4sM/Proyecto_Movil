@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/app_colors.dart';
 import '../widgets/order_detail_sheet.dart';
+import '../profile/widgets/measures_catalog.dart';
 import 'chat_store.dart';
 
 /// Pantalla de conversación entre el cliente y un taller.
@@ -26,14 +27,6 @@ class _ChatConversationViewState extends State<ChatConversationView> {
   bool _hayTexto = false;
 
   late final Conversacion _c = _store.porId(widget.conversacionId);
-
-  static const Map<String, String> _etiquetasMedidas = {
-    'pecho': 'Pecho',
-    'cintura': 'Cintura',
-    'cadera': 'Cadera',
-    'largo_manga': 'Manga',
-    'hombros': 'Hombros',
-  };
 
   @override
   void initState() {
@@ -197,12 +190,7 @@ class _ChatConversationViewState extends State<ChatConversationView> {
                                           datos['nombre'] ??
                                           'Ficha de medidas')
                                       .toString();
-                              final valores = <String, String>{
-                                for (final e in _etiquetasMedidas.entries)
-                                  if (datos[e.key] != null &&
-                                      datos[e.key].toString().isNotEmpty)
-                                    e.value: '${datos[e.key]} cm',
-                              };
+                              final valores = MeasuresCatalog.valores(datos);
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 10),
                                 child: Material(
