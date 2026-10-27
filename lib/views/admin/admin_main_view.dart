@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/app_colors.dart';
 import 'home/admin_home_view.dart';
 import 'orders/admin_orders_view.dart';
 import 'finances/admin_finances_view.dart';
@@ -23,7 +24,10 @@ class _AdminMainViewState extends State<AdminMainView> {
   @override
   Widget build(BuildContext context) {
     final List<Widget> pages = [
-      AdminHomeView(tallerId: widget.tallerId),      // 0: Dashboard
+      AdminHomeView(
+        tallerId: widget.tallerId,
+        onNavigate: (index) => setState(() => _currentIndex = index),
+      ), // 0: Dashboard
       AdminOrdersView(tallerId: widget.tallerId),    // 1: Pedidos
       AdminFinancesView(tallerId: widget.tallerId),  // 2: Finanzas
       AdminTeamView(tallerId: widget.tallerId),      // 3: Equipo
@@ -31,7 +35,7 @@ class _AdminMainViewState extends State<AdminMainView> {
     ];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.bgColor,
       body: IndexedStack(
         index: _currentIndex,
         children: pages,
@@ -41,8 +45,8 @@ class _AdminMainViewState extends State<AdminMainView> {
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 16,
               offset: const Offset(0, -2),
             ),
           ],
@@ -54,11 +58,12 @@ class _AdminMainViewState extends State<AdminMainView> {
           },
           type: BottomNavigationBarType.fixed,
           backgroundColor: Colors.white,
-          selectedItemColor: const Color(0xFF1A4331),
-          unselectedItemColor: Colors.grey.shade400,
-          selectedLabelStyle:
-              const TextStyle(fontWeight: FontWeight.w600, fontSize: 11),
-          unselectedLabelStyle: const TextStyle(fontSize: 11),
+          selectedItemColor: AppColors.primaryGreen,
+          unselectedItemColor: AppColors.textGrey,
+          selectedFontSize: 12,
+          unselectedFontSize: 12,
+          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
+          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.normal),
           elevation: 0,
           items: const [
             BottomNavigationBarItem(
