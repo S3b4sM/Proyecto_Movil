@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+
+import '../../core/app_colors.dart';
 import 'home/client_home_view.dart';
 import 'map/client_map_view.dart';
 import 'orders/client_orders_view.dart';
 import 'chat/client_chat_view.dart';
+import 'chat/chat_store.dart';
 import 'profile/client_profile_view.dart';
 
 /// Controlador principal de la navegación para el rol de Cliente.
@@ -68,51 +71,67 @@ class _ClientMainViewState extends State<ClientMainView> {
             ),
           ],
         ),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          onTap: (index) {
-            setState(() {
-              _currentIndex = index;
-            });
-          },
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: Colors.white,
-          selectedItemColor: primaryGreen,
-          unselectedItemColor: inactiveGrey,
-          selectedFontSize: 12,
-          unselectedFontSize: 12,
-          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
-          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.normal),
-          elevation: 0,
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home),
-              label: 'Inicio',
+        child: ListenableBuilder(
+          listenable: ChatStore.instance,
+          builder: (context, _) => BottomNavigationBar(
+            currentIndex: _currentIndex,
+            onTap: (index) {
+              setState(() {
+                _currentIndex = index;
+              });
+            },
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: Colors.white,
+            selectedItemColor: primaryGreen,
+            unselectedItemColor: inactiveGrey,
+            selectedFontSize: 12,
+            unselectedFontSize: 12,
+            selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
+            unselectedLabelStyle: const TextStyle(
+              fontWeight: FontWeight.normal,
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.map_outlined),
-              activeIcon: Icon(Icons.map),
-              label: 'Mapa',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.receipt_long_outlined),
-              activeIcon: Icon(Icons.receipt_long),
-              label: 'Pedidos',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.chat_bubble_outline),
-              activeIcon: Icon(Icons.chat_bubble),
-              label: 'Chat',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              activeIcon: Icon(Icons.person),
-              label: 'Perfil',
-            ),
-          ],
+            elevation: 0,
+            items: [
+              const BottomNavigationBarItem(
+                icon: Icon(Icons.home_outlined),
+                activeIcon: Icon(Icons.home),
+                label: 'Inicio',
+              ),
+              const BottomNavigationBarItem(
+                icon: Icon(Icons.map_outlined),
+                activeIcon: Icon(Icons.map),
+                label: 'Mapa',
+              ),
+              const BottomNavigationBarItem(
+                icon: Icon(Icons.receipt_long_outlined),
+                activeIcon: Icon(Icons.receipt_long),
+                label: 'Pedidos',
+              ),
+              BottomNavigationBarItem(
+                icon: _iconoChat(Icons.chat_bubble_outline),
+                activeIcon: _iconoChat(Icons.chat_bubble),
+                label: 'Chat',
+              ),
+              const BottomNavigationBarItem(
+                icon: Icon(Icons.person_outline),
+                activeIcon: Icon(Icons.person),
+                label: 'Perfil',
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  /// Ícono de Chat con el número de mensajes sin leer
+  Widget _iconoChat(IconData icono) {
+    final noLeidos = ChatStore.instance.totalNoLeidos;
+    return Badge(
+      isLabelVisible: noLeidos > 0,
+      label: Text('$noLeidos'),
+      backgroundColor: AppColors.danger,
+      child: Icon(icono),
     );
   }
 }
