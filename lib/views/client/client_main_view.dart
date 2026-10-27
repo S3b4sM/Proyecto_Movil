@@ -63,13 +63,13 @@ class _ClientMainViewState extends State<ClientMainView> {
         index: _currentIndex,
         children: [
           // 0. Inicio
-          const ClientHomeView(),
+          ClientHomeView(onNavigate: _irA),
 
           // 1. Mapa
           const ClientMapView(),
 
           // 2. Pedidos
-          const ClientOrdersView(),
+          ClientOrdersView(onNavigate: _irA),
 
           // 3. Chat
           ClientChatView(controller: _chatList),

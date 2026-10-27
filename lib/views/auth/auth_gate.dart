@@ -1,16 +1,23 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/app_colors.dart';
 import '../../core/app_error.dart';
 import '../../models/taller_member.dart';
+import '../../models/usuario.dart';
 import '../../services/auth_service.dart';
+import '../admin/admin_main_view.dart';
 import '../client/client_main_view.dart';
 import '../tailor/tailor_main_view.dart';
 import 'login_view.dart';
 
-const _primaryGreen = Color(0xFF1A4331);
-
-/// Punto de entrada de la app: si hay una sesión guardada en el
-/// dispositivo, lleva al usuario a su pantalla según su rol; si no,
-/// muestra el login. También se usa justo después de iniciar sesión.
+/// Enrutador principal de la app basado en autenticación y roles.
+///
+/// Escucha los cambios de sesión de Supabase: sin sesión muestra el
+/// login; con sesión consulta la membresía del usuario y abre su
+/// pantalla (admin, personal del taller o cliente). Solo vuelve a
+/// consultar cuando cambia el usuario, no en cada renovación del token,
+/// para no reconstruir la pantalla abierta.
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
 
@@ -20,58 +27,117 @@ class AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<AuthGate> {
   final _authService = AuthService();
+  late final StreamSubscription<AuthState> _suscripcion;
+
+  String? _userId;
   Future<TallerMember?>? _membresia;
 
   @override
   void initState() {
     super.initState();
-    if (_authService.currentSession != null) {
-      _membresia = _authService.obtenerMembresia();
-    }
+    _userId = _authService.currentUser?.id;
+    if (_userId != null) _membresia = _authService.obtenerMembresia();
+    _suscripcion = _authService.authStateChanges.listen((estado) {
+      _actualizarUsuario(estado.session?.user.id);
+    });
+  }
+
+  void _actualizarUsuario(String? userId) {
+    if (userId == _userId || !mounted) return;
+    setState(() {
+      _userId = userId;
+      _membresia = userId == null ? null : _authService.obtenerMembresia();
+    });
   }
 
   void _reintentar() {
     setState(() => _membresia = _authService.obtenerMembresia());
   }
 
-  Future<void> _cerrarSesion() async {
-    await _authService.signOut();
-    if (mounted) setState(() => _membresia = null);
+  @override
+  void dispose() {
+    _suscripcion.cancel();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final membresia = _membresia;
-    if (membresia == null) return const LoginView();
+    if (_userId == null || membresia == null) return const LoginView();
 
     return FutureBuilder<TallerMember?>(
       future: membresia,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(color: _primaryGreen),
-            ),
+          return const _Verificando();
+        }
+        if (snapshot.hasError) {
+          return _Error(
+            mensaje: mensajeDeError(snapshot.error!),
+            onReintentar: _reintentar,
+            onCerrarSesion: _authService.signOut,
           );
         }
 
-        if (snapshot.hasError) {
-          return _buildError(mensajeDeError(snapshot.error!));
+        // Sin membresía en un taller, el usuario es cliente
+        final miembro = snapshot.data;
+        if (miembro == null) return const ClientMainView();
+
+        // El dueño / administrador tiene su propio panel
+        if (miembro.role == AppRole.admin) {
+          return AdminMainView(tallerId: miembro.tallerId);
         }
 
-        // Con membresía es personal del taller; sin ella, cliente.
-        final miembro = snapshot.data;
-        if (miembro != null) {
-          return TailorMainView(tallerId: miembro.tallerId, rol: miembro.role);
-        }
-        return const ClientMainView();
+        // Sastre o recepcionista
+        return TailorMainView(tallerId: miembro.tallerId, rol: miembro.role);
       },
     );
   }
+}
 
-  Widget _buildError(String mensaje) {
+class _Verificando extends StatelessWidget {
+  const _Verificando();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: AppColors.fondo,
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircularProgressIndicator(color: AppColors.verde),
+            SizedBox(height: 16),
+            Text(
+              'Verificando permisos de Modistapp...',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textoGris,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Error extends StatelessWidget {
+  final String mensaje;
+  final VoidCallback onReintentar;
+  final VoidCallback onCerrarSesion;
+
+  const _Error({
+    required this.mensaje,
+    required this.onReintentar,
+    required this.onCerrarSesion,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.fondo,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -87,15 +153,15 @@ class _AuthGateState extends State<AuthGate> {
               ),
               const SizedBox(height: 16),
               OutlinedButton.icon(
-                onPressed: _reintentar,
-                icon: const Icon(Icons.refresh, color: _primaryGreen),
+                onPressed: onReintentar,
+                icon: const Icon(Icons.refresh, color: AppColors.verde),
                 label: const Text(
                   'Reintentar',
-                  style: TextStyle(color: _primaryGreen),
+                  style: TextStyle(color: AppColors.verde),
                 ),
               ),
               TextButton(
-                onPressed: _cerrarSesion,
+                onPressed: onCerrarSesion,
                 child: const Text('Cerrar sesión'),
               ),
             ],

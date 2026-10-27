@@ -26,6 +26,11 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       // Restaura la sesión guardada; si no hay, muestra el login
       home: const AuthGate(),
+      routes: {
+        // Tras cerrar sesión: vuelve a AuthGate, que muestra el login y
+        // reacciona al iniciar sesión (LoginView solo ya no navega)
+        '/login': (context) => const AuthGate(),
+      },
     );
   }
 }
