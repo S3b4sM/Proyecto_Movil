@@ -88,8 +88,60 @@ class _AuthGateState extends State<AuthGate> {
           return AdminMainView(tallerId: miembro.tallerId);
         }
 
+<<<<<<< HEAD
         // Sastre o recepcionista
         return TailorMainView(tallerId: miembro.tallerId, rol: miembro.role);
+=======
+        // Si la sesión existe, consulta la membresía del usuario en taller_members
+        return FutureBuilder<Map<String, String>?>(
+          future: authService.getUserStaffMembership(session.user.id),
+          builder: (context, membershipSnapshot) {
+            // Estado de carga del Future
+            if (membershipSnapshot.connectionState == ConnectionState.waiting) {
+              return const Scaffold(
+                backgroundColor: Color(0xFFF8FAFC),
+                body: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      CircularProgressIndicator(color: _primaryGreen),
+                      SizedBox(height: 16),
+                      Text(
+                        'Preparando todo a tu medida...',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            final membership = membershipSnapshot.data;
+            if (membership == null) {
+              return const ClientMainView();
+            }
+
+            final role = membership['role'] ?? 'client';
+            final tallerId = membership['taller_id'] ?? '';
+
+            // Si es administrador / dueño del taller
+            if (role == 'admin') {
+              return AdminMainView(tallerId: tallerId);
+            }
+
+            // Si es sastre o recepcionista
+            if (role == 'tailor' || role == 'receptionist') {
+              return TailorMainView(tallerId: tallerId);
+            }
+
+            return const ClientMainView();
+          },
+        );
+>>>>>>> main
       },
     );
   }
