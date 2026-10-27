@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/app_colors.dart';
+import '../widgets/order_detail_sheet.dart';
 
 /// Vista de Inicio del Cliente: Panel de control con la próxima entrega,
 /// accesos rápidos, pedidos en curso y sastrerías asociadas.
@@ -15,34 +17,20 @@ class ClientHomeView extends StatefulWidget {
 }
 
 class _ClientHomeViewState extends State<ClientHomeView> {
-  static const Color primaryGreen = Color(0xFF1A4331);
-  static const Color accentGreen = Color(0xFF2D6A4F);
-  static const Color lightGreen = Color(0xFFE8F5E9);
-  static const Color gold = Color(0xFFD4A373);
-  static const Color textDark = Color(0xFF0F172A);
-  static const Color textGrey = Color(0xFF64748B);
-  static const Color bgColor = Color(0xFFF8FAFC);
-  static const Color borderColor = Color(0xFFE2E8F0);
+  static const Color primaryGreen = AppColors.primaryGreen;
+  static const Color accentGreen = AppColors.accentGreen;
+  static const Color lightGreen = AppColors.lightGreen;
+  static const Color gold = AppColors.gold;
+  static const Color textDark = AppColors.textDark;
+  static const Color textGrey = AppColors.textGrey;
+  static const Color bgColor = AppColors.bgColor;
+  static const Color borderColor = AppColors.borderColor;
 
   // Índices de las pestañas en ClientMainView
   static const int _tabMapa = 1;
   static const int _tabPedidos = 2;
   static const int _tabChat = 3;
   static const int _tabPerfil = 4;
-
-  static const List<String> _meses = [
-    'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
-    'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic',
-  ];
-
-  // Etapas del proceso de confección (en orden)
-  static const List<String> _etapas = [
-    'Pendiente',
-    'Toma de medidas',
-    'En Proceso',
-    'En Confección',
-    'Listo para entrega',
-  ];
 
   // Mock data: Pedidos en curso del cliente
   final List<Map<String, dynamic>> _pedidosEnCurso = [
@@ -175,55 +163,6 @@ class _ClientHomeViewState extends State<ClientHomeView> {
     if (hora < 12) return 'Buenos días';
     if (hora < 19) return 'Buenas tardes';
     return 'Buenas noches';
-  }
-
-  String _formatearFecha(DateTime fecha) =>
-      '${fecha.day.toString().padLeft(2, '0')} ${_meses[fecha.month - 1]} ${fecha.year}';
-
-  int _diasRestantes(DateTime fecha) {
-    final hoy = DateTime.now();
-    final hoySinHora = DateTime(hoy.year, hoy.month, hoy.day);
-    return DateTime(fecha.year, fecha.month, fecha.day).difference(hoySinHora).inDays;
-  }
-
-  String _textoDias(DateTime fecha) {
-    final dias = _diasRestantes(fecha);
-    if (dias < 0) return 'Retrasado ${-dias} ${-dias == 1 ? 'día' : 'días'}';
-    if (dias == 0) return 'Entrega hoy';
-    if (dias == 1) return 'Entrega mañana';
-    return 'En $dias días';
-  }
-
-  double _progreso(String estado) {
-    final i = _etapas.indexOf(estado);
-    if (i < 0) return 0.1;
-    return (i + 1) / _etapas.length;
-  }
-
-  Color _colorEstado(String estado) {
-    switch (estado) {
-      case 'En Confección':
-        return const Color(0xFF15803D);
-      case 'En Proceso':
-        return const Color(0xFFB45309);
-      case 'Listo para entrega':
-        return const Color(0xFF1E40AF);
-      default:
-        return const Color(0xFF475569);
-    }
-  }
-
-  Color _fondoEstado(String estado) {
-    switch (estado) {
-      case 'En Confección':
-        return const Color(0xFFDCFCE7);
-      case 'En Proceso':
-        return const Color(0xFFFEF3C7);
-      case 'Listo para entrega':
-        return const Color(0xFFDBEAFE);
-      default:
-        return const Color(0xFFF1F5F9);
-    }
   }
 
   String _iniciales(String nombre) {
@@ -416,7 +355,7 @@ class _ClientHomeViewState extends State<ClientHomeView> {
               padding: const EdgeInsets.all(4),
               constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
               decoration: BoxDecoration(
-                color: const Color(0xFFDC2626),
+                color: AppColors.danger,
                 shape: BoxShape.circle,
                 border: Border.all(color: bgColor, width: 2),
               ),
@@ -441,7 +380,7 @@ class _ClientHomeViewState extends State<ClientHomeView> {
   Widget _buildProximaEntrega(Map<String, dynamic> pedido) {
     final fecha = pedido['fechaEntrega'] as DateTime;
     final estado = pedido['estado'] as String;
-    final progreso = _progreso(estado);
+    final progreso = OrderUtils.progreso(estado);
 
     return GestureDetector(
       onTap: () => _mostrarDetallePedido(pedido),
@@ -499,7 +438,7 @@ class _ClientHomeViewState extends State<ClientHomeView> {
                     ),
                     const Spacer(),
                     Text(
-                      _textoDias(fecha),
+                      OrderUtils.textoDias(fecha),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
@@ -590,7 +529,7 @@ class _ClientHomeViewState extends State<ClientHomeView> {
                     const Icon(Icons.event_outlined, color: Colors.white70, size: 15),
                     const SizedBox(width: 6),
                     Text(
-                      _formatearFecha(fecha),
+                      OrderUtils.formatearFecha(fecha),
                       style: const TextStyle(color: Colors.white70, fontSize: 12),
                     ),
                     const Spacer(),
@@ -797,7 +736,7 @@ class _ClientHomeViewState extends State<ClientHomeView> {
   Widget _buildOrderTile(Map<String, dynamic> pedido) {
     final estado = pedido['estado'] as String;
     final fecha = pedido['fechaEntrega'] as DateTime;
-    final color = _colorEstado(estado);
+    final color = AppColors.estado(estado);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -821,7 +760,7 @@ class _ClientHomeViewState extends State<ClientHomeView> {
                       width: 46,
                       height: 46,
                       decoration: BoxDecoration(
-                        color: _fondoEstado(estado),
+                        color: AppColors.estadoFondo(estado),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Icon(pedido['icono'] as IconData, color: color, size: 24),
@@ -852,16 +791,16 @@ class _ClientHomeViewState extends State<ClientHomeView> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    _buildEstadoChip(estado),
+                    EstadoChip(estado),
                   ],
                 ),
                 const SizedBox(height: 12),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: LinearProgressIndicator(
-                    value: _progreso(estado),
+                    value: OrderUtils.progreso(estado),
                     minHeight: 5,
-                    backgroundColor: const Color(0xFFF1F5F9),
+                    backgroundColor: AppColors.mutedBg,
                     valueColor: AlwaysStoppedAnimation(color),
                   ),
                 ),
@@ -871,16 +810,16 @@ class _ClientHomeViewState extends State<ClientHomeView> {
                     const Icon(Icons.event_outlined, size: 14, color: textGrey),
                     const SizedBox(width: 5),
                     Text(
-                      _formatearFecha(fecha),
+                      OrderUtils.formatearFecha(fecha),
                       style: const TextStyle(fontSize: 11.5, color: textGrey),
                     ),
                     const Spacer(),
                     Text(
-                      _textoDias(fecha),
+                      OrderUtils.textoDias(fecha),
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
-                        color: _diasRestantes(fecha) <= 2 ? const Color(0xFFB45309) : textDark,
+                        color: OrderUtils.diasRestantes(fecha) <= 2 ? AppColors.warning : textDark,
                       ),
                     ),
                   ],
@@ -888,24 +827,6 @@ class _ClientHomeViewState extends State<ClientHomeView> {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEstadoChip(String estado) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: _fondoEstado(estado),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        estado,
-        style: TextStyle(
-          color: _colorEstado(estado),
-          fontSize: 10.5,
-          fontWeight: FontWeight.bold,
         ),
       ),
     );
@@ -1048,7 +969,7 @@ class _ClientHomeViewState extends State<ClientHomeView> {
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: const Color(0xFFFDF6EE),
+            color: AppColors.cream,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: gold.withValues(alpha: 0.35)),
           ),
@@ -1060,7 +981,7 @@ class _ClientHomeViewState extends State<ClientHomeView> {
                   color: gold.withValues(alpha: 0.2),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.map_outlined, color: Color(0xFF8B5E34), size: 24),
+                child: const Icon(Icons.map_outlined, color: AppColors.goldDark, size: 24),
               ),
               const SizedBox(width: 14),
               const Expanded(
@@ -1083,7 +1004,7 @@ class _ClientHomeViewState extends State<ClientHomeView> {
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: Color(0xFF8B5E34)),
+              const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.goldDark),
             ],
           ),
         ),
@@ -1139,20 +1060,6 @@ class _ClientHomeViewState extends State<ClientHomeView> {
   // HOJAS INFERIORES (BOTTOM SHEETS)
   // ==========================================
 
-  Widget _sheetHandle() {
-    return Center(
-      child: Container(
-        width: 40,
-        height: 4,
-        margin: const EdgeInsets.only(bottom: 16),
-        decoration: BoxDecoration(
-          color: borderColor,
-          borderRadius: BorderRadius.circular(4),
-        ),
-      ),
-    );
-  }
-
   void _mostrarNotificaciones() {
     showModalBottomSheet(
       context: context,
@@ -1169,7 +1076,7 @@ class _ClientHomeViewState extends State<ClientHomeView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _sheetHandle(),
+                const SheetHandle(),
                 Row(
                   children: [
                     const Expanded(
@@ -1252,212 +1159,11 @@ class _ClientHomeViewState extends State<ClientHomeView> {
   }
 
   void _mostrarDetallePedido(Map<String, dynamic> pedido) {
-    final estado = pedido['estado'] as String;
-    final etapaActual = _etapas.indexOf(estado);
-    final fecha = pedido['fechaEntrega'] as DateTime;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _sheetHandle(),
-                Row(
-                  children: [
-                    Text(
-                      pedido['id'] as String,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: textGrey,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    const Spacer(),
-                    _buildEstadoChip(estado),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  pedido['prenda'] as String,
-                  style: const TextStyle(
-                    fontFamily: 'Georgia',
-                    fontSize: 21,
-                    fontWeight: FontWeight.bold,
-                    color: textDark,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  pedido['tipo'] as String,
-                  style: const TextStyle(fontSize: 13, color: textGrey),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Column(
-                    children: [
-                      _detalleFila(Icons.storefront_outlined, 'Taller', pedido['taller'] as String),
-                      const SizedBox(height: 10),
-                      _detalleFila(Icons.event_outlined, 'Entrega estimada',
-                          '${_formatearFecha(fecha)} · ${_textoDias(fecha)}'),
-                      const SizedBox(height: 10),
-                      _detalleFila(Icons.payments_outlined, 'Costo', pedido['costo'] as String),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Seguimiento',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: textDark,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ...List.generate(_etapas.length, (i) {
-                  final completada = i <= etapaActual;
-                  final esActual = i == etapaActual;
-                  final esUltima = i == _etapas.length - 1;
-                  return IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Column(
-                          children: [
-                            Container(
-                              width: 22,
-                              height: 22,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: completada ? primaryGreen : Colors.white,
-                                border: Border.all(
-                                  color: completada ? primaryGreen : borderColor,
-                                  width: 2,
-                                ),
-                              ),
-                              child: completada
-                                  ? const Icon(Icons.check, size: 13, color: Colors.white)
-                                  : null,
-                            ),
-                            if (!esUltima)
-                              Expanded(
-                                child: Container(
-                                  width: 2,
-                                  color: i < etapaActual ? primaryGreen : borderColor,
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(bottom: esUltima ? 0 : 18, top: 2),
-                            child: Text(
-                              _etapas[i],
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: esActual ? FontWeight.bold : FontWeight.w500,
-                                color: completada ? textDark : textGrey,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (esActual)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 2),
-                            child: Text(
-                              'Etapa actual',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: accentGreen,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  );
-                }),
-                const SizedBox(height: 22),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          Navigator.pop(sheetContext);
-                          _navegar(_tabChat);
-                        },
-                        icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                        label: const Text('Escribir al taller'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: primaryGreen,
-                          side: const BorderSide(color: primaryGreen),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () {
-                          Navigator.pop(sheetContext);
-                          _navegar(_tabPedidos);
-                        },
-                        icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                        label: const Text('Mis pedidos'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: primaryGreen,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _detalleFila(IconData icono, String etiqueta, String valor) {
-    return Row(
-      children: [
-        Icon(icono, size: 18, color: textGrey),
-        const SizedBox(width: 10),
-        Text(etiqueta, style: const TextStyle(fontSize: 12.5, color: textGrey)),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            valor,
-            textAlign: TextAlign.right,
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: textDark,
-            ),
-          ),
-        ),
-      ],
+    showOrderDetailSheet(
+      context,
+      pedido,
+      onChat: () => _navegar(_tabChat),
+      onVerPedidos: () => _navegar(_tabPedidos),
     );
   }
 
@@ -1478,7 +1184,7 @@ class _ClientHomeViewState extends State<ClientHomeView> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _sheetHandle(),
+                const SheetHandle(),
                 _buildTallerAvatar(nombre, 64),
                 const SizedBox(height: 12),
                 Text(

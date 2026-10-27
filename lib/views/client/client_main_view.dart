@@ -47,7 +47,9 @@ class _ClientMainViewState extends State<ClientMainView> {
           const ClientMapView(),
 
           // 2. Pedidos
-          const ClientOrdersView(),
+          ClientOrdersView(
+            onNavigate: (index) => setState(() => _currentIndex = index),
+          ),
 
           // 3. Chat
           const ClientChatView(),
