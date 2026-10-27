@@ -61,7 +61,9 @@ class _AuthGateState extends State<AuthGate> {
 
         // Con membresía es personal del taller; sin ella, cliente.
         final miembro = snapshot.data;
-        if (miembro != null) return TailorMainView(tallerId: miembro.tallerId);
+        if (miembro != null) {
+          return TailorMainView(tallerId: miembro.tallerId, rol: miembro.role);
+        }
         return const ClientMainView();
       },
     );

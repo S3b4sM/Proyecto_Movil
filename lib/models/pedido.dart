@@ -16,6 +16,12 @@ enum EstadoPedido {
       orElse: () => EstadoPedido.pendiente,
     );
   }
+
+  /// Siguiente paso del flujo, o null si ya se entregó.
+  EstadoPedido? get siguiente {
+    final i = index + 1;
+    return i < EstadoPedido.values.length ? EstadoPedido.values[i] : null;
+  }
 }
 
 /// Pedido de confección (tabla pedidos), con los nombres del cliente y

@@ -40,3 +40,33 @@ String textoEntrega(int dias) {
   if (dias < 0) return 'Atrasado ${-dias} días';
   return 'En $dias días';
 }
+
+/// "$350.000" (pesos, sin decimales, separador de miles con punto).
+String moneda(double valor) {
+  final entero = valor.round().abs().toString();
+  final buffer = StringBuffer();
+  for (var i = 0; i < entero.length; i++) {
+    if (i > 0 && (entero.length - i) % 3 == 0) buffer.write('.');
+    buffer.write(entero[i]);
+  }
+  return '${valor < 0 ? '-' : ''}\$$buffer';
+}
+
+/// "09:05"
+String horaCorta(DateTime fecha) =>
+    '${fecha.hour.toString().padLeft(2, '0')}:${fecha.minute.toString().padLeft(2, '0')}';
+
+/// Hora para listas de chat: "09:05" hoy, "Ayer", el día de la semana
+/// en los últimos 7 días, o "26 oct".
+String fechaChat(DateTime fecha, DateTime ahora) {
+  final hoy = DateTime(ahora.year, ahora.month, ahora.day);
+  final dia = DateTime(fecha.year, fecha.month, fecha.day);
+  final diferencia = hoy.difference(dia).inDays;
+  if (diferencia <= 0) return horaCorta(fecha);
+  if (diferencia == 1) return 'Ayer';
+  if (diferencia < 7) {
+    final nombre = _dias[fecha.weekday - 1];
+    return '${nombre[0].toUpperCase()}${nombre.substring(1)}';
+  }
+  return fechaCorta(fecha);
+}

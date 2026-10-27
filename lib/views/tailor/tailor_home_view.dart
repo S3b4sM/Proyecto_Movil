@@ -2,14 +2,10 @@ import 'package:flutter/material.dart';
 import '../../controllers/tailor_home_controller.dart';
 import '../../core/formatos.dart';
 import '../../models/pedido.dart';
-import 'widgets/create_order_bottom_sheet.dart';
+import '../../core/app_colors.dart';
+import '../../shared/widgets/estado_pedido_chip.dart';
+import 'orders/nuevo_pedido_sheet.dart';
 
-const _verde = Color(0xFF1A4331);
-const _verdeClaro = Color(0xFF2D6A4F);
-const _verdeSuave = Color(0xFFE8F1EC);
-const _fondo = Color(0xFFF8FAFC);
-const _textoOscuro = Color(0xFF0F172A);
-const _textoGris = Color(0xFF64748B);
 
 /// Pantalla de Inicio del sastre: saludo, resumen del taller, accesos
 /// rápidos y próximas entregas.
@@ -60,27 +56,20 @@ class _TailorHomeViewState extends State<TailorHomeView> {
     super.dispose();
   }
 
-  void _nuevoPedido() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => CreateOrderBottomSheet(
-        tallerId: widget.tallerId,
-        onOrderCreated: _controller.cargar,
-      ),
-    );
+  Future<void> _nuevoPedido() async {
+    final creado = await mostrarNuevoPedido(context, widget.tallerId);
+    if (creado != null) _controller.cargar();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _fondo,
+      backgroundColor: AppColors.fondo,
       body: ListenableBuilder(
         listenable: _controller,
         builder: (context, _) {
           if (_controller.cargando && _controller.taller == null) {
-            return const Center(child: CircularProgressIndicator(color: _verde));
+            return const Center(child: CircularProgressIndicator(color: AppColors.verde));
           }
           if (_controller.taller == null) {
             return _Error(
@@ -90,7 +79,7 @@ class _TailorHomeViewState extends State<TailorHomeView> {
           }
           return RefreshIndicator(
             onRefresh: _controller.cargar,
-            color: _verde,
+            color: AppColors.verde,
             child: ListView(
               padding: EdgeInsets.zero,
               physics: const AlwaysScrollableScrollPhysics(),
@@ -148,14 +137,14 @@ class _TailorHomeViewState extends State<TailorHomeView> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: _textoOscuro,
+                  color: AppColors.textoOscuro,
                 ),
               ),
             ),
             if (!sinPedidos)
               TextButton(
                 onPressed: widget.onVerPedidos,
-                style: TextButton.styleFrom(foregroundColor: _verde),
+                style: TextButton.styleFrom(foregroundColor: AppColors.verde),
                 child: const Text(
                   'Ver pedidos',
                   style: TextStyle(fontWeight: FontWeight.w600),
@@ -182,7 +171,7 @@ class _TailorHomeViewState extends State<TailorHomeView> {
             _controller.activosSinFecha == 1
                 ? '1 pedido activo no tiene fecha de entrega.'
                 : '${_controller.activosSinFecha} pedidos activos no tienen fecha de entrega.',
-            style: const TextStyle(fontSize: 13, color: _textoGris),
+            style: const TextStyle(fontSize: 13, color: AppColors.textoGris),
           ),
         ],
       ],
@@ -222,7 +211,7 @@ class _Encabezado extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [_verde, _verdeClaro],
+          colors: [AppColors.verde, AppColors.verdeClaro],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -375,8 +364,8 @@ class _AccionRapida extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fondoIcono = destacada ? _verde : _verdeSuave;
-    final colorIcono = destacada ? Colors.white : _verde;
+    final fondoIcono = destacada ? AppColors.verde : AppColors.verdeSuave;
+    final colorIcono = destacada ? Colors.white : AppColors.verde;
 
     return Material(
       color: Colors.white,
@@ -408,13 +397,13 @@ class _AccionRapida extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: _textoOscuro,
+                  color: AppColors.textoOscuro,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 subtitulo,
-                style: const TextStyle(fontSize: 12, color: _textoGris),
+                style: const TextStyle(fontSize: 12, color: AppColors.textoGris),
               ),
             ],
           ),
@@ -433,7 +422,7 @@ class _EntregaTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dias = pedido.diasParaEntrega(hoy)!;
-    final urgencia = _Urgencia.desde(dias);
+    final urgencia = ColoresEntrega.desde(dias);
     final fecha = pedido.fechaEntrega!;
 
     return Container(
@@ -482,7 +471,7 @@ class _EntregaTile extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: _textoOscuro,
+                    color: AppColors.textoOscuro,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -490,10 +479,10 @@ class _EntregaTile extends StatelessWidget {
                   pedido.prendaNombre ?? 'Prenda / servicio',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, color: _textoGris),
+                  style: const TextStyle(fontSize: 13, color: AppColors.textoGris),
                 ),
                 const SizedBox(height: 6),
-                _EstadoChip(estado: pedido.estado),
+                EstadoPedidoChip(estado: pedido.estado),
               ],
             ),
           ),
@@ -508,56 +497,6 @@ class _EntregaTile extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Colores según lo cerca que está la entrega.
-class _Urgencia {
-  final Color color;
-  final Color fondo;
-
-  const _Urgencia(this.color, this.fondo);
-
-  factory _Urgencia.desde(int dias) {
-    if (dias < 0) return const _Urgencia(Color(0xFFB91C1C), Color(0xFFFEE2E2));
-    if (dias <= 1) return const _Urgencia(Color(0xFFB45309), Color(0xFFFEF3C7));
-    return const _Urgencia(_verde, _verdeSuave);
-  }
-}
-
-class _EstadoChip extends StatelessWidget {
-  final EstadoPedido estado;
-
-  const _EstadoChip({required this.estado});
-
-  @override
-  Widget build(BuildContext context) {
-    final color = switch (estado) {
-      EstadoPedido.pendiente => const Color(0xFFD97706),
-      EstadoPedido.enProceso => const Color(0xFF2563EB),
-      EstadoPedido.terminado => const Color(0xFF059669),
-      EstadoPedido.entregado => _textoGris,
-    };
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          estado.valor,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: color,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -582,10 +521,10 @@ class _SinPedidos extends StatelessWidget {
             width: 64,
             height: 64,
             decoration: const BoxDecoration(
-              color: _verdeSuave,
+              color: AppColors.verdeSuave,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.checkroom_outlined, color: _verde, size: 32),
+            child: const Icon(Icons.checkroom_outlined, color: AppColors.verde, size: 32),
           ),
           const SizedBox(height: 16),
           const Text(
@@ -593,20 +532,20 @@ class _SinPedidos extends StatelessWidget {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: _textoOscuro,
+              color: AppColors.textoOscuro,
             ),
           ),
           const SizedBox(height: 6),
           const Text(
             'Cuando registres un encargo, sus fechas de entrega aparecerán aquí.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: _textoGris, height: 1.4),
+            style: TextStyle(fontSize: 13, color: AppColors.textoGris, height: 1.4),
           ),
           const SizedBox(height: 20),
           FilledButton.icon(
             onPressed: onCrear,
             style: FilledButton.styleFrom(
-              backgroundColor: _verde,
+              backgroundColor: AppColors.verde,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -632,17 +571,17 @@ class _Aviso extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _verdeSuave,
+        color: AppColors.verdeSuave,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
-          Icon(icono, color: _verde),
+          Icon(icono, color: AppColors.verde),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               texto,
-              style: const TextStyle(fontSize: 14, color: _verde),
+              style: const TextStyle(fontSize: 14, color: AppColors.verde),
             ),
           ),
         ],
@@ -675,8 +614,8 @@ class _Error extends StatelessWidget {
             const SizedBox(height: 16),
             OutlinedButton.icon(
               onPressed: onReintentar,
-              icon: const Icon(Icons.refresh, color: _verde),
-              label: const Text('Reintentar', style: TextStyle(color: _verde)),
+              icon: const Icon(Icons.refresh, color: AppColors.verde),
+              label: const Text('Reintentar', style: TextStyle(color: AppColors.verde)),
             ),
           ],
         ),
