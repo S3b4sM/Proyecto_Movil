@@ -37,21 +37,23 @@ class _ClientMainViewState extends State<ClientMainView> {
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
-        children: const [
+        children: [
           // 0. Inicio
-          ClientHomeView(),
+          ClientHomeView(
+            onNavigate: (index) => setState(() => _currentIndex = index),
+          ),
 
-          // 1. Mapa 
-          ClientMapView(),
+          // 1. Mapa
+          const ClientMapView(),
 
           // 2. Pedidos
-          ClientOrdersView(),
+          const ClientOrdersView(),
 
           // 3. Chat
-          ClientChatView(),
+          const ClientChatView(),
 
           // 4. Perfil
-          ClientProfileView(),
+          const ClientProfileView(),
         ],
       ),
       bottomNavigationBar: Container(
