@@ -10,15 +10,22 @@ class SpecialtyDropdown extends StatelessWidget {
     required this.onChanged,
   });
 
+  static const List<String> opciones = [
+    'Trajes y Alta Sastrería a Medida',
+    'Camisería y Pantalones',
+    'Ajustes, Entalles y Arreglos',
+    'Uniformes Ejecutivos y Médicos',
+    'Vestidos de Gala y Ceremonia',
+  ];
+
   @override
   Widget build(BuildContext context) {
     const primaryGreen = Color(0xFF1A4331);
+    // Un valor guardado que ya no está en la lista debe seguir siendo una
+    // opción, o el DropdownButtonFormField falla.
     final specialties = [
-      'Trajes y Alta Sastrería a Medida',
-      'Camisería y Pantalones',
-      'Ajustes, Entalles y Arreglos',
-      'Uniformes Ejecutivos y Médicos',
-      'Vestidos de Gala y Ceremonia'
+      ...opciones,
+      if (value != null && !opciones.contains(value)) value!,
     ];
 
     return Column(

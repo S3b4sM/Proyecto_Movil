@@ -48,18 +48,21 @@ class Taller {
     );
   }
 
-  // Campos editables por el admin (owner_id y galeria no se envían aquí)
-  Map<String, dynamic> toUpdateJson() {
-    return {
-      'name': name,
-      'specialty': specialty,
-      'description': description,
-      'address': address,
-      'phone': phone,
-      'years_experience': yearsExperience,
-      'latitude': latitude,
-      'longitude': longitude,
-      'banner_url': bannerUrl,
-    };
+  Taller copyWith({List<String>? galeria, String? bannerUrl}) {
+    return Taller(
+      id: id,
+      ownerId: ownerId,
+      name: name,
+      specialty: specialty,
+      description: description,
+      address: address,
+      phone: phone,
+      yearsExperience: yearsExperience,
+      latitude: latitude,
+      longitude: longitude,
+      bannerUrl: bannerUrl ?? this.bannerUrl,
+      galeria: galeria ?? this.galeria,
+      createdAt: createdAt,
+    );
   }
 }

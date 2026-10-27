@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/auth_service.dart';
 import '../../shared/widgets/widgets.dart';
-import '../client/client_main_view.dart';
-import '../tailor/tailor_main_view.dart';
+import 'auth_gate.dart';
 import 'widgets/auth_logo.dart';
 import 'register_view.dart';
 
@@ -30,58 +28,6 @@ class _LoginViewState extends State<LoginView> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
-  }
-
-  /// Redirección inteligente tras el login según el rol en Supabase (taller_members)
-  Future<void> _handlePostLogin(
-    NavigatorState navigator,
-    ScaffoldMessengerState messenger,
-  ) async {
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return;
-
-    try {
-      // Buscar si el usuario es miembro de algún taller y obtener su rol y taller_id
-      final memberData = await Supabase.instance.client
-          .from('taller_members')
-          .select('taller_id, role')
-          .eq('user_id', user.id)
-          .limit(1)
-          .maybeSingle();
-
-      final String? userRole = memberData?['role'] as String?;
-
-      // Cualquier rol de taller_members (admin, receptionist, tailor) es
-      // personal del taller; sin membresía, el usuario es cliente.
-      if (memberData != null &&
-          userRole != null &&
-          memberData['taller_id'] != null) {
-        // Si es personal del taller -> Abrir vista del sastre
-        final String tallerId = memberData['taller_id'] as String;
-        navigator.pushAndRemoveUntil(
-          MaterialPageRoute(
-            builder: (_) => TailorMainView(tallerId: tallerId),
-          ),
-          (route) => false,
-        );
-      } else {
-        // Si es Cliente regular -> Abrir vista del cliente
-        navigator.pushAndRemoveUntil(
-          MaterialPageRoute(
-            builder: (_) => const ClientMainView(),
-          ),
-          (route) => false,
-        );
-      }
-    } catch (e) {
-      // Si ocurre un error, va por defecto a la vista de cliente
-      navigator.pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (_) => const ClientMainView(),
-        ),
-        (route) => false,
-      );
-    }
   }
 
   @override
@@ -191,7 +137,11 @@ class _LoginViewState extends State<LoginView> {
                                   password: _passwordController.text,
                                 );
 
-                                await _handlePostLogin(navigator, messenger);
+                                // AuthGate decide la pantalla según el rol
+                                navigator.pushAndRemoveUntil(
+                                  MaterialPageRoute(builder: (_) => const AuthGate()),
+                                  (route) => false,
+                                );
                               } catch (error) {
                                 final errorMessage =
                                     AuthService.getReadableErrorMessage(error);

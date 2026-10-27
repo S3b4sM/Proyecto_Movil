@@ -1,7 +1,11 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../models/taller_member.dart';
 
 class AuthService {
-  final SupabaseClient _supabase = Supabase.instance.client;
+  AuthService({SupabaseClient? client})
+      : _supabase = client ?? Supabase.instance.client;
+
+  final SupabaseClient _supabase;
 
   User? get currentUser => _supabase.auth.currentUser;
 
@@ -68,6 +72,22 @@ class AuthService {
         'years_experience': yearsExperience ?? 0,
       },
     );
+  }
+
+  /// Membresía del usuario actual en un taller, o null si es cliente
+  /// (o no hay sesión). Si pertenece a varios talleres, la más antigua.
+  Future<TallerMember?> obtenerMembresia() async {
+    final user = currentUser;
+    if (user == null) return null;
+
+    final data = await _supabase
+        .from('taller_members')
+        .select()
+        .eq('user_id', user.id)
+        .order('created_at', ascending: true)
+        .limit(1)
+        .maybeSingle();
+    return data == null ? null : TallerMember.fromJson(data);
   }
 
   // Cierra la sesión activa
