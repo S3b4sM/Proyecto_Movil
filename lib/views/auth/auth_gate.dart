@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/auth_service.dart';
+import '../admin/admin_main_view.dart';
 import '../client/client_main_view.dart';
 import '../tailor/tailor_main_view.dart';
 import 'login_view.dart';
@@ -34,12 +35,12 @@ class AuthGate extends StatelessWidget {
           return const LoginView();
         }
 
-        // Si la sesión existe, consulta el rol del usuario en taller_members
-        return FutureBuilder<String>(
-          future: authService.getUserPrimaryRole(session.user.id),
-          builder: (context, roleSnapshot) {
+        // Si la sesión existe, consulta la membresía del usuario en taller_members
+        return FutureBuilder<Map<String, String>?>(
+          future: authService.getUserStaffMembership(session.user.id),
+          builder: (context, membershipSnapshot) {
             // Estado de carga del Future
-            if (roleSnapshot.connectionState == ConnectionState.waiting) {
+            if (membershipSnapshot.connectionState == ConnectionState.waiting) {
               return const Scaffold(
                 backgroundColor: Color(0xFFF8FAFC),
                 body: Center(
@@ -62,11 +63,22 @@ class AuthGate extends StatelessWidget {
               );
             }
 
-            final role = roleSnapshot.data ?? 'client';
+            final membership = membershipSnapshot.data;
+            if (membership == null) {
+              return const ClientMainView();
+            }
 
-            // Resolución del rol
-            if (role == 'admin' || role == 'sastre' || role == 'receptionist') {
-              return const TailorMainView();
+            final role = membership['role'] ?? 'client';
+            final tallerId = membership['taller_id'] ?? '';
+
+            // Si es administrador / dueño del taller
+            if (role == 'admin') {
+              return AdminMainView(tallerId: tallerId);
+            }
+
+            // Si es sastre o recepcionista
+            if (role == 'sastre' || role == 'tailor' || role == 'receptionist') {
+              return TailorMainView(tallerId: tallerId);
             }
 
             return const ClientMainView();
