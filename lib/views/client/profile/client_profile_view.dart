@@ -1,8 +1,21 @@
-import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../auth/login_view.dart';
+import 'dart:typed_data';
 
-/// Vista de perfil del cliente con datos de usuario y menú de opciones.
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../core/app_colors.dart';
+import '../widgets/order_detail_sheet.dart';
+import 'widgets/account_sheets.dart';
+import 'widgets/addresses_sheet.dart';
+import 'widgets/measures_sheet.dart';
+import 'widgets/profile_ui.dart';
+
+/// Vista de Perfil del Cliente para Modistapp.
+///
+/// Muestra la información del usuario autenticado, el avance de su perfil y
+/// da acceso a la gestión de foto, datos personales, medidas, direcciones,
+/// contraseña, notificaciones, ayuda y cierre de sesión.
 class ClientProfileView extends StatefulWidget {
   const ClientProfileView({super.key});
 
@@ -11,224 +24,856 @@ class ClientProfileView extends StatefulWidget {
 }
 
 class _ClientProfileViewState extends State<ClientProfileView> {
+  final SupabaseClient _supabase = Supabase.instance.client;
+
+  static const String _bucketAvatars = 'avatars';
+  static const List<String> _mesesLargos = [
+    'enero',
+    'febrero',
+    'marzo',
+    'abril',
+    'mayo',
+    'junio',
+    'julio',
+    'agosto',
+    'septiembre',
+    'octubre',
+    'noviembre',
+    'diciembre',
+  ];
+
+  bool _isLoading = true;
   bool _isLoggingOut = false;
+  bool _isUploadingAvatar = false;
+  bool _notificationsEnabled = true;
 
-  static const Color primaryGreen = Color(0xFF1A4331);
-  static const Color textDark = Color(0xFF0F172A);
-  static const Color textGrey = Color(0xFF64748B);
-  static const Color textLightGrey = Color(0xFF94A3B8);
-  static const Color bgColor = Color(0xFFF8FAFC);
-  static const Color borderColor = Color(0xFFE2E8F0);
+  String _fullName = '';
+  String _email = '';
+  String _phone = '';
+  String _city = '';
+  String? _avatarUrl;
+  DateTime? _miembroDesde;
 
-  /// Cierra la sesión activa en Supabase y redirige a LoginView borrando el historial.
-  Future<void> _handleSignOut() async {
-    if (_isLoggingOut) return;
+  int _activeOrdersCount = 0;
+  int _measuresCount = 0;
+  List<Map<String, dynamic>> _addresses = [];
 
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
+  @override
+  void initState() {
+    super.initState();
+    _loadProfileData();
+  }
 
-    setState(() => _isLoggingOut = true);
+  String _getInitials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'U';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+  }
 
-    try {
-      await Supabase.instance.client.auth.signOut();
+  /// Carga perfil (metadatos + tabla `profiles`), direcciones y contadores
+  Future<void> _loadProfileData({bool mostrarCarga = true}) async {
+    if (!mounted) return;
+    if (mostrarCarga) setState(() => _isLoading = true);
 
-      navigator.pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginView()),
-        (route) => false,
+    final user = _supabase.auth.currentUser;
+    if (user != null) {
+      final meta = user.userMetadata ?? {};
+      _email = user.email ?? '';
+      _fullName = AccountSheets.capitalizar(
+        (meta['full_name'] ?? '').toString(),
       );
-    } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('Error al cerrar sesión: $e'),
-          backgroundColor: const Color(0xFFEF4444),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isLoggingOut = false);
+      _phone = (meta['phone'] ?? '').toString().trim();
+      _city = (meta['city'] ?? '').toString().trim();
+      final avatar = (meta['avatar_url'] ?? '').toString().trim();
+      _avatarUrl = avatar.isEmpty ? null : avatar;
+      _notificationsEnabled = meta['notificaciones'] != false;
+      _miembroDesde = DateTime.tryParse(user.createdAt)?.toLocal();
+      _addresses = AddressesSheet.leer();
+
+      try {
+        final profile = await _supabase
+            .from('profiles')
+            .select('full_name, phone, city')
+            .eq('id', user.id)
+            .maybeSingle();
+        if (profile != null) {
+          final n = (profile['full_name'] ?? '').toString();
+          final p = (profile['phone'] ?? '').toString().trim();
+          final c = (profile['city'] ?? '').toString().trim();
+          if (n.trim().isNotEmpty) _fullName = AccountSheets.capitalizar(n);
+          if (p.isNotEmpty) _phone = p;
+          if (c.isNotEmpty) _city = c;
+        }
+      } catch (e) {
+        debugPrint('Error al consultar profiles: $e');
       }
+
+      try {
+        final pedidos = await _supabase
+            .from('pedidos')
+            .select('id')
+            .eq('cliente_id', user.id)
+            .neq('estado', 'Entregado');
+        _activeOrdersCount = (pedidos as List).length;
+      } catch (e) {
+        debugPrint('Error al consultar pedidos activos: $e');
+      }
+
+      await _contarMedidas();
+    }
+
+    if (_fullName.isEmpty) _fullName = 'Cliente Modistapp';
+    if (mounted) setState(() => _isLoading = false);
+  }
+
+  Future<void> _contarMedidas() async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) return;
+    try {
+      final res = await _supabase
+          .from('medidas_clientes')
+          .select('id')
+          .eq('cliente_id', user.id);
+      _measuresCount = (res as List).length;
+    } catch (e) {
+      debugPrint('Error al consultar medidas_clientes: $e');
     }
   }
 
+  // ==========================================
+  // FOTO DE PERFIL (bucket 'avatars')
+  // ==========================================
+
+  /// Ruta del archivo dentro del bucket a partir de su URL pública
+  String? _rutaEnBucket(String? url) {
+    if (url == null) return null;
+    final marcador = '/$_bucketAvatars/';
+    final i = url.indexOf(marcador);
+    if (i < 0) return null;
+    return Uri.decodeComponent(
+      url.substring(i + marcador.length).split('?').first,
+    );
+  }
+
+  Future<void> _borrarArchivoAvatar(String? url) async {
+    final ruta = _rutaEnBucket(url);
+    if (ruta == null) return;
+    try {
+      await _supabase.storage.from(_bucketAvatars).remove([ruta]);
+    } catch (e) {
+      debugPrint('No se pudo borrar el archivo anterior del avatar: $e');
+    }
+  }
+
+  void _mostrarOpcionesFoto() {
+    final tieneFoto = _avatarUrl != null;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SheetHandle(),
+                _avatar(size: 120, conBorde: true),
+                const SizedBox(height: 14),
+                const Text(
+                  'Foto de perfil',
+                  style: TextStyle(
+                    fontFamily: 'Georgia',
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textDark,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Imagen JPG o PNG desde tus archivos.',
+                  style: TextStyle(fontSize: 12.5, color: AppColors.textGrey),
+                ),
+                const SizedBox(height: 18),
+                ProfileUI.botonPrincipal(
+                  texto: tieneFoto ? 'Cambiar foto' : 'Elegir foto',
+                  icono: Icons.folder_open_outlined,
+                  onPressed: () {
+                    Navigator.pop(sheetContext);
+                    _elegirYSubirFoto();
+                  },
+                ),
+                if (tieneFoto) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: TextButton.icon(
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        _eliminarFoto();
+                      },
+                      icon: const Icon(Icons.delete_outline, size: 20),
+                      label: const Text(
+                        'Eliminar foto',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.danger,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Elige una imagen desde los archivos del dispositivo y la sube a Storage
+  Future<void> _elegirYSubirFoto() async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) return;
+
+    try {
+      final XFile? image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 85,
+      );
+      if (image == null) return;
+
+      setState(() => _isUploadingAvatar = true);
+
+      final Uint8List bytes = await image.readAsBytes();
+      final ext = image.name.split('.').last.toLowerCase();
+      final extension = (ext == 'png' || ext == 'jpeg' || ext == 'jpg')
+          ? ext
+          : 'jpg';
+      final fileName =
+          '${user.id}_${DateTime.now().millisecondsSinceEpoch}.$extension';
+      final anterior = _avatarUrl;
+
+      await _supabase.storage
+          .from(_bucketAvatars)
+          .uploadBinary(
+            fileName,
+            bytes,
+            fileOptions: FileOptions(
+              contentType: extension == 'png' ? 'image/png' : 'image/jpeg',
+              upsert: true,
+            ),
+          );
+      final publicUrl = _supabase.storage
+          .from(_bucketAvatars)
+          .getPublicUrl(fileName);
+
+      try {
+        await _supabase
+            .from('profiles')
+            .update({'avatar_url': publicUrl})
+            .eq('id', user.id);
+      } catch (e) {
+        debugPrint(
+          'profiles sin columna avatar_url o falló la actualización: $e',
+        );
+      }
+      await _supabase.auth.updateUser(
+        UserAttributes(data: {'avatar_url': publicUrl}),
+      );
+      await _borrarArchivoAvatar(anterior);
+
+      if (!mounted) return;
+      setState(() {
+        _avatarUrl = publicUrl;
+        _isUploadingAvatar = false;
+      });
+      ProfileUI.aviso(context, 'Foto de perfil actualizada');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isUploadingAvatar = false);
+      ProfileUI.aviso(context, 'No se pudo subir la imagen: $e', error: true);
+    }
+  }
+
+  Future<void> _eliminarFoto() async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) return;
+
+    final ok = await ProfileUI.confirmar(
+      context,
+      titulo: 'Eliminar foto',
+      mensaje: 'Tu perfil volverá a mostrar tus iniciales.',
+      confirmar: 'Eliminar',
+    );
+    if (!ok || !mounted) return;
+
+    setState(() => _isUploadingAvatar = true);
+    final anterior = _avatarUrl;
+    try {
+      try {
+        await _supabase
+            .from('profiles')
+            .update({'avatar_url': null})
+            .eq('id', user.id);
+      } catch (_) {}
+      await _supabase.auth.updateUser(
+        UserAttributes(data: {'avatar_url': null}),
+      );
+      await _borrarArchivoAvatar(anterior);
+
+      if (!mounted) return;
+      setState(() {
+        _avatarUrl = null;
+        _isUploadingAvatar = false;
+      });
+      ProfileUI.aviso(context, 'Foto de perfil eliminada');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isUploadingAvatar = false);
+      ProfileUI.aviso(context, 'No se pudo eliminar la foto: $e', error: true);
+    }
+  }
+
+  // ==========================================
+  // ACCIONES DEL MENÚ
+  // ==========================================
+
+  Future<void> _editarDatos() async {
+    final guardado = await AccountSheets.editarDatos(
+      context,
+      nombre: _fullName,
+      telefono: _phone,
+      ciudad: _city,
+      email: _email,
+    );
+    if (guardado) _loadProfileData(mostrarCarga: false);
+  }
+
+  void _abrirMedidas() {
+    MeasuresSheet.mostrar(
+      context,
+      onChanged: () async {
+        await _contarMedidas();
+        if (mounted) setState(() {});
+      },
+    );
+  }
+
+  void _abrirDirecciones() {
+    AddressesSheet.mostrar(
+      context,
+      onChanged: () {
+        if (!mounted) return;
+        setState(() {
+          _addresses = AddressesSheet.leer();
+          final ciudad =
+              _supabase.auth.currentUser?.userMetadata?['city']?.toString() ??
+              '';
+          if (ciudad.isNotEmpty) _city = ciudad;
+        });
+      },
+    );
+  }
+
+  Future<void> _cambiarNotificaciones(bool valor) async {
+    setState(() => _notificationsEnabled = valor);
+    try {
+      await _supabase.auth.updateUser(
+        UserAttributes(data: {'notificaciones': valor}),
+      );
+      if (mounted) {
+        ProfileUI.aviso(
+          context,
+          valor ? 'Notificaciones activadas' : 'Notificaciones desactivadas',
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _notificationsEnabled = !valor);
+      ProfileUI.aviso(
+        context,
+        'No se pudo guardar la preferencia: $e',
+        error: true,
+      );
+    }
+  }
+
+  Future<void> _handleSignOut() async {
+    final ok = await ProfileUI.confirmar(
+      context,
+      titulo: 'Cerrar sesión',
+      mensaje: '¿Seguro que quieres salir de tu cuenta de Modistapp?',
+      confirmar: 'Cerrar sesión',
+    );
+    if (!ok || !mounted) return;
+
+    setState(() => _isLoggingOut = true);
+    try {
+      await _supabase.auth.signOut();
+      if (mounted) {
+        Navigator.of(context)
+            .pushNamedAndRemoveUntil('/login', (route) => false);
+      }
+    } catch (e) {
+      if (mounted) {
+        ProfileUI.aviso(context, 'Error al cerrar sesión: $e', error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _isLoggingOut = false);
+    }
+  }
+
+  // ==========================================
+  // AVANCE DEL PERFIL
+  // ==========================================
+
+  /// Pasos para completar el perfil: (completo, texto pendiente, acción)
+  List<(bool, String, VoidCallback)> get _pasosPerfil => [
+    (_avatarUrl != null, 'Agrega una foto de perfil', _mostrarOpcionesFoto),
+    (_phone.isNotEmpty, 'Agrega tu teléfono', _editarDatos),
+    (_city.isNotEmpty, 'Indica tu ciudad', _editarDatos),
+    (_measuresCount > 0, 'Registra tus medidas', _abrirMedidas),
+    (_addresses.isNotEmpty, 'Agrega una dirección', _abrirDirecciones),
+  ];
+
+  // ==========================================
+  // BUILD
+  // ==========================================
+
   @override
   Widget build(BuildContext context) {
-    final user = Supabase.instance.client.auth.currentUser;
-    final fullName =
-        (user?.userMetadata?['full_name'] as String?)?.trim().isNotEmpty == true
-            ? user!.userMetadata!['full_name'] as String
-            : 'Usuario Modistapp';
-    final email = user?.email ?? '';
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: AppColors.bgColor,
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.primaryGreen),
+        ),
+      );
+    }
+
+    final principal =
+        _addresses.where((d) => d['es_principal'] == true).firstOrNull ??
+        _addresses.firstOrNull;
 
     return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text(
-          'Mi Perfil',
-          style: TextStyle(
-            fontFamily: 'Georgia',
-            fontWeight: FontWeight.bold,
-            color: textDark,
-            fontSize: 20,
+      backgroundColor: AppColors.bgColor,
+      body: SafeArea(
+        child: RefreshIndicator(
+          color: AppColors.primaryGreen,
+          onRefresh: () => _loadProfileData(mostrarCarga: false),
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Mi perfil',
+                  style: TextStyle(
+                    fontFamily: 'Georgia',
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textDark,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _buildTarjetaPerfil(),
+                _buildAvance(),
+                const SizedBox(height: 24),
+
+                _tituloSeccion('Mi cuenta'),
+                _menu([
+                  _itemMenu(
+                    icono: Icons.person_outline,
+                    titulo: 'Datos personales',
+                    detalle: [_phone, _city]
+                        .where((x) => x.isNotEmpty)
+                        .join(' · ')
+                        .ifEmpty('Nombre, teléfono y ciudad'),
+                    onTap: _editarDatos,
+                  ),
+                  _itemMenu(
+                    icono: Icons.straighten,
+                    titulo: 'Mis medidas',
+                    detalle: _measuresCount == 0
+                        ? 'Fichas de dama y caballero'
+                        : '$_measuresCount ${_measuresCount == 1 ? 'ficha guardada' : 'fichas guardadas'}',
+                    color: AppColors.goldDark,
+                    onTap: _abrirMedidas,
+                  ),
+                  _itemMenu(
+                    icono: Icons.location_on_outlined,
+                    titulo: 'Mis direcciones',
+                    detalle: principal == null
+                        ? 'Para entregas y recogidas'
+                        : '${principal['titulo'] ?? 'Principal'} · ${principal['direccion'] ?? ''}',
+                    color: const Color(0xFF1E40AF),
+                    onTap: _abrirDirecciones,
+                  ),
+                  _itemMenu(
+                    icono: Icons.lock_outline,
+                    titulo: 'Seguridad',
+                    detalle: 'Cambiar contraseña',
+                    color: AppColors.textGrey,
+                    onTap: () => AccountSheets.cambiarContrasena(context),
+                  ),
+                ]),
+                const SizedBox(height: 24),
+
+                _tituloSeccion('Preferencias'),
+                _menu([
+                  _itemMenu(
+                    icono: Icons.notifications_none_outlined,
+                    titulo: 'Notificaciones',
+                    detalle: 'Avisos del estado de tus pedidos',
+                    onTap: () => _cambiarNotificaciones(!_notificationsEnabled),
+                    trailing: Switch(
+                      value: _notificationsEnabled,
+                      activeTrackColor: AppColors.primaryGreen,
+                      onChanged: _cambiarNotificaciones,
+                    ),
+                  ),
+                  _itemMenu(
+                    icono: Icons.menu_book_outlined,
+                    titulo: 'Guía de medidas',
+                    detalle: 'Cómo medirte en casa',
+                    color: AppColors.goldDark,
+                    onTap: () => AccountSheets.guiaMedidas(context),
+                  ),
+                  _itemMenu(
+                    icono: Icons.support_agent_outlined,
+                    titulo: 'Centro de ayuda',
+                    detalle: 'Preguntas frecuentes y contacto',
+                    onTap: () => AccountSheets.ayuda(context),
+                  ),
+                ]),
+                const SizedBox(height: 28),
+
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: OutlinedButton.icon(
+                    onPressed: _isLoggingOut ? null : _handleSignOut,
+                    icon: _isLoggingOut
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.danger,
+                            ),
+                          )
+                        : const Icon(Icons.logout, size: 20),
+                    label: const Text(
+                      'Cerrar sesión',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.danger,
+                      side: BorderSide(
+                        color: AppColors.danger.withValues(alpha: 0.4),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Center(
+                  child: Text(
+                    'Modistapp · v1.0.0',
+                    style: TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        centerTitle: true,
-        backgroundColor: Colors.white,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Center(
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 40,
-                    backgroundColor: primaryGreen.withValues(alpha: 0.1),
-                    child: const Icon(
-                      Icons.person,
-                      size: 44,
-                      color: primaryGreen,
+    );
+  }
+
+  /// Tarjeta principal con foto, nombre, insignias y métricas
+  Widget _buildTarjetaPerfil() {
+    final user = _supabase.auth.currentUser;
+    final verificado = user?.emailConfirmedAt != null;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppColors.primaryGreen, AppColors.accentGreen],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryGreen.withValues(alpha: 0.28),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -24,
+            top: -24,
+            child: Icon(
+              Icons.content_cut,
+              size: 130,
+              color: Colors.white.withValues(alpha: 0.06),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    GestureDetector(
+                      onTap: _isUploadingAvatar ? null : _mostrarOpcionesFoto,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          _avatar(size: 82, conBorde: true),
+                          if (_isUploadingAvatar)
+                            Positioned.fill(
+                              child: Container(
+                                decoration: const BoxDecoration(
+                                  color: Colors.black38,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Center(
+                                  child: SizedBox(
+                                    width: 26,
+                                    height: 26,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.5,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          Positioned(
+                            right: -2,
+                            bottom: -2,
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: AppColors.gold,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppColors.primaryGreen,
+                                  width: 2,
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.edit,
+                                size: 13,
+                                color: AppColors.primaryGreen,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    fullName,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: textDark,
-                    ),
-                  ),
-                  if (email.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      email,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: textGrey,
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _fullName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: 'Georgia',
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              height: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _email,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              if (verificado)
+                                _insignia(Icons.verified, 'Verificado'),
+                              if (_miembroDesde != null)
+                                _insignia(
+                                  Icons.event_outlined,
+                                  'Desde ${_mesesLargos[_miembroDesde!.month - 1]} ${_miembroDesde!.year}',
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ],
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Gestiona tus medidas, direcciones y cuenta.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: textLightGrey,
-                      height: 1.4,
+                ),
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      children: [
+                        _metrica(
+                          '$_activeOrdersCount',
+                          'Pedidos activos',
+                          null,
+                        ),
+                        _divisor(),
+                        _metrica(
+                          '$_measuresCount',
+                          'Fichas de medidas',
+                          _abrirMedidas,
+                        ),
+                        _divisor(),
+                        _metrica(
+                          '${_addresses.length}',
+                          'Direcciones',
+                          _abrirDirecciones,
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _avatar({required double size, bool conBorde = false}) {
+    final iniciales = Center(
+      child: Text(
+        _getInitials(_fullName),
+        style: TextStyle(
+          fontFamily: 'Georgia',
+          fontSize: size * 0.34,
+          fontWeight: FontWeight.bold,
+          color: AppColors.primaryGreen,
+        ),
+      ),
+    );
+
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(conBorde ? 3 : 0),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppColors.gold,
+        border: conBorde ? null : Border.all(color: AppColors.borderColor),
+      ),
+      child: ClipOval(
+        child: Container(
+          color: AppColors.lightGreen,
+          child: _avatarUrl == null
+              ? iniciales
+              : Image.network(
+                  _avatarUrl!,
+                  fit: BoxFit.cover,
+                  width: size,
+                  height: size,
+                  errorBuilder: (_, _, _) => iniciales,
+                  loadingBuilder: (context, child, progreso) => progreso == null
+                      ? child
+                      : const Center(
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.primaryGreen,
+                          ),
+                        ),
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _insignia(IconData icono, String texto) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icono, size: 13, color: AppColors.gold),
+          const SizedBox(width: 4),
+          Text(
+            texto,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _metrica(String valor, String etiqueta, VoidCallback? onTap) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          children: [
+            Text(
+              valor,
+              style: const TextStyle(
+                fontFamily: 'Georgia',
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
               ),
             ),
-
-            const SizedBox(height: 32),
-
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16.0),
-                border: Border.all(color: borderColor),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  // 1. Mis Medidas 
-                  _buildOptionTile(
-                    icon: Icons.accessibility_new,
-                    title: 'Mis Medidas',
-                    onTap: () {
-                      // ignore: avoid_print
-                      print('Navegar a Mis Medidas');
-                    },
-                  ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: borderColor),
-
-                  // 2. Mis Direcciones
-                  _buildOptionTile(
-                    icon: Icons.location_on_outlined,
-                    title: 'Mis Direcciones',
-                    onTap: () {
-                      // ignore: avoid_print
-                      print('Navegar a Mis Direcciones');
-                    },
-                  ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: borderColor),
-
-                  // 3. Editar Cuenta
-                  _buildOptionTile(
-                    icon: Icons.manage_accounts_outlined,
-                    title: 'Editar Cuenta',
-                    onTap: () {
-                      // ignore: avoid_print
-                      print('Navegar a Editar Cuenta');
-                    },
-                  ),
-                  const Divider(height: 1, indent: 56, endIndent: 16, color: borderColor),
-
-                  // 4. Configuración
-                  _buildOptionTile(
-                    icon: Icons.settings_outlined,
-                    title: 'Configuración',
-                    onTap: () {
-                      // ignore: avoid_print
-                      print('Navegar a Configuración');
-                    },
-                  ),
-
-                  // DIVISOR PARA LA ACCIÓN DESTRUCTIVA
-                  const Divider(height: 1, color: borderColor),
-
-                  // PASO 4: CERRAR SESIÓN
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-                    leading: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.red.shade50,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        Icons.logout,
-                        color: Colors.red.shade400,
-                        size: 22,
-                      ),
-                    ),
-                    title: Text(
-                      'Cerrar sesión',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.red.shade400,
-                      ),
-                    ),
-                    trailing: _isLoggingOut
-                        ? SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.red.shade400,
-                            ),
-                          )
-                        : null,
-                    onTap: _isLoggingOut ? null : _handleSignOut,
-                  ),
-                ],
-              ),
+            const SizedBox(height: 2),
+            Text(
+              etiqueta,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11, color: Colors.white70),
             ),
           ],
         ),
@@ -236,41 +881,187 @@ class _ClientProfileViewState extends State<ClientProfileView> {
     );
   }
 
-  /// Construye un ListTile estilizado para cada opción del menú.
-  Widget _buildOptionTile({
-    required IconData icon,
-    required String title,
-    required VoidCallback onTap,
-  }) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: primaryGreen.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(
-          icon,
-          color: primaryGreen,
-          size: 22,
+  Widget _divisor() =>
+      Container(width: 1, color: Colors.white.withValues(alpha: 0.15));
+
+  /// Tarjeta de avance del perfil con el siguiente paso sugerido
+  Widget _buildAvance() {
+    final pasos = _pasosPerfil;
+    final hechos = pasos.where((p) => p.$1).length;
+    if (hechos == pasos.length) return const SizedBox.shrink();
+    final siguiente = pasos.firstWhere((p) => !p.$1);
+    final porcentaje = hechos / pasos.length;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Material(
+        color: AppColors.cream,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: siguiente.$3,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 46,
+                  height: 46,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      CircularProgressIndicator(
+                        value: porcentaje,
+                        strokeWidth: 4.5,
+                        backgroundColor: AppColors.gold.withValues(alpha: 0.2),
+                        valueColor: const AlwaysStoppedAnimation(
+                          AppColors.goldDark,
+                        ),
+                      ),
+                      Center(
+                        child: Text(
+                          '${(porcentaje * 100).round()}%',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.goldDark,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Completa tu perfil',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textDark,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Siguiente: ${siguiente.$2.toLowerCase()}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textGrey,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 15,
+                  color: AppColors.goldDark,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
-      title: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-          color: textDark,
-        ),
-      ),
-      trailing: const Icon(
-        Icons.chevron_right,
-        color: textLightGrey,
-        size: 22,
-      ),
-      onTap: onTap,
     );
   }
+
+  Widget _tituloSeccion(String titulo) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 10),
+      child: Text(
+        titulo,
+        style: const TextStyle(
+          fontFamily: 'Georgia',
+          fontSize: 17,
+          fontWeight: FontWeight.bold,
+          color: AppColors.textDark,
+        ),
+      ),
+    );
+  }
+
+  Widget _menu(List<Widget> items) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.borderColor),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            items[i],
+            if (i < items.length - 1)
+              const Divider(
+                height: 1,
+                indent: 68,
+                endIndent: 16,
+                color: AppColors.borderColor,
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _itemMenu({
+    required IconData icono,
+    required String titulo,
+    required String detalle,
+    required VoidCallback onTap,
+    Color color = AppColors.primaryGreen,
+    Widget? trailing,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            ProfileUI.iconoSuave(icono, color: color),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    titulo,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    detalle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textGrey,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            trailing ??
+                const Icon(Icons.chevron_right, color: Color(0xFF94A3B8)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+extension on String {
+  String ifEmpty(String alternativa) => isEmpty ? alternativa : this;
 }
