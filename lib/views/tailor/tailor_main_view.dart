@@ -8,7 +8,7 @@ class TailorMainView extends StatefulWidget {
 
   const TailorMainView({
     super.key,
-    required this.tallerId,
+    this.tallerId = '',
   });
 
   @override

@@ -1,53 +1,25 @@
 import 'package:flutter/material.dart';
-import '../../core/app_error.dart';
-import '../../models/taller_member.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/auth_service.dart';
 import '../client/client_main_view.dart';
 import '../tailor/tailor_main_view.dart';
 import 'login_view.dart';
 
-const _primaryGreen = Color(0xFF1A4331);
+const Color _primaryGreen = Color(0xFF1A4331);
 
-/// Punto de entrada de la app: si hay una sesión guardada en el
-/// dispositivo, lleva al usuario a su pantalla según su rol; si no,
-/// muestra el login. También se usa justo después de iniciar sesión.
-class AuthGate extends StatefulWidget {
+/// Enrutador principal de la app basado en autenticación y roles de Supabase.
+class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
   @override
-  State<AuthGate> createState() => _AuthGateState();
-}
-
-class _AuthGateState extends State<AuthGate> {
-  final _authService = AuthService();
-  Future<TallerMember?>? _membresia;
-
-  @override
-  void initState() {
-    super.initState();
-    if (_authService.currentSession != null) {
-      _membresia = _authService.obtenerMembresia();
-    }
-  }
-
-  void _reintentar() {
-    setState(() => _membresia = _authService.obtenerMembresia());
-  }
-
-  Future<void> _cerrarSesion() async {
-    await _authService.signOut();
-    if (mounted) setState(() => _membresia = null);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final membresia = _membresia;
-    if (membresia == null) return const LoginView();
+    final authService = AuthService();
 
-    return FutureBuilder<TallerMember?>(
-      future: membresia,
+    return StreamBuilder<AuthState>(
+      stream: Supabase.instance.client.auth.onAuthStateChange,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
+        // Estado de carga del Stream
+        if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             body: Center(
               child: CircularProgressIndicator(color: _primaryGreen),
@@ -55,51 +27,52 @@ class _AuthGateState extends State<AuthGate> {
           );
         }
 
-        if (snapshot.hasError) {
-          return _buildError(mensajeDeError(snapshot.error!));
+        final session = snapshot.data?.session;
+
+        // Si no hay sesión activa, retorna LoginView
+        if (session == null) {
+          return const LoginView();
         }
 
-        // Con membresía es personal del taller; sin ella, cliente.
-        final miembro = snapshot.data;
-        if (miembro != null) return TailorMainView(tallerId: miembro.tallerId);
-        return const ClientMainView();
-      },
-    );
-  }
-
-  Widget _buildError(String mensaje) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.cloud_off, size: 56, color: Colors.grey.shade400),
-              const SizedBox(height: 16),
-              Text(
-                mensaje,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey.shade700, fontSize: 15),
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: _reintentar,
-                icon: const Icon(Icons.refresh, color: _primaryGreen),
-                label: const Text(
-                  'Reintentar',
-                  style: TextStyle(color: _primaryGreen),
+        // Si la sesión existe, consulta el rol del usuario en taller_members
+        return FutureBuilder<String>(
+          future: authService.getUserPrimaryRole(session.user.id),
+          builder: (context, roleSnapshot) {
+            // Estado de carga del Future
+            if (roleSnapshot.connectionState == ConnectionState.waiting) {
+              return const Scaffold(
+                backgroundColor: Color(0xFFF8FAFC),
+                body: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      CircularProgressIndicator(color: _primaryGreen),
+                      SizedBox(height: 16),
+                      Text(
+                        'Verificando permisos de Modistapp...',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              TextButton(
-                onPressed: _cerrarSesion,
-                child: const Text('Cerrar sesión'),
-              ),
-            ],
-          ),
-        ),
-      ),
+              );
+            }
+
+            final role = roleSnapshot.data ?? 'client';
+
+            // Resolución del rol
+            if (role == 'admin' || role == 'sastre' || role == 'receptionist') {
+              return const TailorMainView();
+            }
+
+            return const ClientMainView();
+          },
+        );
+      },
     );
   }
 }

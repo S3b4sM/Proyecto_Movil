@@ -90,6 +90,28 @@ class AuthService {
     return data == null ? null : TallerMember.fromJson(data);
   }
 
+  /// Obtiene el rol principal de un usuario en un taller.
+  /// Si pertenece como staff ('admin', 'sastre', 'receptionist') devuelve ese rol;
+  /// si no tiene membresía de staff o ocurre un error, devuelve por defecto 'client'.
+  Future<String> getUserPrimaryRole(String userId) async {
+    try {
+      final response = await _supabase
+          .from('taller_members')
+          .select('role')
+          .eq('user_id', userId)
+          .inFilter('role', ['admin', 'sastre', 'receptionist'])
+          .limit(1)
+          .maybeSingle();
+
+      if (response != null && response['role'] != null) {
+        return response['role'] as String;
+      }
+      return 'client';
+    } catch (_) {
+      return 'client';
+    }
+  }
+
   // Cierra la sesión activa
   Future<void> signOut() async {
     await _supabase.auth.signOut();
