@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthResponse;
 import '../../services/auth_service.dart';
 import '../../shared/widgets/widgets.dart';
+import 'auth_gate.dart';
 import 'verify_email_view.dart';
 
 class RegisterView extends StatefulWidget {
@@ -61,6 +63,21 @@ class _RegisterViewState extends State<RegisterView> {
     _tailorEmailController.dispose();
     _tailorPasswordController.dispose();
     super.dispose();
+  }
+
+  /// Si Supabase no exige confirmar el correo, signUp ya devuelve una
+  /// sesión y se entra directo; si la exige, se pide verificar el correo.
+  void _continuarTrasRegistro(NavigatorState navigator, AuthResponse response) {
+    if (response.session != null) {
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const AuthGate()),
+        (route) => false,
+      );
+    } else {
+      navigator.push(
+        MaterialPageRoute(builder: (_) => const VerifyEmailView()),
+      );
+    }
   }
 
   @override
@@ -260,7 +277,7 @@ class _RegisterViewState extends State<RegisterView> {
                     setState(() => _isLoading = true);
 
                     try {
-                      await _authService.signUpClient(
+                      final response = await _authService.signUpClient(
                         email: _clientEmailController.text,
                         password: _clientPasswordController.text,
                         fullName: _clientNameController.text,
@@ -275,11 +292,7 @@ class _RegisterViewState extends State<RegisterView> {
                         ),
                       );
 
-                      navigator.push(
-                        MaterialPageRoute(
-                          builder: (_) => const VerifyEmailView(),
-                        ),
-                      );
+                      _continuarTrasRegistro(navigator, response);
                     } catch (error) {
                       final errorMsg = AuthService.getReadableErrorMessage(error);
                       messenger.showSnackBar(
@@ -416,7 +429,7 @@ class _RegisterViewState extends State<RegisterView> {
                           ) ??
                           0;
 
-                      await _authService.signUpTailor(
+                      final response = await _authService.signUpTailor(
                         email: _tailorEmailController.text,
                         password: _tailorPasswordController.text,
                         fullName: _tailorNameController.text,
@@ -434,11 +447,7 @@ class _RegisterViewState extends State<RegisterView> {
                         ),
                       );
 
-                      navigator.push(
-                        MaterialPageRoute(
-                          builder: (_) => const VerifyEmailView(),
-                        ),
-                      );
+                      _continuarTrasRegistro(navigator, response);
                     } catch (error) {
                       final errorMsg = AuthService.getReadableErrorMessage(error);
                       messenger.showSnackBar(

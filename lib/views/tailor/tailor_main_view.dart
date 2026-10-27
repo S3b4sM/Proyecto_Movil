@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'tailor_orders_dashboard_view.dart';
 import 'tailor_clients_view.dart';
+import 'tailor_home_view.dart';
 import 'tailor_profile_view.dart';
 
 class TailorMainView extends StatefulWidget {
@@ -18,11 +19,26 @@ class TailorMainView extends StatefulWidget {
 class _TailorMainViewState extends State<TailorMainView> {
   int _currentIndex = 0;
 
+  // Se incrementa al volver a Inicio para que recargue sus datos
+  int _recargaInicio = 0;
+
+  void _irA(int index) {
+    setState(() {
+      if (index == 0 && _currentIndex != 0) _recargaInicio++;
+      _currentIndex = index;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     // Vistas asociadas a cada pestaña de la barra inferior
     final List<Widget> pages = [
-      TailorOrdersDashboardView(tallerId: widget.tallerId), // 0: Inicio
+      TailorHomeView(                                       // 0: Inicio
+        tallerId: widget.tallerId,
+        recarga: _recargaInicio,
+        onVerPedidos: () => _irA(2),
+        onVerClientes: () => _irA(1),
+      ),
       TailorClientsView(tallerId: widget.tallerId),        // 1: Clientes (Módulo activo)
       TailorOrdersDashboardView(tallerId: widget.tallerId), // 2: Pedidos (Gestión y botón de nuevo pedido)
       const Center(child: Text('Chat con Clientes')),      // 3: Chat
@@ -48,11 +64,7 @@ class _TailorMainViewState extends State<TailorMainView> {
         ),
         child: BottomNavigationBar(
           currentIndex: _currentIndex,
-          onTap: (index) {
-            setState(() {
-              _currentIndex = index;
-            });
-          },
+          onTap: _irA,
           type: BottomNavigationBarType.fixed,
           backgroundColor: Colors.white,
           selectedItemColor: const Color(0xFF1A4331), // Verde Esmeralda principal
