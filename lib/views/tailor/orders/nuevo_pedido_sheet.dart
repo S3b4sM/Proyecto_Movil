@@ -4,7 +4,7 @@ import '../../../controllers/nuevo_pedido_controller.dart';
 import '../../../core/app_colors.dart';
 import '../../../core/formatos.dart';
 import '../../../models/pedido.dart';
-import 'pedido_form_widgets.dart';
+import '../../../shared/widgets/formulario_widgets.dart';
 
 /// Abre el formulario de nuevo pedido. Devuelve el pedido creado, o null
 /// si se canceló.

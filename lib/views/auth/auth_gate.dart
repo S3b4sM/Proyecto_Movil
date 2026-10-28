@@ -5,6 +5,7 @@ import '../admin/admin_main_view.dart';
 import '../client/client_main_view.dart';
 import '../tailor/tailor_main_view.dart';
 import 'login_view.dart';
+import 'register_view.dart'; 
 
 const Color _primaryGreen = Color(0xFF1A4331);
 
@@ -15,32 +16,29 @@ class AuthGate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final authService = AuthService();
+    final supabase = Supabase.instance.client;
 
     return StreamBuilder<AuthState>(
-      stream: Supabase.instance.client.auth.onAuthStateChange,
+      stream: supabase.auth.onAuthStateChange,
       builder: (context, snapshot) {
-        // Estado de carga del Stream
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(color: _primaryGreen),
-            ),
+            backgroundColor: Color(0xFFF8FAFC),
+            body: Center(child: CircularProgressIndicator(color: _primaryGreen)),
           );
         }
 
         final session = snapshot.data?.session;
 
-        // Si no hay sesión activa, retorna LoginView
         if (session == null) {
           return const LoginView();
         }
 
-        // Si la sesión existe, consulta la membresía del usuario en taller_members
-        return FutureBuilder<Map<String, String>?>(
-          future: authService.getUserStaffMembership(session.user.id),
-          builder: (context, membershipSnapshot) {
-            // Estado de carga del Future
-            if (membershipSnapshot.connectionState == ConnectionState.waiting) {
+        // 3. Si la sesión existe, verifica el perfil y el rol
+        return FutureBuilder<Map<String, dynamic>?>(
+          future: _checkUserProfileAndRole(session.user.id, authService),
+          builder: (context, userSnapshot) {
+            if (userSnapshot.connectionState == ConnectionState.waiting) {
               return const Scaffold(
                 backgroundColor: Color(0xFFF8FAFC),
                 body: Center(
@@ -63,20 +61,34 @@ class AuthGate extends StatelessWidget {
               );
             }
 
-            final membership = membershipSnapshot.data;
+            final data = userSnapshot.data;
+
+            // Si hay error leyendo la BD, devolver al login por seguridad
+            if (data == null) {
+              return const LoginView();
+            }
+
+
+            // Usuario nuevo de Google 
+            if (data['profile_exists'] == false) {
+              return const RegisterView(); 
+            }
+
+            final membership = data['membership'];
+
+            // Usuario sin taller asignado 
             if (membership == null) {
               return const ClientMainView();
             }
 
+            // Usuario pertenece a un taller 
             final role = membership['role'] ?? 'client';
             final tallerId = membership['taller_id'] ?? '';
 
-            // Si es administrador / dueño del taller
             if (role == 'admin') {
               return AdminMainView(tallerId: tallerId);
             }
 
-            // Si es sastre o recepcionista
             if (role == 'tailor' || role == 'receptionist') {
               return TailorMainView(tallerId: tallerId);
             }
@@ -86,5 +98,29 @@ class AuthGate extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<Map<String, dynamic>?> _checkUserProfileAndRole(String userId, AuthService authService) async {
+    final supabase = Supabase.instance.client;
+    try {
+      final profile = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('id', userId)
+          .maybeSingle();
+
+      if (profile == null) {
+        return {'profile_exists': false};
+      }
+
+      final membership = await authService.getUserStaffMembership(userId);
+      return {
+        'profile_exists': true,
+        'membership': membership, 
+      };
+    } catch (e) {
+      debugPrint("Error chequeando perfil: $e");
+      return null;
+    }
   }
 }

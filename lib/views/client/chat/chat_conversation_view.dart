@@ -4,8 +4,9 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/app_colors.dart';
 import '../widgets/order_detail_sheet.dart';
-import '../profile/widgets/measures_catalog.dart';
-import '../profile/widgets/measures_sheet.dart';
+import '../../../core/catalogo_medidas.dart';
+import '../../../models/ficha_medidas.dart';
+import '../../../services/medidas_service.dart';
 import 'chat_store.dart';
 
 /// Pantalla de conversación entre el cliente y un taller.
@@ -106,9 +107,9 @@ class _ChatConversationViewState extends State<ChatConversationView> {
     );
   }
 
-  /// Consulta las fichas de `medidas_perfil` del cliente para compartir una
+  /// Consulta las fichas de `fichas_medidas` del cliente para compartir una
   Future<void> _compartirMedidas() async {
-    final fichasFuture = MeasuresSheet.cargar();
+    final fichasFuture = MedidasService().misFichas();
 
     await showModalBottomSheet(
       context: context,
@@ -125,7 +126,7 @@ class _ChatConversationViewState extends State<ChatConversationView> {
             ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-              child: FutureBuilder<List<Map<String, dynamic>>>(
+              child: FutureBuilder<List<FichaMedidas>>(
                 future: fichasFuture,
                 builder: (context, snap) {
                   return Column(
@@ -171,13 +172,11 @@ class _ChatConversationViewState extends State<ChatConversationView> {
                           child: ListView(
                             shrinkWrap: true,
                             children: snap.data!.map((ficha) {
-                              final datos = MeasuresCatalog.datosDeFila(ficha);
-                              final nombre =
-                                  (datos['nombre_ficha'] ??
-                                          datos['nombre'] ??
-                                          'Ficha de medidas')
-                                      .toString();
-                              final valores = MeasuresCatalog.valores(datos);
+                              final nombre = ficha.nombre;
+                              final valores = MeasuresCatalog.valores({
+                                ...ficha.datos,
+                                'genero': ficha.genero,
+                              });
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 10),
                                 child: Material(
