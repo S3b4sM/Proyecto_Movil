@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/auth_service.dart';
 import '../../shared/widgets/widgets.dart';
 import 'widgets/auth_logo.dart';
@@ -15,9 +17,11 @@ class _LoginViewState extends State<LoginView> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _authService = AuthService();
+  final _supabase = Supabase.instance.client;
 
   bool _obscurePassword = true;
   bool _isLoading = false;
+  bool _isLoadingGoogle = false;
 
   final _formKey = GlobalKey<FormState>(); 
   final Color primaryGreen = const Color(0xFF1A4331);
@@ -27,6 +31,26 @@ class _LoginViewState extends State<LoginView> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _signInWithGoogle() async {
+    setState(() => _isLoadingGoogle = true);
+    try {
+      await _supabase.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: kIsWeb 
+            ? null 
+            : 'io.supabase.modistapp://login-callback', 
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error al conectar con Google: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoadingGoogle = false);
+    }
   }
 
   @override
@@ -177,11 +201,11 @@ class _LoginViewState extends State<LoginView> {
 
                     // Botones sociales
                     SocialButton(
-                      text: 'Continuar con Google',
-                      icon: const Icon(Icons.g_mobiledata, color: Colors.red, size: 32),
-                      onPressed: () {
-                        //TODO: Google Sign-In
-                      },
+                      text: _isLoadingGoogle ? 'Conectando...' : 'Continuar con Google',
+                      icon: _isLoadingGoogle 
+                          ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.g_mobiledata, color: Colors.red, size: 32),
+                      onPressed: _isLoadingGoogle ? () {} : _signInWithGoogle, 
                     ),
                     const SizedBox(height: 12),
                     
