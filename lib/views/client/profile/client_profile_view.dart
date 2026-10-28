@@ -28,6 +28,7 @@ class ClientProfileView extends StatefulWidget {
 class _ClientProfileViewState extends State<ClientProfileView> {
   final SupabaseClient _supabase = Supabase.instance.client;
 
+  static const String _nombrePorDefecto = 'Cliente Modistapp';
   static const List<String> _mesesLargos = [
     'enero',
     'febrero',
@@ -108,9 +109,10 @@ class _ClientProfileViewState extends State<ClientProfileView> {
           final p = (profile['phone'] ?? '').toString().trim();
           final c = (profile['city'] ?? '').toString().trim();
           final a = (profile['avatar_url'] ?? '').toString().trim();
-          if (n.trim().isNotEmpty) _fullName = AccountSheets.capitalizar(n);
-          if (p.isNotEmpty) _phone = p;
-          if (c.isNotEmpty) _city = c;
+          // `profiles` manda: si un dato se borró ahí, también se ve vacío aquí
+          _fullName = AccountSheets.capitalizar(n);
+          _phone = p;
+          _city = c;
           _ponerAvatar(a.isEmpty ? null : a);
         }
       } catch (e) {
@@ -131,7 +133,7 @@ class _ClientProfileViewState extends State<ClientProfileView> {
       await _contarMedidas();
     }
 
-    if (_fullName.isEmpty) _fullName = 'Cliente Modistapp';
+    if (_fullName.isEmpty) _fullName = _nombrePorDefecto;
     if (mounted) setState(() => _isLoading = false);
   }
 
@@ -371,7 +373,7 @@ class _ClientProfileViewState extends State<ClientProfileView> {
   Future<void> _editarDatos() async {
     final guardado = await AccountSheets.editarDatos(
       context,
-      nombre: _fullName,
+      nombre: _fullName == _nombrePorDefecto ? '' : _fullName,
       telefono: _phone,
       ciudad: _city,
       email: _email,

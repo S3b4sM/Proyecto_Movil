@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/app_colors.dart';
+import '../../../../core/app_error.dart';
 import 'measures_catalog.dart';
 import 'profile_ui.dart';
 
@@ -39,10 +40,15 @@ class AccountSheets {
     var guardando = false;
     var guardado = false;
 
+    // Solo se puede guardar cuando algún campo cambió
+    bool hayCambios() =>
+        nombreCtrl.text.trim() != nombre.trim() ||
+        telCtrl.text.trim() != telefono.trim() ||
+        ciudadCtrl.text.trim() != ciudad.trim();
+
     await ProfileUI.showSheet(
       context,
       titulo: 'Datos personales',
-      subtitulo: 'Así te verán los talleres cuando hagas un pedido.',
       builder: (sheetContext, setSheet) => Form(
         key: formKey,
         child: Column(
@@ -50,20 +56,22 @@ class AccountSheets {
             TextFormField(
               controller: nombreCtrl,
               textCapitalization: TextCapitalization.words,
+              onChanged: (_) => setSheet(() {}),
               decoration: ProfileUI.input(
                 'Nombre completo',
                 icono: Icons.person_outline,
               ),
+              // Opcional: si se escribe, que no sea una sola letra
               validator: (v) {
                 final t = v?.trim() ?? '';
-                if (t.isEmpty) return 'Escribe tu nombre';
-                if (t.length < 3) return 'Nombre muy corto';
+                if (t.isNotEmpty && t.length < 2) return 'Nombre muy corto';
                 return null;
               },
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: telCtrl,
+              onChanged: (_) => setSheet(() {}),
               keyboardType: TextInputType.phone,
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')),
@@ -83,6 +91,7 @@ class AccountSheets {
             TextFormField(
               controller: ciudadCtrl,
               textCapitalization: TextCapitalization.words,
+              onChanged: (_) => setSheet(() {}),
               decoration: ProfileUI.input(
                 'Ciudad',
                 hint: 'Ej: Bogotá',
@@ -106,47 +115,62 @@ class AccountSheets {
         ),
       ),
       pie: (sheetContext, setSheet) => ProfileUI.botonPrincipal(
-        texto: 'Guardar cambios',
+        texto: hayCambios() ? 'Guardar cambios' : 'Sin cambios',
         icono: Icons.check,
         cargando: guardando,
-        onPressed: () async {
-          if (!formKey.currentState!.validate()) return;
-          final user = _supabase.auth.currentUser;
-          if (user == null) return;
-          setSheet(() => guardando = true);
+        onPressed: !hayCambios()
+            ? null
+            : () async {
+                if (!formKey.currentState!.validate()) return;
+                final user = _supabase.auth.currentUser;
+                if (user == null) return;
+                setSheet(() => guardando = true);
 
-          final nuevoNombre = capitalizar(nombreCtrl.text);
-          final nuevoTel = telCtrl.text.trim();
-          final nuevaCiudad = ciudadCtrl.text.trim();
+                final nuevoNombre = capitalizar(nombreCtrl.text);
+                final nuevoTel = telCtrl.text.trim();
+                final nuevaCiudad = ciudadCtrl.text.trim();
 
-          try {
-            await _supabase
-                .from('profiles')
-                .update({
-                  'full_name': nuevoNombre,
-                  'phone': nuevoTel,
-                  'city': nuevaCiudad,
-                })
-                .eq('id', user.id);
-            await _supabase.auth.updateUser(
-              UserAttributes(
-                data: {
-                  'full_name': nuevoNombre,
-                  'phone': nuevoTel,
-                  'city': nuevaCiudad,
-                },
-              ),
-            );
-            guardado = true;
-            if (sheetContext.mounted) Navigator.pop(sheetContext);
-            if (context.mounted) ProfileUI.aviso(context, 'Datos actualizados');
-          } catch (e) {
-            setSheet(() => guardando = false);
-            if (context.mounted) {
-              ProfileUI.aviso(context, 'No se pudo guardar: $e', error: true);
-            }
-          }
-        },
+                try {
+                  // Los campos vacíos se guardan como null (sin dato)
+                  final filas = await _supabase
+                      .from('profiles')
+                      .update({
+                        'full_name': nuevoNombre,
+                        'phone': nuevoTel.isEmpty ? null : nuevoTel,
+                        'city': nuevaCiudad.isEmpty ? null : nuevaCiudad,
+                      })
+                      .eq('id', user.id)
+                      .select('id');
+                  if ((filas as List).isEmpty) {
+                    throw Exception(
+                      'No se encontró tu perfil en la base de datos.',
+                    );
+                  }
+                  await _supabase.auth.updateUser(
+                    UserAttributes(
+                      data: {
+                        'full_name': nuevoNombre,
+                        'phone': nuevoTel.isEmpty ? null : nuevoTel,
+                        'city': nuevaCiudad.isEmpty ? null : nuevaCiudad,
+                      },
+                    ),
+                  );
+                  guardado = true;
+                  if (sheetContext.mounted) Navigator.pop(sheetContext);
+                  if (context.mounted) {
+                    ProfileUI.aviso(context, 'Datos actualizados');
+                  }
+                } catch (e) {
+                  setSheet(() => guardando = false);
+                  if (context.mounted) {
+                    ProfileUI.aviso(
+                      context,
+                      'No se pudo guardar: ${mensajeDeError(e)}',
+                      error: true,
+                    );
+                  }
+                }
+              },
       ),
     );
 
