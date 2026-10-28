@@ -142,12 +142,12 @@ class _ClientProfileViewState extends State<ClientProfileView> {
     if (user == null) return;
     try {
       final res = await _supabase
-          .from('medidas_clientes')
+          .from('medidas_perfil')
           .select('id')
-          .eq('cliente_id', user.id);
+          .eq('perfil_id', user.id);
       _measuresCount = (res as List).length;
     } catch (e) {
-      debugPrint('Error al consultar medidas_clientes: $e');
+      debugPrint('Error al consultar medidas_perfil: $e');
     }
   }
 

@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 
-/// Una medida corporal: clave en `datos_medidas`, nombre visible y cómo tomarla.
+/// Una medida corporal: clave en `medidas_perfil.datos`, nombre visible,
+/// cómo tomarla y su unidad (centímetros, salvo la estatura en metros).
 class MedidaDef {
   final String clave;
   final String etiqueta;
   final String ayuda;
+  final String unidad;
 
-  const MedidaDef(this.clave, this.etiqueta, this.ayuda);
+  const MedidaDef(this.clave, this.etiqueta, this.ayuda, {this.unidad = 'cm'});
+
+  bool get enMetros => unidad == 'm';
+
+  /// Rango aceptado al escribir la medida
+  double get minimo => enMetros ? 0.5 : 1;
+  double get maximo => enMetros ? 2.5 : 250;
 }
 
 /// Grupo de medidas (parte superior, inferior, general).
@@ -18,10 +26,11 @@ class SeccionMedidas {
   const SeccionMedidas(this.titulo, this.icono, this.medidas);
 }
 
-/// Catálogo de medidas para confección a medida, en centímetros.
+/// Catálogo de medidas para confección a medida.
 ///
-/// Las fichas se guardan en `medidas_clientes.datos_medidas` como:
-/// `{nombre_ficha, genero: 'dama'|'caballero', notas, <clave>: '<valor>'}`.
+/// Las fichas se guardan en la tabla `medidas_perfil` con las columnas
+/// `nombre`, `genero` ('dama'|'caballero'), `notas` y `datos`
+/// (`{<clave>: '<valor>'}`). Todo en centímetros, salvo la estatura en metros.
 class MeasuresCatalog {
   MeasuresCatalog._();
 
@@ -32,7 +41,8 @@ class MeasuresCatalog {
   static const _estatura = MedidaDef(
     'estatura',
     'Estatura',
-    'De pie, descalzo, desde la coronilla hasta el suelo.',
+    'De pie, descalzo, desde la coronilla hasta el suelo. En metros, por ejemplo 1.65.',
+    unidad: 'm',
   );
   static const _cuello = MedidaDef(
     'cuello',
@@ -239,12 +249,35 @@ class MeasuresCatalog {
     return datos.containsKey('busto') ? dama : caballero;
   }
 
+  /// Valor de una medida como texto, corrigiendo estaturas antiguas en cm (ej. 165 -> 1.65)
+  static String normalizar(MedidaDef m, dynamic valor) {
+    final t = valor?.toString().trim().replaceAll(',', '.') ?? '';
+    if (t.isEmpty || !m.enMetros) return t;
+    final n = double.tryParse(t);
+    if (n != null && n > 3) {
+      return (n / 100).toStringAsFixed(2);
+    }
+    return t;
+  }
+
+  /// Une una fila de `medidas_perfil` en un solo mapa:
+  /// las medidas de `datos` más `nombre_ficha`, `genero` y `notas`.
+  static Map<String, dynamic> datosDeFila(Map<String, dynamic> fila) {
+    final raw = fila['datos'];
+    return {
+      if (raw is Map) ...Map<String, dynamic>.from(raw),
+      'nombre_ficha': fila['nombre'],
+      'genero': fila['genero'],
+      'notas': fila['notas'],
+    };
+  }
+
   /// Medidas registradas de una ficha en el orden del catálogo, con su etiqueta
   static Map<String, String> valores(Map<String, dynamic> datos) {
     final resultado = <String, String>{};
     for (final m in campos(generoDe(datos))) {
-      final v = datos[m.clave]?.toString().trim() ?? '';
-      if (v.isNotEmpty) resultado[m.etiqueta] = '$v cm';
+      final v = normalizar(m, datos[m.clave]);
+      if (v.isNotEmpty) resultado[m.etiqueta] = '$v ${m.unidad}';
     }
     return resultado;
   }

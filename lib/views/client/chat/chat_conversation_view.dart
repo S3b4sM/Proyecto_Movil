@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/app_colors.dart';
 import '../widgets/order_detail_sheet.dart';
 import '../profile/widgets/measures_catalog.dart';
+import '../profile/widgets/measures_sheet.dart';
 import 'chat_store.dart';
 
 /// Pantalla de conversación entre el cliente y un taller.
@@ -106,19 +106,9 @@ class _ChatConversationViewState extends State<ChatConversationView> {
     );
   }
 
-  /// Consulta las fichas de `medidas_clientes` del cliente para compartir una
+  /// Consulta las fichas de `medidas_perfil` del cliente para compartir una
   Future<void> _compartirMedidas() async {
-    final supabase = Supabase.instance.client;
-    final user = supabase.auth.currentUser;
-
-    final fichasFuture = user == null
-        ? Future.value(<Map<String, dynamic>>[])
-        : supabase
-              .from('medidas_clientes')
-              .select('id, datos_medidas, created_at')
-              .eq('cliente_id', user.id)
-              .order('created_at', ascending: false)
-              .then((res) => List<Map<String, dynamic>>.from(res as List));
+    final fichasFuture = MeasuresSheet.cargar();
 
     await showModalBottomSheet(
       context: context,
@@ -181,10 +171,7 @@ class _ChatConversationViewState extends State<ChatConversationView> {
                           child: ListView(
                             shrinkWrap: true,
                             children: snap.data!.map((ficha) {
-                              final raw = ficha['datos_medidas'];
-                              final datos = raw is Map
-                                  ? Map<String, dynamic>.from(raw)
-                                  : <String, dynamic>{};
+                              final datos = MeasuresCatalog.datosDeFila(ficha);
                               final nombre =
                                   (datos['nombre_ficha'] ??
                                           datos['nombre'] ??
