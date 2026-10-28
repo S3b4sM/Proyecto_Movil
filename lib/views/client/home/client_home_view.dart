@@ -637,7 +637,6 @@ class _ClientHomeViewState extends State<ClientHomeView> {
   // ==========================================
   Widget _buildAccesosRapidos() {
     final accesos = [
-      (Icons.add_circle_outline, 'Nuevo\npedido', _tabMapa),
       (Icons.receipt_long_outlined, 'Mis\npedidos', _tabPedidos),
       (Icons.chat_bubble_outline, 'Mensajes', _tabChat),
       (Icons.straighten, 'Mis\nmedidas', _tabPerfil),
