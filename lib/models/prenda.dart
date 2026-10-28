@@ -9,6 +9,9 @@ class Prenda {
   final String? imagenUrl;
   final bool activo;
 
+  /// Quién subió el trabajo al catálogo (perfil).
+  final String? creadoPor;
+
   const Prenda({
     required this.id,
     required this.tallerId,
@@ -18,6 +21,7 @@ class Prenda {
     this.precioBase = 0,
     this.imagenUrl,
     this.activo = true,
+    this.creadoPor,
   });
 
   /// Creates a [Prenda] from a Supabase JSON row.
@@ -31,6 +35,7 @@ class Prenda {
       precioBase: (json['precio_base'] as num?)?.toDouble() ?? 0,
       imagenUrl: json['imagen_url'] as String?,
       activo: json['activo'] as bool? ?? true,
+      creadoPor: json['creado_por'] as String?,
     );
   }
 }

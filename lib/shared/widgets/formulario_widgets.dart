@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../../core/app_colors.dart';
-import '../../../core/formatos.dart';
+import '../../core/app_colors.dart';
+import '../../core/formatos.dart';
 
-// Piezas de interfaz compartidas por los formularios de pedidos y pagos.
+// Piezas de interfaz compartidas por los formularios (pedidos, pagos,
+// perfil): hoja inferior, campos, selector de fecha y botón de guardar.
 
 /// Contenedor de hoja inferior con título, botón de cerrar y teclado.
 class HojaInferior extends StatelessWidget {

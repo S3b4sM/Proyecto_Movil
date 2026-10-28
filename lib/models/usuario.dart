@@ -11,6 +11,14 @@ enum AppRole {
       orElse: () => AppRole.client,
     );
   }
+
+  /// Nombre para mostrar en la interfaz.
+  String get etiqueta => switch (this) {
+        AppRole.admin => 'Administrador',
+        AppRole.receptionist => 'Recepción',
+        AppRole.tailor => 'Sastre',
+        AppRole.client => 'Cliente',
+      };
 }
 
 class Usuario {
@@ -19,6 +27,8 @@ class Usuario {
   final String fullName;
   final String? phone;
   final String? city;
+  final String? avatarUrl;
+  final String? portadaUrl;
   final DateTime createdAt;
 
   const Usuario({
@@ -27,6 +37,8 @@ class Usuario {
     required this.fullName,
     this.phone,
     this.city,
+    this.avatarUrl,
+    this.portadaUrl,
     required this.createdAt,
   });
 
@@ -34,12 +46,22 @@ class Usuario {
   factory Usuario.fromJson(Map<String, dynamic> json) {
     return Usuario(
       id: json['id'] as String,
-      email: json['email'] as String,
+      email: json['email'] as String? ?? '',
       fullName: json['full_name'] as String? ?? '',
       phone: json['phone'] as String?,
       city: json['city'] as String?,
+      avatarUrl: json['avatar_url'] as String?,
+      portadaUrl: json['portada_url'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
     );
+  }
+
+  /// Iniciales para avatares: "Ana María López" -> "AM".
+  String get iniciales {
+    final partes =
+        fullName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+    if (partes.isEmpty) return email.isEmpty ? '?' : email[0].toUpperCase();
+    return partes.take(2).map((p) => p[0].toUpperCase()).join();
   }
 
   /// mapeo de usuarios

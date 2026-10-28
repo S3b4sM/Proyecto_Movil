@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/supabase_config.dart';
 import 'views/auth/auth_gate.dart';
-import 'views/auth/login_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,7 +27,9 @@ class MyApp extends StatelessWidget {
       // Restaura la sesión guardada; si no hay, muestra el login
       home: const AuthGate(),
       routes: {
-        '/login': (context) => const LoginView(),
+        // Tras cerrar sesión: vuelve a AuthGate, que muestra el login y
+        // reacciona al iniciar sesión (LoginView solo ya no navega)
+        '/login': (context) => const AuthGate(),
       },
     );
   }

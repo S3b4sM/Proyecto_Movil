@@ -3,43 +3,30 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/app_colors.dart';
-import '../../../../core/app_error.dart';
 import '../../widgets/order_detail_sheet.dart';
 import 'measures_catalog.dart';
 import 'profile_ui.dart';
 
-/// Gestión completa de "Mis medidas" (CRUD en la tabla `medidas_perfil`,
-/// ver supabase/migrations/20261028120000_medidas_perfil.sql).
+/// Gestión completa de "Mis medidas" (CRUD en la tabla `medidas_clientes`).
 class MeasuresSheet {
   MeasuresSheet._();
 
   static SupabaseClient get _supabase => Supabase.instance.client;
 
-  static const String _tabla = 'medidas_perfil';
-
-  /// Fichas del cliente actual, de la más reciente a la más antigua
-  static Future<List<Map<String, dynamic>>> cargar() async {
+  static Future<List<Map<String, dynamic>>> _cargar() async {
     final user = _supabase.auth.currentUser;
     if (user == null) return [];
     final res = await _supabase
-        .from(_tabla)
-        .select('id, nombre, genero, datos, notas, created_at, updated_at')
-        .eq('perfil_id', user.id)
+        .from('medidas_clientes')
+        .select('id, datos_medidas, created_at, updated_at')
+        .eq('cliente_id', user.id)
         .order('created_at', ascending: false);
     return List<Map<String, dynamic>>.from(res as List);
   }
 
-  static Map<String, dynamic> _datos(Map<String, dynamic> ficha) =>
-      MeasuresCatalog.datosDeFila(ficha);
-
-  static String _mensajeError(Object e) {
-    if (e is PostgrestException &&
-        (e.code == '42P01' ||
-            e.code == 'PGRST205' ||
-            e.message.contains(_tabla))) {
-      return 'Falta crear la tabla "$_tabla" en Supabase.';
-    }
-    return mensajeDeError(e);
+  static Map<String, dynamic> _datos(Map<String, dynamic> ficha) {
+    final raw = ficha['datos_medidas'];
+    return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
   }
 
   static String _fecha(dynamic iso) {
@@ -53,7 +40,7 @@ class MeasuresSheet {
 
   /// Muestra las fichas del cliente. [onChanged] se llama tras crear, editar o eliminar.
   static Future<void> mostrar(BuildContext context, {VoidCallback? onChanged}) {
-    var fichas = cargar();
+    var fichas = _cargar();
 
     return ProfileUI.showSheet(
       context,
@@ -61,7 +48,9 @@ class MeasuresSheet {
       subtitulo: 'Fichas para que tu sastre confeccione con precisión.',
       builder: (sheetContext, setSheet) {
         Future<void> recargar() async {
-          setSheet(() => fichas = cargar());
+          setSheet(() {
+            fichas = _cargar();
+          });
           onChanged?.call();
         }
 
@@ -82,7 +71,7 @@ class MeasuresSheet {
               return _mensaje(
                 Icons.cloud_off_outlined,
                 'No pudimos cargar tus medidas',
-                _mensajeError(snap.error!),
+                'Revisa tu conexión e inténtalo de nuevo.',
                 accion: TextButton(
                   onPressed: recargar,
                   child: const Text('Reintentar'),
@@ -383,19 +372,15 @@ class MeasuresSheet {
     try {
       final user = _supabase.auth.currentUser!;
       await _supabase
-          .from(_tabla)
+          .from('medidas_clientes')
           .delete()
           .eq('id', ficha['id'])
-          .eq('perfil_id', user.id);
+          .eq('cliente_id', user.id);
       if (context.mounted) ProfileUI.aviso(context, 'Ficha eliminada');
       return true;
     } catch (e) {
       if (context.mounted) {
-        ProfileUI.aviso(
-          context,
-          'No se pudo eliminar: ${_mensajeError(e)}',
-          error: true,
-        );
+        ProfileUI.aviso(context, 'No se pudo eliminar: $e', error: true);
       }
       return false;
     }
@@ -436,9 +421,7 @@ class MeasuresSheet {
         ...MeasuresCatalog.campos(MeasuresCatalog.dama),
         ...MeasuresCatalog.campos(MeasuresCatalog.caballero),
       ])
-        m.clave: TextEditingController(
-          text: MeasuresCatalog.normalizar(m, datos[m.clave]),
-        ),
+        m.clave: TextEditingController(text: datos[m.clave]?.toString() ?? ''),
     };
     var mostrarGuia = false;
     var guardando = false;
@@ -452,7 +435,8 @@ class MeasuresSheet {
     await ProfileUI.showSheet(
       context,
       titulo: esEdicion ? 'Editar ficha' : 'Nueva ficha',
-      subtitulo: 'Medidas en centímetros y estatura en metros. Llena solo las que quieras.',
+      subtitulo:
+          'Todas las medidas en centímetros. Completa las que necesites.',
       builder: (sheetContext, setSheet) {
         final total = MeasuresCatalog.campos(genero).length;
         final hechas = completas();
@@ -475,10 +459,13 @@ class MeasuresSheet {
                 controller: nombreCtrl,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: ProfileUI.input(
-                  'Nombre de la ficha (opcional)',
+                  'Nombre de la ficha',
                   hint: 'Ej: Mis medidas, Traje de boda',
                   icono: Icons.label_outline,
                 ),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Ponle un nombre a la ficha'
+                    : null,
               ),
               const SizedBox(height: 16),
               Row(
@@ -548,51 +535,33 @@ class MeasuresSheet {
           if (!formKey.currentState!.validate()) return;
           final user = _supabase.auth.currentUser;
           if (user == null) return;
+          setSheet(() => guardando = true);
 
-          // Basta con una medida; los campos vacíos no se guardan
-          final medidas = <String, String>{
+          final payload = <String, dynamic>{
+            'nombre_ficha': nombreCtrl.text.trim(),
+            'genero': genero,
+            'unidad': 'cm',
+            if (notasCtrl.text.trim().isNotEmpty)
+              'notas': notasCtrl.text.trim(),
             for (final m in MeasuresCatalog.campos(genero))
               if (ctrls[m.clave]!.text.trim().isNotEmpty)
                 m.clave: ctrls[m.clave]!.text.trim().replaceAll(',', '.'),
           };
-          if (medidas.isEmpty) {
-            ProfileUI.aviso(
-              sheetContext,
-              'Escribe al menos una medida para guardar la ficha.',
-              error: true,
-            );
-            return;
-          }
-          setSheet(() => guardando = true);
-
-          final nombre = nombreCtrl.text.trim();
-          final notas = notasCtrl.text.trim();
-          final fila = <String, dynamic>{
-            'nombre': nombre.isNotEmpty
-                ? nombre
-                : genero == MeasuresCatalog.dama
-                ? 'Medidas de dama'
-                : 'Medidas de caballero',
-            'genero': genero,
-            'datos': medidas,
-            'notas': notas.isEmpty ? null : notas,
-          };
+          final ahora = DateTime.now().toIso8601String();
 
           try {
             if (esEdicion) {
-              final filas = await _supabase
-                  .from(_tabla)
-                  .update(fila)
+              await _supabase
+                  .from('medidas_clientes')
+                  .update({'datos_medidas': payload, 'updated_at': ahora})
                   .eq('id', existente['id'])
-                  .eq('perfil_id', user.id)
-                  .select('id');
-              if ((filas as List).isEmpty) {
-                throw Exception('No se encontró la ficha para actualizarla.');
-              }
+                  .eq('cliente_id', user.id);
             } else {
-              await _supabase.from(_tabla).insert({
-                ...fila,
-                'perfil_id': user.id,
+              await _supabase.from('medidas_clientes').insert({
+                'cliente_id': user.id,
+                'datos_medidas': payload,
+                'created_at': ahora,
+                'updated_at': ahora,
               });
             }
             guardado = true;
@@ -606,11 +575,7 @@ class MeasuresSheet {
           } catch (e) {
             setSheet(() => guardando = false);
             if (context.mounted) {
-              ProfileUI.aviso(
-                context,
-                'No se pudo guardar: ${_mensajeError(e)}',
-                error: true,
-              );
+              ProfileUI.aviso(context, 'No se pudo guardar: $e', error: true);
             }
           }
         },
@@ -679,12 +644,8 @@ class MeasuresSheet {
                         FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                       ],
                       onChanged: (_) => onChanged(),
-                      decoration:
-                          ProfileUI.input(
-                            m.etiqueta,
-                            hint: m.enMetros ? 'Ej: 1.65' : null,
-                            sufijo: m.unidad,
-                          ).copyWith(
+                      decoration: ProfileUI.input(m.etiqueta, sufijo: 'cm')
+                          .copyWith(
                             helperText: mostrarGuia ? m.ayuda : null,
                             helperMaxLines: 4,
                             helperStyle: const TextStyle(
@@ -698,11 +659,7 @@ class MeasuresSheet {
                         if (t.isEmpty) return null;
                         final n = double.tryParse(t);
                         if (n == null) return 'Número no válido';
-                        if (n < m.minimo || n > m.maximo) {
-                          return m.enMetros
-                              ? 'Entre ${m.minimo} y ${m.maximo} m'
-                              : 'Entre ${m.minimo.toInt()} y ${m.maximo.toInt()} cm';
-                        }
+                        if (n <= 0 || n > 260) return 'Fuera de rango';
                         return null;
                       },
                     ),

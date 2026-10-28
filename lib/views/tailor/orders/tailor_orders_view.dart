@@ -20,7 +20,9 @@ class TailorOrdersView extends StatefulWidget {
   /// Cambia cada vez que el usuario vuelve a esta pestaña, para recargar.
   final int recarga;
 
-  /// Solo para pruebas y vistas previas.
+  /// Controlador externo: lo pasa TailorMainView (para que otras pestañas
+  /// puedan abrir Pedidos con un filtro) o una prueba. Si es null, la
+  /// vista crea el suyo.
   final TailorOrdersController? controller;
 
   const TailorOrdersView({
@@ -167,7 +169,9 @@ class _TailorOrdersViewState extends State<TailorOrdersView> {
     return _Vacio(
       icono: Icons.inbox_outlined,
       titulo: 'Nada por aquí',
-      texto: 'No hay pedidos en estado "${_controller.filtro!.valor}".',
+      texto: _controller.soloActivos
+          ? 'No hay pedidos activos.'
+          : 'No hay pedidos en estado "${_controller.filtro!.valor}".',
     );
   }
 }
@@ -244,8 +248,15 @@ class _Cabecera extends StatelessWidget {
                   _Filtro(
                     etiqueta: 'Todos',
                     cantidad: controller.contar(null),
-                    seleccionado: controller.filtro == null,
+                    seleccionado:
+                        controller.filtro == null && !controller.soloActivos,
                     onTap: () => controller.cambiarFiltro(null),
+                  ),
+                  _Filtro(
+                    etiqueta: 'Activos',
+                    cantidad: controller.contarActivos,
+                    seleccionado: controller.soloActivos,
+                    onTap: controller.verActivos,
                   ),
                   for (final estado in EstadoPedido.values)
                     _Filtro(

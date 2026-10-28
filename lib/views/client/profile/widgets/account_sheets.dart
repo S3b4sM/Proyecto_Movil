@@ -4,7 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/app_colors.dart';
 import '../../../../core/app_error.dart';
-import 'measures_catalog.dart';
+import '../../../../core/catalogo_medidas.dart';
 import 'profile_ui.dart';
 
 /// Hojas de cuenta del perfil: datos personales, contraseña y centro de ayuda.

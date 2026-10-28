@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../shared/widgets/primary_button.dart';
-import 'login_view.dart';
+import 'auth_gate.dart';
 
 class VerifyEmailView extends StatelessWidget {
   const VerifyEmailView({super.key});
@@ -97,7 +97,7 @@ class VerifyEmailView extends StatelessWidget {
                     onPressed: () {
                       Navigator.pushAndRemoveUntil(
                         context,
-                        MaterialPageRoute(builder: (_) => const LoginView()),
+                        MaterialPageRoute(builder: (_) => const AuthGate()),
                         (route) => false,
                       );
                     },

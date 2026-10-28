@@ -70,3 +70,7 @@ String fechaChat(DateTime fecha, DateTime ahora) {
   }
   return fechaCorta(fecha);
 }
+
+/// "14 de marzo de 2026"
+String fechaConAnio(DateTime fecha) =>
+    '${fecha.day} de ${_mesesLargos[fecha.month - 1]} de ${fecha.year}';

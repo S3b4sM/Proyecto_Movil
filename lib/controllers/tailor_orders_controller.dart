@@ -23,6 +23,9 @@ class TailorOrdersController extends ChangeNotifier {
 
   /// null = todos los estados.
   EstadoPedido? filtro;
+
+  /// Solo los pedidos sin entregar (filtro "Activos"); excluye [filtro].
+  bool soloActivos = false;
   String busqueda = '';
 
   bool _disposed = false;
@@ -33,12 +36,15 @@ class TailorOrdersController extends ChangeNotifier {
       ? pedidos.length
       : pedidos.where((p) => p.estado == estado).length;
 
+  int get contarActivos => pedidos.where((p) => p.activo).length;
+
   /// Pedidos filtrados y ordenados: primero los activos por fecha de
   /// entrega (los sin fecha al final) y después los entregados, del más
   /// reciente al más antiguo.
   List<Pedido> get visibles {
     final texto = busqueda.trim().toLowerCase();
     final lista = pedidos.where((p) {
+      if (soloActivos && !p.activo) return false;
       if (filtro != null && p.estado != filtro) return false;
       if (texto.isEmpty) return true;
       return (p.clienteNombre ?? '').toLowerCase().contains(texto) ||
@@ -74,6 +80,13 @@ class TailorOrdersController extends ChangeNotifier {
 
   void cambiarFiltro(EstadoPedido? estado) {
     filtro = estado;
+    soloActivos = false;
+    _notificar();
+  }
+
+  void verActivos() {
+    filtro = null;
+    soloActivos = true;
     _notificar();
   }
 
