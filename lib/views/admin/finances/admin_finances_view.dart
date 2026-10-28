@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/app_colors.dart';
 
 class AdminFinancesView extends StatefulWidget {
   final String tallerId;
@@ -13,9 +14,6 @@ class AdminFinancesView extends StatefulWidget {
 class _AdminFinancesViewState extends State<AdminFinancesView>
     with SingleTickerProviderStateMixin {
   final _supabase = Supabase.instance.client;
-
-  static const Color _primary = Color(0xFF1A4331);
-  static const Color _bg = Color(0xFFF8FAFC);
 
   late TabController _tabController;
 
@@ -98,7 +96,7 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(
@@ -113,15 +111,25 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Registrar Gasto',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Registrar Gasto',
+                    style: TextStyle(
+                      fontFamily: 'Georgia',
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    icon: const Icon(Icons.close, color: AppColors.textGrey),
+                  ),
+                ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _conceptoCtrl,
                 decoration: _inputDecoration('Concepto (ej: Hilos, Agujas...)'),
@@ -145,11 +153,13 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                   width: double.infinity,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFB45309),
+                      backgroundColor: AppColors.primaryGreen,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
+                      elevation: 0,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
                     onPressed: _savingEgreso
                         ? null
@@ -169,12 +179,15 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                               messenger.showSnackBar(
                                 const SnackBar(
                                   content: Text('Gasto registrado correctamente.'),
-                                  backgroundColor: Color(0xFFB45309),
+                                  backgroundColor: AppColors.primaryGreen,
                                 ),
                               );
                             } catch (e) {
                               messenger.showSnackBar(
-                                SnackBar(content: Text('Error: $e')),
+                                SnackBar(
+                                  content: Text('Error: $e'),
+                                  backgroundColor: AppColors.danger,
+                                ),
                               );
                             } finally {
                               setModalState(() => _savingEgreso = false);
@@ -185,10 +198,17 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                             height: 20,
                             width: 20,
                             child: CircularProgressIndicator(
-                                color: Colors.white, strokeWidth: 2),
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
                           )
-                        : const Text('Guardar Gasto',
-                            style: TextStyle(fontWeight: FontWeight.w600)),
+                        : const Text(
+                            'Guardar Gasto',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                   ),
                 ),
               ),
@@ -201,15 +221,17 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
 
   InputDecoration _inputDecoration(String hint) => InputDecoration(
         hintText: hint,
+        hintStyle: const TextStyle(fontSize: 13.5, color: AppColors.textGrey),
         filled: true,
-        fillColor: const Color(0xFFF1F5F9),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide.none,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.borderColor, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: _primary),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.primaryGreen, width: 1.5),
         ),
       );
 
@@ -221,52 +243,100 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
 
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: AppColors.bgColor,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Encabezado + Balance
+            // Encabezado + Balance Hero Card
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Finanzas',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0F172A),
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Finanzas',
+                        style: TextStyle(
+                          fontFamily: 'Georgia',
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textDark,
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () {
+                          _loadPagos();
+                          _loadEgresos();
+                        },
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.borderColor,
+                              width: 1,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.03),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.refresh,
+                            color: AppColors.primaryGreen,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 16),
-                  // Balance general
+
+                  // Tarjeta Hero de Balance General (Radio 24 + Degradado corporativo)
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF1A4331), Color(0xFF2D6A4F)],
+                        colors: [AppColors.primaryGreen, AppColors.accentGreen],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primaryGreen.withValues(alpha: 0.25),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Balance General',
-                            style:
-                                TextStyle(color: Colors.white70, fontSize: 13)),
+                        const Text(
+                          'Balance General',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 13,
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         Text(
                           _formatCurrency(_balance),
                           style: TextStyle(
-                            color: _balance >= 0
-                                ? Colors.white
-                                : const Color(0xFFFCA5A5),
-                            fontSize: 28,
+                            fontFamily: 'Georgia',
+                            color: _balance >= 0 ? Colors.white : const Color(0xFFFCA5A5),
+                            fontSize: 30,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -274,16 +344,18 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                         Row(
                           children: [
                             _BalancePill(
-                                label: 'Ingresos',
-                                value: _formatCurrency(_totalIngresos),
-                                icon: Icons.arrow_upward,
-                                color: const Color(0xFF4ADE80)),
+                              label: 'Ingresos',
+                              value: _formatCurrency(_totalIngresos),
+                              icon: Icons.arrow_upward,
+                              color: const Color(0xFF4ADE80),
+                            ),
                             const SizedBox(width: 12),
                             _BalancePill(
-                                label: 'Gastos',
-                                value: _formatCurrency(_totalEgresos),
-                                icon: Icons.arrow_downward,
-                                color: const Color(0xFFFCA5A5)),
+                              label: 'Gastos',
+                              value: _formatCurrency(_totalEgresos),
+                              icon: Icons.arrow_downward,
+                              color: const Color(0xFFFCA5A5),
+                            ),
                           ],
                         ),
                       ],
@@ -293,34 +365,42 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
               ),
             ),
 
-            // TabBar
+            // TabBar con estética del sistema
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 20),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: AppColors.borderColor,
+                  width: 1,
+                ),
                 boxShadow: [
                   BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 10),
+                    color: Colors.black.withValues(alpha: 0.03),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
                 ],
               ),
               child: TabBar(
                 controller: _tabController,
-                labelColor: _primary,
-                unselectedLabelColor: const Color(0xFF64748B),
+                labelColor: AppColors.primaryGreen,
+                unselectedLabelColor: AppColors.textGrey,
                 indicator: BoxDecoration(
-                  color: _primary.withValues(alpha: 0.1),
+                  color: AppColors.lightGreen,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+                labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                unselectedLabelStyle: const TextStyle(fontSize: 13.5),
+                dividerColor: Colors.transparent,
                 tabs: const [
                   Tab(text: 'Ingresos'),
                   Tab(text: 'Gastos'),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
             // TabBarView
             Expanded(
@@ -330,25 +410,27 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                   // Ingresos
                   _isLoadingPagos
                       ? const Center(
-                          child: CircularProgressIndicator(color: _primary))
+                          child: CircularProgressIndicator(color: AppColors.primaryGreen),
+                        )
                       : _buildList(
                           items: _pagos,
                           emptyText: 'Sin ingresos registrados',
                           icon: Icons.arrow_upward,
-                          color: const Color(0xFF166534),
-                          bgColor: const Color(0xFFDCFCE7),
+                          color: AppColors.primaryGreen,
+                          bgColor: AppColors.lightGreen,
                         ),
 
                   // Gastos
                   _isLoadingEgresos
                       ? const Center(
-                          child: CircularProgressIndicator(color: _primary))
+                          child: CircularProgressIndicator(color: AppColors.primaryGreen),
+                        )
                       : _buildList(
                           items: _egresos,
                           emptyText: 'Sin gastos registrados',
                           icon: Icons.arrow_downward,
-                          color: const Color(0xFFB45309),
-                          bgColor: const Color(0xFFFEF9C3),
+                          color: AppColors.warning,
+                          bgColor: AppColors.warning.withValues(alpha: 0.1),
                         ),
                 ],
               ),
@@ -358,10 +440,20 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showAddEgresoModal,
-        backgroundColor: const Color(0xFFB45309),
+        backgroundColor: AppColors.primaryGreen,
+        elevation: 3,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
         icon: const Icon(Icons.remove_circle_outline, color: Colors.white),
-        label: const Text('Registrar Gasto',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+        label: const Text(
+          'Registrar Gasto',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 13.5,
+          ),
+        ),
       ),
     );
   }
@@ -378,10 +470,12 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.inbox_outlined, size: 64, color: Colors.grey.shade300),
+            Icon(Icons.inbox_outlined, size: 56, color: AppColors.borderColor),
             const SizedBox(height: 12),
-            Text(emptyText,
-                style: TextStyle(color: Colors.grey.shade500, fontSize: 15)),
+            Text(
+              emptyText,
+              style: const TextStyle(color: AppColors.textGrey, fontSize: 14),
+            ),
           ],
         ),
       );
@@ -389,43 +483,62 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
       itemCount: items.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (_, i) {
         final item = items[i];
         final monto = (item['monto'] as num?)?.toDouble() ?? 0;
         final concepto = item['concepto'] as String? ?? 'Sin concepto';
         final fecha = (item['created_at'] as String? ?? '').substring(0, 10);
+
         return Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: AppColors.borderColor,
+              width: 1,
+            ),
             boxShadow: [
               BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04), blurRadius: 8),
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
             ],
           ),
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(9),
-                decoration:
-                    BoxDecoration(color: bgColor, shape: BoxShape.circle),
-                child: Icon(icon, color: color, size: 18),
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: bgColor,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: color, size: 20),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(concepto,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                            color: Color(0xFF0F172A))),
-                    Text(fecha,
-                        style: TextStyle(
-                            fontSize: 11, color: Colors.grey.shade400)),
+                    Text(
+                      concepto,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14.5,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      fecha,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textGrey,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -451,38 +564,46 @@ class _BalancePill extends StatelessWidget {
   final IconData icon;
   final Color color;
 
-  const _BalancePill(
-      {required this.label,
-      required this.value,
-      required this.icon,
-      required this.color});
+  const _BalancePill({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
           children: [
             Icon(icon, color: color, size: 16),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label,
-                      style:
-                          const TextStyle(color: Colors.white70, fontSize: 11)),
-                  Text(value,
-                      style: TextStyle(
-                          color: color,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13),
-                      overflow: TextOverflow.ellipsis),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 11,
+                    ),
+                  ),
+                  Text(
+                    value,
+                    style: TextStyle(
+                      color: color,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ),
             ),

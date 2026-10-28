@@ -1,0 +1,99 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../models/conversacion.dart';
+
+/// Acceso a las tablas conversaciones y mensajes, con actualizaciones en
+/// tiempo real (Supabase Realtime, respetando RLS).
+class ChatService {
+  ChatService({SupabaseClient? client})
+      : _supabase = client ?? Supabase.instance.client;
+
+  final SupabaseClient _supabase;
+
+  /// Conversaciones del taller; emite de nuevo con cada cambio.
+  Stream<List<Conversacion>> escucharConversaciones(String tallerId) {
+    return _supabase
+        .from('conversaciones')
+        .stream(primaryKey: ['id'])
+        .eq('taller_id', tallerId)
+        .map((filas) => filas.map(Conversacion.fromJson).toList());
+  }
+
+  /// Vista del cliente: conversaciones de sus registros en los talleres;
+  /// emite de nuevo con cada cambio.
+  Stream<List<Conversacion>> escucharConversacionesDeClientes(
+    List<String> clienteIds,
+  ) {
+    if (clienteIds.isEmpty) return Stream.value(const []);
+    return _supabase
+        .from('conversaciones')
+        .stream(primaryKey: ['id'])
+        .inFilter('cliente_id', clienteIds)
+        .map((filas) => filas.map(Conversacion.fromJson).toList());
+  }
+
+  /// Mensajes de una conversación en orden cronológico; emite de nuevo
+  /// con cada mensaje.
+  Stream<List<Mensaje>> escucharMensajes(String conversacionId) {
+    return _supabase
+        .from('mensajes')
+        .stream(primaryKey: ['id'])
+        .eq('conversacion_id', conversacionId)
+        .order('created_at', ascending: true)
+        .map((filas) => filas.map(Mensaje.fromJson).toList());
+  }
+
+  /// Devuelve la conversación con el cliente, creándola si no existe.
+  Future<Conversacion> obtenerOCrearConversacion({
+    required String tallerId,
+    required String clienteId,
+  }) async {
+    final existente = await _supabase
+        .from('conversaciones')
+        .select()
+        .eq('taller_id', tallerId)
+        .eq('cliente_id', clienteId)
+        .maybeSingle();
+    if (existente != null) return Conversacion.fromJson(existente);
+
+    final nueva = await _supabase
+        .from('conversaciones')
+        .insert({'taller_id': tallerId, 'cliente_id': clienteId})
+        .select()
+        .single();
+    return Conversacion.fromJson(nueva);
+  }
+
+  /// El servidor completa autor, lado (taller/cliente) y hora.
+  Future<void> enviarMensaje({
+    required String conversacionId,
+    required String tallerId,
+    required String contenido,
+  }) async {
+    await _supabase.from('mensajes').insert({
+      'conversacion_id': conversacionId,
+      'taller_id': tallerId,
+      'contenido': contenido,
+    });
+  }
+
+  Future<void> marcarLeida(String conversacionId) async {
+    await _supabase.rpc('marcar_conversacion_leida', params: {
+      'p_conversacion_id': conversacionId,
+    });
+  }
+
+  Future<void> eliminarConversacion(String conversacionId) async {
+    // Con RLS, un borrado no permitido no lanza error: no borra filas.
+    final borradas = await _supabase
+        .from('conversaciones')
+        .delete()
+        .eq('id', conversacionId)
+        .select('id');
+    if (borradas.isEmpty) {
+      throw const PostgrestException(
+        message: 'No tienes permiso para eliminar esta conversación.',
+        code: '42501',
+      );
+    }
+  }
+}

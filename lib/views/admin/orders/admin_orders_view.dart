@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/app_colors.dart';
 
 class AdminOrdersView extends StatefulWidget {
   final String tallerId;
@@ -16,9 +17,6 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
   List<Map<String, dynamic>> _pedidos = [];
   bool _isLoading = true;
   String _filtroEstado = 'todos';
-
-  static const Color _primary = Color(0xFF1A4331);
-  static const Color _bg = Color(0xFFF8FAFC);
 
   static const List<Map<String, dynamic>> _estados = [
     {'value': 'todos', 'label': 'Todos'},
@@ -38,7 +36,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
     if (!mounted) return;
     setState(() => _isLoading = true);
     try {
-      var query = _supabase
+      final query = _supabase
           .from('pedidos')
           .select('id, descripcion, estado, created_at, profiles(full_name)')
           .eq('taller_id', widget.tallerId)
@@ -65,7 +63,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: AppColors.bgColor,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -79,24 +77,48 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                     child: Text(
                       'Gestión de Pedidos',
                       style: TextStyle(
-                        fontSize: 22,
+                        fontFamily: 'Georgia',
+                        fontSize: 24,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
+                        color: AppColors.textDark,
                       ),
                     ),
                   ),
-                  IconButton(
-                    onPressed: _loadPedidos,
-                    icon: const Icon(Icons.refresh, color: _primary),
+                  GestureDetector(
+                    onTap: _loadPedidos,
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.borderColor,
+                          width: 1,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.03),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.refresh,
+                        color: AppColors.primaryGreen,
+                        size: 20,
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
 
             // Filtros por estado
             SizedBox(
-              height: 40,
+              height: 42,
               child: ListView.separated(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 scrollDirection: Axis.horizontal,
@@ -109,20 +131,30 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                     onTap: () => setState(() => _filtroEstado = e['value'] as String),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       decoration: BoxDecoration(
-                        color: isSelected ? _primary : Colors.white,
-                        borderRadius: BorderRadius.circular(20),
+                        color: isSelected ? AppColors.primaryGreen : Colors.white,
+                        borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: isSelected ? _primary : Colors.grey.shade300,
+                          color: isSelected ? AppColors.primaryGreen : AppColors.borderColor,
+                          width: 1,
                         ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.03),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
-                      child: Text(
-                        e['label'] as String,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: isSelected ? Colors.white : const Color(0xFF64748B),
+                      child: Center(
+                        child: Text(
+                          e['label'] as String,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: isSelected ? Colors.white : AppColors.textGrey,
+                          ),
                         ),
                       ),
                     ),
@@ -135,32 +167,37 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
             // Lista de pedidos
             Expanded(
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: _primary))
+                  ? const Center(
+                      child: CircularProgressIndicator(color: AppColors.primaryGreen),
+                    )
                   : _pedidosFiltrados.isEmpty
                       ? Center(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.inbox_outlined,
-                                  size: 64, color: Colors.grey.shade300),
+                              Icon(
+                                Icons.inbox_outlined,
+                                size: 56,
+                                color: AppColors.borderColor,
+                              ),
                               const SizedBox(height: 12),
-                              Text(
-                                'No hay pedidos',
+                              const Text(
+                                'No hay pedidos en este estado',
                                 style: TextStyle(
-                                  fontSize: 16,
-                                  color: Colors.grey.shade500,
+                                  fontSize: 14.5,
+                                  color: AppColors.textGrey,
                                 ),
                               ),
                             ],
                           ),
                         )
                       : RefreshIndicator(
-                          color: _primary,
+                          color: AppColors.primaryGreen,
                           onRefresh: _loadPedidos,
                           child: ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
                             itemCount: _pedidosFiltrados.length,
-                            separatorBuilder: (_, _) => const SizedBox(height: 10),
+                            separatorBuilder: (_, _) => const SizedBox(height: 12),
                             itemBuilder: (context, i) {
                               final p = _pedidosFiltrados[i];
                               return _PedidoCard(pedido: p);
@@ -175,7 +212,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
   }
 }
 
-// ── Estado visual ─────────────────────────────────────────────────────────────
+// ── Tarjeta de Pedido ─────────────────────────────────────────────────────────
 
 class _PedidoCard extends StatelessWidget {
   final Map<String, dynamic> pedido;
@@ -185,26 +222,26 @@ class _PedidoCard extends StatelessWidget {
   static const Map<String, Map<String, dynamic>> _estadoConfig = {
     'pendiente': {
       'label': 'Pendiente',
-      'color': Color(0xFFB45309),
-      'bg': Color(0xFFFEF9C3),
+      'color': AppColors.warning,
+      'bg': Color(0xFFFEF3C7),
       'icon': Icons.hourglass_empty,
     },
     'en_proceso': {
       'label': 'En proceso',
-      'color': Color(0xFF0369A1),
-      'bg': Color(0xFFE0F2FE),
+      'color': AppColors.accentGreen,
+      'bg': AppColors.lightGreen,
       'icon': Icons.autorenew,
     },
     'terminado': {
       'label': 'Terminado',
-      'color': Color(0xFF166534),
+      'color': AppColors.primaryGreen,
       'bg': Color(0xFFDCFCE7),
       'icon': Icons.check_circle_outline,
     },
     'entregado': {
       'label': 'Entregado',
-      'color': Color(0xFF6B7280),
-      'bg': Color(0xFFF3F4F6),
+      'color': Color(0xFF1E40AF),
+      'bg': Color(0xFFDBEAFE),
       'icon': Icons.local_shipping_outlined,
     },
   };
@@ -212,10 +249,15 @@ class _PedidoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final estado = pedido['estado'] as String? ?? 'pendiente';
-    final cfg = _estadoConfig[estado] ??
-        {'label': estado, 'color': Colors.grey, 'bg': Colors.grey.shade100, 'icon': Icons.info_outline};
+    final cfg = _estadoConfig[estado] ?? {
+      'label': estado,
+      'color': AppColors.textGrey,
+      'bg': AppColors.mutedBg,
+      'icon': Icons.info_outline,
+    };
     final clientName =
-        (pedido['profiles'] as Map<String, dynamic>?)?['full_name'] as String? ?? 'Cliente';
+        (pedido['profiles'] as Map<String, dynamic>?)?['full_name'] as String? ??
+            'Cliente';
     final descripcion = pedido['descripcion'] as String? ?? 'Sin descripción';
     final fecha = pedido['created_at'] as String? ?? '';
 
@@ -223,23 +265,33 @@ class _PedidoCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppColors.borderColor,
+          width: 1,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 10,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
               color: cfg['bg'] as Color,
-              borderRadius: BorderRadius.circular(10),
+              shape: BoxShape.circle,
             ),
-            child: Icon(cfg['icon'] as IconData, color: cfg['color'] as Color, size: 22),
+            child: Icon(
+              cfg['icon'] as IconData,
+              color: cfg['color'] as Color,
+              size: 22,
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -249,26 +301,29 @@ class _PedidoCard extends StatelessWidget {
                 Text(
                   clientName,
                   style: const TextStyle(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.bold,
                     fontSize: 15,
-                    color: Color(0xFF0F172A),
+                    color: AppColors.textDark,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   descripcion,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 13,
-                    color: Color(0xFF64748B),
+                    color: AppColors.textGrey,
                   ),
                 ),
                 if (fecha.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
                     fecha.substring(0, 10),
-                    style: TextStyle(fontSize: 11, color: Colors.grey.shade400),
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textGrey,
+                    ),
                   ),
                 ],
               ],
@@ -276,16 +331,16 @@ class _PedidoCard extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               color: cfg['bg'] as Color,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Text(
               cfg['label'] as String,
               style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
+                fontSize: 11.5,
+                fontWeight: FontWeight.bold,
                 color: cfg['color'] as Color,
               ),
             ),

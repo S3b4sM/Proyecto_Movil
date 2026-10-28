@@ -155,6 +155,11 @@ class AuthService {
       if (msg.contains('email not confirmed')) {
         return 'Por favor confirma tu correo electrónico antes de ingresar.';
       }
+      // 429: límite de envío de correos del servidor de Supabase
+      if (error.statusCode == '429' || msg.contains('rate limit')) {
+        return 'Se alcanzó el límite de correos de verificación. '
+            'Espera unos minutos e inténtalo de nuevo.';
+      }
       return error.message;
     }
     return error.toString().replaceAll('Exception: ', '');

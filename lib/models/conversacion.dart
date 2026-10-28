@@ -1,0 +1,77 @@
+/// Conversación entre un taller y uno de sus clientes (tabla conversaciones).
+class Conversacion {
+  final String id;
+  final String tallerId;
+  final String clienteId;
+  final String? ultimoMensaje;
+  final DateTime? ultimoMensajeAt;
+  final int noLeidosTaller;
+  final int noLeidosCliente;
+  final DateTime createdAt;
+
+  const Conversacion({
+    required this.id,
+    required this.tallerId,
+    required this.clienteId,
+    this.ultimoMensaje,
+    this.ultimoMensajeAt,
+    this.noLeidosTaller = 0,
+    this.noLeidosCliente = 0,
+    required this.createdAt,
+  });
+
+  /// Creates a [Conversacion] from a Supabase JSON row.
+  factory Conversacion.fromJson(Map<String, dynamic> json) {
+    final ultimoAt = json['ultimo_mensaje_at'] as String?;
+    return Conversacion(
+      id: json['id'] as String,
+      tallerId: json['taller_id'] as String,
+      clienteId: json['cliente_id'] as String,
+      ultimoMensaje: json['ultimo_mensaje'] as String?,
+      ultimoMensajeAt: ultimoAt == null ? null : DateTime.parse(ultimoAt).toLocal(),
+      noLeidosTaller: json['no_leidos_taller'] as int? ?? 0,
+      noLeidosCliente: json['no_leidos_cliente'] as int? ?? 0,
+      createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
+    );
+  }
+
+  /// Fecha para ordenar: el último mensaje o, si no hay, la creación.
+  DateTime get actividad => ultimoMensajeAt ?? createdAt;
+
+  /// Mensajes sin leer para quien mira: el taller o el cliente.
+  int noLeidosPara({required bool soyTaller}) =>
+      soyTaller ? noLeidosTaller : noLeidosCliente;
+}
+
+/// Mensaje de una conversación (tabla mensajes).
+class Mensaje {
+  final String id;
+  final String conversacionId;
+  final String? autorId;
+
+  /// true si lo escribió el personal del taller (lo decide el servidor).
+  final bool deTaller;
+  final String contenido;
+  final DateTime createdAt;
+
+  const Mensaje({
+    required this.id,
+    required this.conversacionId,
+    this.autorId,
+    required this.deTaller,
+    required this.contenido,
+    required this.createdAt,
+  });
+
+  /// Creates a [Mensaje] from a Supabase JSON row.
+  factory Mensaje.fromJson(Map<String, dynamic> json) {
+    return Mensaje(
+      id: json['id'] as String,
+      conversacionId: json['conversacion_id'] as String,
+      autorId: json['autor_id'] as String?,
+      deTaller: json['de_taller'] as bool,
+      contenido: json['contenido'] as String,
+      createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
+    );
+  }
+}

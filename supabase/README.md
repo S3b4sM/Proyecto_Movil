@@ -5,8 +5,10 @@ Proyecto: `xjnmqopvditzsyrihcyn`
 ## Montar la base de datos desde cero
 
 1. Supabase Dashboard -> **SQL Editor** -> nueva consulta.
-2. Pegar todo [`migrations/20261026120000_esquema_inicial.sql`](migrations/20261026120000_esquema_inicial.sql) y pulsar **Run**.
-   Se ejecuta una sola vez, sobre una base vacía.
+2. Ejecutar, en este orden y una sola vez cada una, las migraciones de
+   `migrations/` (pegar el archivo completo y pulsar **Run**):
+   1. [`20261026120000_esquema_inicial.sql`](migrations/20261026120000_esquema_inicial.sql): tablas principales, RLS y storage.
+   2. [`20261027090000_chat.sql`](migrations/20261027090000_chat.sql): chat taller–cliente con tiempo real.
 3. Copiar la **Publishable key** (Project Settings -> API Keys) en
    `lib/core/supabase_config.dart`.
 
@@ -28,6 +30,8 @@ Para cambios posteriores, crear un archivo nuevo en `migrations/` con fecha
 | `egresos` | Gastos del taller. |
 | `materiales` | Inventario; alerta cuando `cantidad <= stock_minimo`. |
 | `pedidos_con_saldo` (vista) | Pedidos con `total_pagado` y `saldo`. |
+| `conversaciones` | Un chat por (taller, cliente), con último mensaje y no leídos de cada lado. |
+| `mensajes` | Mensajes del chat. El servidor fija autor, lado (`de_taller`) y hora. |
 
 Convención: `profiles`, `talleres`, `taller_members` usan columnas en inglés;
 el resto de tablas, en español.
