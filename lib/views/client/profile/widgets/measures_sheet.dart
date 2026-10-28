@@ -48,7 +48,9 @@ class MeasuresSheet {
       subtitulo: 'Fichas para que tu sastre confeccione con precisión.',
       builder: (sheetContext, setSheet) {
         Future<void> recargar() async {
-          setSheet(() => fichas = _cargar());
+          setSheet(() {
+            fichas = _cargar();
+          });
           onChanged?.call();
         }
 
