@@ -336,7 +336,7 @@ class _Cabecera extends StatelessWidget {
           height: 180,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [AppColors.verde, AppColors.verdeClaro],
+              colors: [AppColors.verde, AppColors.accentGreen],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),

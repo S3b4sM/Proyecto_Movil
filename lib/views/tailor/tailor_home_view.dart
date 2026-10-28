@@ -211,7 +211,7 @@ class _Encabezado extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [AppColors.verde, AppColors.verdeClaro],
+          colors: [AppColors.verde, AppColors.accentGreen],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),

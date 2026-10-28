@@ -1,0 +1,1693 @@
+{
+    "tablas": [
+        {
+            "rls": true,
+            "tabla": "catalogo_prendas",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "nombre": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "taller_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "nombre",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "tipo",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "descripcion",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "numeric(12,2)",
+                    "nombre": "precio_base",
+                    "default": "0",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "imagen_url",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "activo",
+                    "default": "true",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "updated_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "chat_conversaciones",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "nombre": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "taller_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "cliente_perfil_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "pedido_id",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "ultimo_mensaje",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "ultimo_mensaje_at",
+                    "default": "now()",
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "created_at",
+                    "default": "now()",
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "updated_at",
+                    "default": "now()",
+                    "not_null": false
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "chat_mensajes",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "nombre": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "conversacion_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "emisor_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "contenido",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "tipo",
+                    "default": "'texto'::text",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "archivo_url",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "leido",
+                    "default": "false",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "created_at",
+                    "default": "now()",
+                    "not_null": false
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "clientes",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "nombre": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "taller_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "perfil_id",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "nombre_completo",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "email",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "telefono",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "notas",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "updated_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "egresos",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "nombre": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "taller_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "numeric(12,2)",
+                    "nombre": "monto",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "categoria",
+                    "default": "'general'::text",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "descripcion",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "date",
+                    "nombre": "fecha",
+                    "default": "CURRENT_DATE",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "registrado_por",
+                    "default": "auth.uid()",
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "materiales",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "nombre": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "taller_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "nombre",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "unidad",
+                    "default": "'unidad'::text",
+                    "not_null": true
+                },
+                {
+                    "tipo": "numeric(12,2)",
+                    "nombre": "cantidad",
+                    "default": "0",
+                    "not_null": true
+                },
+                {
+                    "tipo": "numeric(12,2)",
+                    "nombre": "stock_minimo",
+                    "default": "0",
+                    "not_null": true
+                },
+                {
+                    "tipo": "numeric(12,2)",
+                    "nombre": "costo_unitario",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "updated_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "medidas_clientes",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "nombre": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "taller_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "cliente_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "jsonb",
+                    "nombre": "datos_medidas",
+                    "default": "'{}'::jsonb",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "updated_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "pagos",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "nombre": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "taller_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "pedido_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "numeric(12,2)",
+                    "nombre": "monto",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "tipo_pago",
+                    "nombre": "tipo",
+                    "default": "'abono'::tipo_pago",
+                    "not_null": true
+                },
+                {
+                    "tipo": "metodo_pago",
+                    "nombre": "metodo",
+                    "default": "'efectivo'::metodo_pago",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "registrado_por",
+                    "default": "auth.uid()",
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "pedidos",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "nombre": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "taller_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "cliente_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "prenda_id",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "estado_pedido",
+                    "nombre": "estado",
+                    "default": "'Pendiente'::estado_pedido",
+                    "not_null": true
+                },
+                {
+                    "tipo": "numeric(12,2)",
+                    "nombre": "precio_total",
+                    "default": "0",
+                    "not_null": true
+                },
+                {
+                    "tipo": "date",
+                    "nombre": "fecha_entrega",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "observaciones",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "updated_at",
+                    "default": "now()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "medidas_id",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "tipo_entrega",
+                    "default": "'tienda'::text",
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "direccion_entrega",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text[]",
+                    "nombre": "fotos_referencia",
+                    "default": null,
+                    "not_null": false
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "profiles",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "nombre": "id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "full_name",
+                    "default": "''::text",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "email",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "phone",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "city",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "avatar_url",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "updated_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "taller_members",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "nombre": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "taller_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "app_role",
+                    "nombre": "role",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "talleres",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "nombre": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "nombre": "owner_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "name",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "specialty",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "description",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "address",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "phone",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "integer",
+                    "nombre": "years_experience",
+                    "default": "0",
+                    "not_null": true
+                },
+                {
+                    "tipo": "double precision",
+                    "nombre": "latitude",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "double precision",
+                    "nombre": "longitude",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "banner_url",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text[]",
+                    "nombre": "galeria",
+                    "default": "'{}'::text[]",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "updated_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ]
+        }
+    ],
+    "indices": [
+        {
+            "tabla": "catalogo_prendas",
+            "definicion": "CREATE UNIQUE INDEX catalogo_prendas_id_taller_id_key ON public.catalogo_prendas USING btree (id, taller_id)"
+        },
+        {
+            "tabla": "catalogo_prendas",
+            "definicion": "CREATE UNIQUE INDEX catalogo_prendas_pkey ON public.catalogo_prendas USING btree (id)"
+        },
+        {
+            "tabla": "catalogo_prendas",
+            "definicion": "CREATE INDEX catalogo_prendas_taller_id_idx ON public.catalogo_prendas USING btree (taller_id)"
+        },
+        {
+            "tabla": "chat_conversaciones",
+            "definicion": "CREATE UNIQUE INDEX chat_conversaciones_pkey ON public.chat_conversaciones USING btree (id)"
+        },
+        {
+            "tabla": "chat_conversaciones",
+            "definicion": "CREATE INDEX idx_chat_conversaciones_cliente ON public.chat_conversaciones USING btree (cliente_perfil_id)"
+        },
+        {
+            "tabla": "chat_conversaciones",
+            "definicion": "CREATE INDEX idx_chat_conversaciones_taller ON public.chat_conversaciones USING btree (taller_id)"
+        },
+        {
+            "tabla": "chat_conversaciones",
+            "definicion": "CREATE UNIQUE INDEX unique_conversacion ON public.chat_conversaciones USING btree (taller_id, cliente_perfil_id, pedido_id) NULLS NOT DISTINCT"
+        },
+        {
+            "tabla": "chat_mensajes",
+            "definicion": "CREATE UNIQUE INDEX chat_mensajes_pkey ON public.chat_mensajes USING btree (id)"
+        },
+        {
+            "tabla": "chat_mensajes",
+            "definicion": "CREATE INDEX idx_chat_mensajes_conversacion ON public.chat_mensajes USING btree (conversacion_id)"
+        },
+        {
+            "tabla": "clientes",
+            "definicion": "CREATE UNIQUE INDEX clientes_id_taller_id_key ON public.clientes USING btree (id, taller_id)"
+        },
+        {
+            "tabla": "clientes",
+            "definicion": "CREATE INDEX clientes_perfil_id_idx ON public.clientes USING btree (perfil_id)"
+        },
+        {
+            "tabla": "clientes",
+            "definicion": "CREATE UNIQUE INDEX clientes_pkey ON public.clientes USING btree (id)"
+        },
+        {
+            "tabla": "clientes",
+            "definicion": "CREATE UNIQUE INDEX clientes_taller_email_key ON public.clientes USING btree (taller_id, lower(email)) WHERE (email IS NOT NULL)"
+        },
+        {
+            "tabla": "egresos",
+            "definicion": "CREATE UNIQUE INDEX egresos_pkey ON public.egresos USING btree (id)"
+        },
+        {
+            "tabla": "egresos",
+            "definicion": "CREATE INDEX egresos_taller_id_fecha_idx ON public.egresos USING btree (taller_id, fecha DESC)"
+        },
+        {
+            "tabla": "materiales",
+            "definicion": "CREATE UNIQUE INDEX materiales_pkey ON public.materiales USING btree (id)"
+        },
+        {
+            "tabla": "materiales",
+            "definicion": "CREATE INDEX materiales_taller_id_idx ON public.materiales USING btree (taller_id)"
+        },
+        {
+            "tabla": "medidas_clientes",
+            "definicion": "CREATE UNIQUE INDEX medidas_clientes_cliente_id_taller_id_key ON public.medidas_clientes USING btree (cliente_id, taller_id)"
+        },
+        {
+            "tabla": "medidas_clientes",
+            "definicion": "CREATE UNIQUE INDEX medidas_clientes_pkey ON public.medidas_clientes USING btree (id)"
+        },
+        {
+            "tabla": "pagos",
+            "definicion": "CREATE INDEX pagos_pedido_id_idx ON public.pagos USING btree (pedido_id)"
+        },
+        {
+            "tabla": "pagos",
+            "definicion": "CREATE UNIQUE INDEX pagos_pkey ON public.pagos USING btree (id)"
+        },
+        {
+            "tabla": "pagos",
+            "definicion": "CREATE INDEX pagos_taller_id_created_at_idx ON public.pagos USING btree (taller_id, created_at DESC)"
+        },
+        {
+            "tabla": "pedidos",
+            "definicion": "CREATE INDEX pedidos_cliente_id_idx ON public.pedidos USING btree (cliente_id)"
+        },
+        {
+            "tabla": "pedidos",
+            "definicion": "CREATE UNIQUE INDEX pedidos_id_taller_id_key ON public.pedidos USING btree (id, taller_id)"
+        },
+        {
+            "tabla": "pedidos",
+            "definicion": "CREATE UNIQUE INDEX pedidos_pkey ON public.pedidos USING btree (id)"
+        },
+        {
+            "tabla": "pedidos",
+            "definicion": "CREATE INDEX pedidos_taller_id_created_at_idx ON public.pedidos USING btree (taller_id, created_at DESC)"
+        },
+        {
+            "tabla": "profiles",
+            "definicion": "CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)"
+        },
+        {
+            "tabla": "taller_members",
+            "definicion": "CREATE UNIQUE INDEX taller_members_pkey ON public.taller_members USING btree (id)"
+        },
+        {
+            "tabla": "taller_members",
+            "definicion": "CREATE UNIQUE INDEX taller_members_taller_id_user_id_key ON public.taller_members USING btree (taller_id, user_id)"
+        },
+        {
+            "tabla": "taller_members",
+            "definicion": "CREATE INDEX taller_members_user_id_idx ON public.taller_members USING btree (user_id)"
+        },
+        {
+            "tabla": "talleres",
+            "definicion": "CREATE INDEX talleres_owner_id_idx ON public.talleres USING btree (owner_id)"
+        },
+        {
+            "tabla": "talleres",
+            "definicion": "CREATE UNIQUE INDEX talleres_pkey ON public.talleres USING btree (id)"
+        }
+    ],
+    "triggers": [
+        {
+            "tabla": "auth.users",
+            "nombre": "on_auth_user_confirmed",
+            "definicion": "CREATE TRIGGER on_auth_user_confirmed AFTER UPDATE OF email_confirmed_at, email ON auth.users FOR EACH ROW EXECUTE FUNCTION enlazar_clientes_por_email()"
+        },
+        {
+            "tabla": "auth.users",
+            "nombre": "on_auth_user_created",
+            "definicion": "CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION handle_new_user()"
+        },
+        {
+            "tabla": "catalogo_prendas",
+            "nombre": "catalogo_prendas_updated_at",
+            "definicion": "CREATE TRIGGER catalogo_prendas_updated_at BEFORE UPDATE ON public.catalogo_prendas FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+        },
+        {
+            "tabla": "chat_mensajes",
+            "nombre": "tr_actualizar_ultimo_mensaje",
+            "definicion": "CREATE TRIGGER tr_actualizar_ultimo_mensaje AFTER INSERT ON public.chat_mensajes FOR EACH ROW EXECUTE FUNCTION fn_actualizar_ultimo_mensaje()"
+        },
+        {
+            "tabla": "clientes",
+            "nombre": "clientes_enlazar_perfil",
+            "definicion": "CREATE TRIGGER clientes_enlazar_perfil BEFORE INSERT OR UPDATE OF email ON public.clientes FOR EACH ROW EXECUTE FUNCTION clientes_enlazar_perfil()"
+        },
+        {
+            "tabla": "clientes",
+            "nombre": "clientes_updated_at",
+            "definicion": "CREATE TRIGGER clientes_updated_at BEFORE UPDATE ON public.clientes FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+        },
+        {
+            "tabla": "materiales",
+            "nombre": "materiales_updated_at",
+            "definicion": "CREATE TRIGGER materiales_updated_at BEFORE UPDATE ON public.materiales FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+        },
+        {
+            "tabla": "medidas_clientes",
+            "nombre": "medidas_clientes_updated_at",
+            "definicion": "CREATE TRIGGER medidas_clientes_updated_at BEFORE UPDATE ON public.medidas_clientes FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+        },
+        {
+            "tabla": "pedidos",
+            "nombre": "pedidos_updated_at",
+            "definicion": "CREATE TRIGGER pedidos_updated_at BEFORE UPDATE ON public.pedidos FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+        },
+        {
+            "tabla": "profiles",
+            "nombre": "profiles_updated_at",
+            "definicion": "CREATE TRIGGER profiles_updated_at BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+        },
+        {
+            "tabla": "talleres",
+            "nombre": "talleres_updated_at",
+            "definicion": "CREATE TRIGGER talleres_updated_at BEFORE UPDATE ON public.talleres FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+        }
+    ],
+    "funciones": [
+        {
+            "nombre": "add_galeria_foto",
+            "definicion": "CREATE OR REPLACE FUNCTION public.add_galeria_foto(p_taller_id uuid, p_url text)\n RETURNS void\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\r\nbegin\r\n  update public.talleres\r\n  set galeria = array_append(galeria, p_url)\r\n  where id = p_taller_id;\r\n\r\n  if not found then\r\n    raise exception 'No tienes permiso para modificar este taller'\r\n      using errcode = '42501';\r\n  end if;\r\nend;\r\n$function$\n"
+        },
+        {
+            "nombre": "clientes_enlazar_perfil",
+            "definicion": "CREATE OR REPLACE FUNCTION public.clientes_enlazar_perfil()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\nbegin\r\n  if new.email is not null and new.perfil_id is null then\r\n    select u.id into new.perfil_id\r\n    from auth.users u\r\n    where lower(u.email) = lower(new.email) and u.email_confirmed_at is not null\r\n    limit 1;\r\n  end if;\r\n  return new;\r\nend;\r\n$function$\n"
+        },
+        {
+            "nombre": "comparte_taller",
+            "definicion": "CREATE OR REPLACE FUNCTION public.comparte_taller(p_user_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\n  select exists (\r\n    select 1\r\n    from public.taller_members yo\r\n    join public.taller_members otro on otro.taller_id = yo.taller_id\r\n    where yo.user_id = auth.uid() and otro.user_id = p_user_id\r\n  );\r\n$function$\n"
+        },
+        {
+            "nombre": "enlazar_clientes_por_email",
+            "definicion": "CREATE OR REPLACE FUNCTION public.enlazar_clientes_por_email()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\nbegin\r\n  if new.email_confirmed_at is not null and new.email is not null then\r\n    update public.clientes\r\n    set perfil_id = new.id\r\n    where perfil_id is null and lower(email) = lower(new.email);\r\n\r\n    update public.profiles set email = new.email where id = new.id;\r\n  end if;\r\n  return new;\r\nend;\r\n$function$\n"
+        },
+        {
+            "nombre": "es_mi_cliente",
+            "definicion": "CREATE OR REPLACE FUNCTION public.es_mi_cliente(p_cliente_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\n  select exists (\r\n    select 1 from public.clientes c\r\n    where c.id = p_cliente_id and c.perfil_id = auth.uid()\r\n  );\r\n$function$\n"
+        },
+        {
+            "nombre": "es_miembro",
+            "definicion": "CREATE OR REPLACE FUNCTION public.es_miembro(p_taller_id uuid, p_roles app_role[] DEFAULT NULL::app_role[])\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\n  select exists (\r\n    select 1\r\n    from public.taller_members m\r\n    where m.taller_id = p_taller_id\r\n      and m.user_id = auth.uid()\r\n      and (p_roles is null or m.role = any (p_roles))\r\n  );\r\n$function$\n"
+        },
+        {
+            "nombre": "fn_actualizar_ultimo_mensaje",
+            "definicion": "CREATE OR REPLACE FUNCTION public.fn_actualizar_ultimo_mensaje()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nBEGIN\r\n  UPDATE chat_conversaciones\r\n  SET \r\n    ultimo_mensaje = NEW.contenido,\r\n    ultimo_mensaje_at = NEW.created_at,\r\n    updated_at = NOW()\r\n  WHERE id = NEW.conversacion_id;\r\n  RETURN NEW;\r\nEND;\r\n$function$\n"
+        },
+        {
+            "nombre": "handle_new_user",
+            "definicion": "CREATE OR REPLACE FUNCTION public.handle_new_user()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\ndeclare\r\n  meta jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);\r\n  v_taller_id uuid;\r\nbegin\r\n  insert into public.profiles (id, full_name, email, phone, city)\r\n  values (\r\n    new.id,\r\n    coalesce(nullif(trim(meta ->> 'full_name'), ''), split_part(new.email, '@', 1)),\r\n    new.email,\r\n    nullif(trim(meta ->> 'phone'), ''),\r\n    nullif(trim(meta ->> 'city'), '')\r\n  );\r\n\r\n  if nullif(trim(meta ->> 'taller_name'), '') is not null then\r\n    insert into public.talleres (owner_id, name, specialty, address, phone, years_experience)\r\n    values (\r\n      new.id,\r\n      trim(meta ->> 'taller_name'),\r\n      nullif(trim(meta ->> 'specialty'), ''),\r\n      nullif(trim(meta ->> 'address'), ''),\r\n      nullif(trim(meta ->> 'phone'), ''),\r\n      greatest(coalesce((meta ->> 'years_experience')::integer, 0), 0)\r\n    )\r\n    returning id into v_taller_id;\r\n\r\n    insert into public.taller_members (taller_id, user_id, role)\r\n    values (v_taller_id, new.id, 'admin');\r\n  end if;\r\n\r\n  -- Si el correo ya viene confirmado, enlazar clientes existentes\r\n  if new.email_confirmed_at is not null then\r\n    update public.clientes\r\n    set perfil_id = new.id\r\n    where perfil_id is null and lower(email) = lower(new.email);\r\n  end if;\r\n\r\n  return new;\r\nend;\r\n$function$\n"
+        },
+        {
+            "nombre": "set_updated_at",
+            "definicion": "CREATE OR REPLACE FUNCTION public.set_updated_at()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\r\nbegin\r\n  new.updated_at := now();\r\n  return new;\r\nend;\r\n$function$\n"
+        }
+    ],
+    "tipos_enum": [
+        {
+            "tipo": "app_role",
+            "valores": [
+                "admin",
+                "receptionist",
+                "tailor"
+            ]
+        },
+        {
+            "tipo": "estado_pedido",
+            "valores": [
+                "Pendiente",
+                "En proceso",
+                "Terminado",
+                "Entregado"
+            ]
+        },
+        {
+            "tipo": "metodo_pago",
+            "valores": [
+                "efectivo",
+                "transferencia",
+                "tarjeta",
+                "otro"
+            ]
+        },
+        {
+            "tipo": "tipo_pago",
+            "valores": [
+                "abono",
+                "pago_final"
+            ]
+        }
+    ],
+    "politicas_rls": [
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "catalogo_prendas",
+            "using": null,
+            "nombre": "catalogo: el admin crea",
+            "comando": "INSERT",
+            "with_check": "es_miembro(taller_id, ARRAY['admin'::app_role])"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "catalogo_prendas",
+            "using": "es_miembro(taller_id, ARRAY['admin'::app_role])",
+            "nombre": "catalogo: el admin edita",
+            "comando": "UPDATE",
+            "with_check": "es_miembro(taller_id, ARRAY['admin'::app_role])"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "catalogo_prendas",
+            "using": "es_miembro(taller_id, ARRAY['admin'::app_role])",
+            "nombre": "catalogo: el admin elimina",
+            "comando": "DELETE",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "catalogo_prendas",
+            "using": "true",
+            "nombre": "catalogo: todos pueden ver",
+            "comando": "SELECT",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "public"
+            ],
+            "tabla": "chat_conversaciones",
+            "using": null,
+            "nombre": "Crear conversaciones",
+            "comando": "INSERT",
+            "with_check": "((auth.uid() = cliente_perfil_id) OR (EXISTS ( SELECT 1\n   FROM talleres\n  WHERE ((talleres.id = chat_conversaciones.taller_id) AND (talleres.owner_id = auth.uid())))) OR (EXISTS ( SELECT 1\n   FROM taller_members\n  WHERE ((taller_members.taller_id = chat_conversaciones.taller_id) AND (taller_members.user_id = auth.uid())))))"
+        },
+        {
+            "roles": [
+                "public"
+            ],
+            "tabla": "chat_conversaciones",
+            "using": "((auth.uid() = cliente_perfil_id) OR (EXISTS ( SELECT 1\n   FROM talleres\n  WHERE ((talleres.id = chat_conversaciones.taller_id) AND (talleres.owner_id = auth.uid())))) OR (EXISTS ( SELECT 1\n   FROM taller_members\n  WHERE ((taller_members.taller_id = chat_conversaciones.taller_id) AND (taller_members.user_id = auth.uid())))))",
+            "nombre": "Ver conversaciones propias o de su taller",
+            "comando": "SELECT",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "public"
+            ],
+            "tabla": "chat_mensajes",
+            "using": "(EXISTS ( SELECT 1\n   FROM chat_conversaciones c\n  WHERE ((c.id = chat_mensajes.conversacion_id) AND ((c.cliente_perfil_id = auth.uid()) OR (EXISTS ( SELECT 1\n           FROM talleres\n          WHERE ((talleres.id = c.taller_id) AND (talleres.owner_id = auth.uid())))) OR (EXISTS ( SELECT 1\n           FROM taller_members\n          WHERE ((taller_members.taller_id = c.taller_id) AND (taller_members.user_id = auth.uid()))))))))",
+            "nombre": "Actualizar estado leido",
+            "comando": "UPDATE",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "public"
+            ],
+            "tabla": "chat_mensajes",
+            "using": null,
+            "nombre": "Insertar mensajes en conversaciones propias",
+            "comando": "INSERT",
+            "with_check": "((auth.uid() = emisor_id) AND (EXISTS ( SELECT 1\n   FROM chat_conversaciones c\n  WHERE ((c.id = chat_mensajes.conversacion_id) AND ((c.cliente_perfil_id = auth.uid()) OR (EXISTS ( SELECT 1\n           FROM talleres\n          WHERE ((talleres.id = c.taller_id) AND (talleres.owner_id = auth.uid())))) OR (EXISTS ( SELECT 1\n           FROM taller_members\n          WHERE ((taller_members.taller_id = c.taller_id) AND (taller_members.user_id = auth.uid())))))))))"
+        },
+        {
+            "roles": [
+                "public"
+            ],
+            "tabla": "chat_mensajes",
+            "using": "(EXISTS ( SELECT 1\n   FROM chat_conversaciones c\n  WHERE ((c.id = chat_mensajes.conversacion_id) AND ((c.cliente_perfil_id = auth.uid()) OR (EXISTS ( SELECT 1\n           FROM talleres\n          WHERE ((talleres.id = c.taller_id) AND (talleres.owner_id = auth.uid())))) OR (EXISTS ( SELECT 1\n           FROM taller_members\n          WHERE ((taller_members.taller_id = c.taller_id) AND (taller_members.user_id = auth.uid()))))))))",
+            "nombre": "Ver mensajes de conversaciones permitidas",
+            "comando": "SELECT",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "public"
+            ],
+            "tabla": "clientes",
+            "using": null,
+            "nombre": "Clientes pueden crearse como cliente de taller",
+            "comando": "INSERT",
+            "with_check": "(auth.uid() = perfil_id)"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "clientes",
+            "using": "es_miembro(taller_id, ARRAY['admin'::app_role, 'receptionist'::app_role])",
+            "nombre": "clientes: admin o recepción elimina",
+            "comando": "DELETE",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "clientes",
+            "using": null,
+            "nombre": "clientes: el personal crea",
+            "comando": "INSERT",
+            "with_check": "es_miembro(taller_id)"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "clientes",
+            "using": "es_miembro(taller_id)",
+            "nombre": "clientes: el personal edita",
+            "comando": "UPDATE",
+            "with_check": "es_miembro(taller_id)"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "clientes",
+            "using": "(es_miembro(taller_id) OR (perfil_id = auth.uid()))",
+            "nombre": "clientes: el personal ve; el cliente se ve a sí mismo",
+            "comando": "SELECT",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "egresos",
+            "using": "es_miembro(taller_id, ARRAY['admin'::app_role, 'receptionist'::app_role])",
+            "nombre": "egresos: finanzas gestiona",
+            "comando": "ALL",
+            "with_check": "es_miembro(taller_id, ARRAY['admin'::app_role, 'receptionist'::app_role])"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "materiales",
+            "using": null,
+            "nombre": "materiales: admin o recepción crea",
+            "comando": "INSERT",
+            "with_check": "es_miembro(taller_id, ARRAY['admin'::app_role, 'receptionist'::app_role])"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "materiales",
+            "using": "es_miembro(taller_id, ARRAY['admin'::app_role, 'receptionist'::app_role])",
+            "nombre": "materiales: admin o recepción edita",
+            "comando": "UPDATE",
+            "with_check": "es_miembro(taller_id, ARRAY['admin'::app_role, 'receptionist'::app_role])"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "materiales",
+            "using": "es_miembro(taller_id, ARRAY['admin'::app_role, 'receptionist'::app_role])",
+            "nombre": "materiales: admin o recepción elimina",
+            "comando": "DELETE",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "materiales",
+            "using": "es_miembro(taller_id)",
+            "nombre": "materiales: el personal ve",
+            "comando": "SELECT",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "medidas_clientes",
+            "using": null,
+            "nombre": "medidas: el personal crea",
+            "comando": "INSERT",
+            "with_check": "es_miembro(taller_id)"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "medidas_clientes",
+            "using": "es_miembro(taller_id)",
+            "nombre": "medidas: el personal edita",
+            "comando": "UPDATE",
+            "with_check": "es_miembro(taller_id)"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "medidas_clientes",
+            "using": "es_miembro(taller_id)",
+            "nombre": "medidas: el personal elimina",
+            "comando": "DELETE",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "medidas_clientes",
+            "using": "(es_miembro(taller_id) OR es_mi_cliente(cliente_id))",
+            "nombre": "medidas: el personal ve; el cliente ve las suyas",
+            "comando": "SELECT",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "objects",
+            "using": "((bucket_id = 'talleres_media'::text) AND es_miembro(((storage.foldername(name))[1])::uuid, ARRAY['admin'::app_role]))",
+            "nombre": "talleres_media: el admin borra de la carpeta de su taller",
+            "comando": "DELETE",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "objects",
+            "using": null,
+            "nombre": "talleres_media: el admin sube a la carpeta de su taller",
+            "comando": "INSERT",
+            "with_check": "((bucket_id = 'talleres_media'::text) AND es_miembro(((storage.foldername(name))[1])::uuid, ARRAY['admin'::app_role]))"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "pagos",
+            "using": "es_miembro(taller_id, ARRAY['admin'::app_role])",
+            "nombre": "pagos: el admin corrige",
+            "comando": "UPDATE",
+            "with_check": "es_miembro(taller_id, ARRAY['admin'::app_role])"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "pagos",
+            "using": "es_miembro(taller_id, ARRAY['admin'::app_role])",
+            "nombre": "pagos: el admin elimina",
+            "comando": "DELETE",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "pagos",
+            "using": null,
+            "nombre": "pagos: finanzas registra",
+            "comando": "INSERT",
+            "with_check": "es_miembro(taller_id, ARRAY['admin'::app_role, 'receptionist'::app_role])"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "pagos",
+            "using": "(es_miembro(taller_id, ARRAY['admin'::app_role, 'receptionist'::app_role]) OR (EXISTS ( SELECT 1\n   FROM pedidos p\n  WHERE ((p.id = pagos.pedido_id) AND es_mi_cliente(p.cliente_id)))))",
+            "nombre": "pagos: finanzas ve; el cliente ve los suyos",
+            "comando": "SELECT",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "public"
+            ],
+            "tabla": "pedidos",
+            "using": null,
+            "nombre": "Clientes pueden crear sus propios pedidos",
+            "comando": "INSERT",
+            "with_check": "(EXISTS ( SELECT 1\n   FROM clientes\n  WHERE ((clientes.id = pedidos.cliente_id) AND (clientes.perfil_id = auth.uid()))))"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "pedidos",
+            "using": "es_miembro(taller_id, ARRAY['admin'::app_role, 'receptionist'::app_role])",
+            "nombre": "pedidos: admin o recepción elimina",
+            "comando": "DELETE",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "pedidos",
+            "using": null,
+            "nombre": "pedidos: el personal crea",
+            "comando": "INSERT",
+            "with_check": "es_miembro(taller_id)"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "pedidos",
+            "using": "es_miembro(taller_id)",
+            "nombre": "pedidos: el personal edita",
+            "comando": "UPDATE",
+            "with_check": "es_miembro(taller_id)"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "pedidos",
+            "using": "(es_miembro(taller_id) OR es_mi_cliente(cliente_id))",
+            "nombre": "pedidos: el personal ve; el cliente ve los suyos",
+            "comando": "SELECT",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "profiles",
+            "using": "(id = auth.uid())",
+            "nombre": "profiles: editar el propio",
+            "comando": "UPDATE",
+            "with_check": "(id = auth.uid())"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "profiles",
+            "using": "((id = auth.uid()) OR comparte_taller(id))",
+            "nombre": "profiles: ver el propio y el del personal del taller",
+            "comando": "SELECT",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "public"
+            ],
+            "tabla": "taller_members",
+            "using": "(auth.uid() = user_id)",
+            "nombre": "Permitir ver el propio rol",
+            "comando": "SELECT",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "taller_members",
+            "using": null,
+            "nombre": "taller_members: el admin agrega personal",
+            "comando": "INSERT",
+            "with_check": "es_miembro(taller_id, ARRAY['admin'::app_role])"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "taller_members",
+            "using": "es_miembro(taller_id, ARRAY['admin'::app_role])",
+            "nombre": "taller_members: el admin cambia roles",
+            "comando": "UPDATE",
+            "with_check": "es_miembro(taller_id, ARRAY['admin'::app_role])"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "taller_members",
+            "using": "(es_miembro(taller_id, ARRAY['admin'::app_role]) AND (user_id <> auth.uid()))",
+            "nombre": "taller_members: el admin quita personal (no a sí mismo)",
+            "comando": "DELETE",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "taller_members",
+            "using": "((user_id = auth.uid()) OR es_miembro(taller_id))",
+            "nombre": "taller_members: ver la propia membresía y el equipo",
+            "comando": "SELECT",
+            "with_check": null
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "talleres",
+            "using": "es_miembro(id, ARRAY['admin'::app_role])",
+            "nombre": "talleres: el admin edita",
+            "comando": "UPDATE",
+            "with_check": "es_miembro(id, ARRAY['admin'::app_role])"
+        },
+        {
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "talleres",
+            "using": "true",
+            "nombre": "talleres: todos pueden ver",
+            "comando": "SELECT",
+            "with_check": null
+        }
+    ],
+    "restricciones": [
+        {
+            "tabla": "catalogo_prendas",
+            "nombre": "catalogo_prendas_id_taller_id_key",
+            "definicion": "UNIQUE (id, taller_id)"
+        },
+        {
+            "tabla": "catalogo_prendas",
+            "nombre": "catalogo_prendas_nombre_check",
+            "definicion": "CHECK ((length(TRIM(BOTH FROM nombre)) > 0))"
+        },
+        {
+            "tabla": "catalogo_prendas",
+            "nombre": "catalogo_prendas_pkey",
+            "definicion": "PRIMARY KEY (id)"
+        },
+        {
+            "tabla": "catalogo_prendas",
+            "nombre": "catalogo_prendas_precio_base_check",
+            "definicion": "CHECK ((precio_base >= (0)::numeric))"
+        },
+        {
+            "tabla": "catalogo_prendas",
+            "nombre": "catalogo_prendas_taller_id_fkey",
+            "definicion": "FOREIGN KEY (taller_id) REFERENCES talleres(id) ON DELETE CASCADE"
+        },
+        {
+            "tabla": "chat_conversaciones",
+            "nombre": "chat_conversaciones_cliente_perfil_id_fkey",
+            "definicion": "FOREIGN KEY (cliente_perfil_id) REFERENCES profiles(id) ON DELETE CASCADE"
+        },
+        {
+            "tabla": "chat_conversaciones",
+            "nombre": "chat_conversaciones_pedido_id_fkey",
+            "definicion": "FOREIGN KEY (pedido_id) REFERENCES pedidos(id) ON DELETE SET NULL"
+        },
+        {
+            "tabla": "chat_conversaciones",
+            "nombre": "chat_conversaciones_pkey",
+            "definicion": "PRIMARY KEY (id)"
+        },
+        {
+            "tabla": "chat_conversaciones",
+            "nombre": "chat_conversaciones_taller_id_fkey",
+            "definicion": "FOREIGN KEY (taller_id) REFERENCES talleres(id) ON DELETE CASCADE"
+        },
+        {
+            "tabla": "chat_conversaciones",
+            "nombre": "unique_conversacion",
+            "definicion": "UNIQUE NULLS NOT DISTINCT (taller_id, cliente_perfil_id, pedido_id)"
+        },
+        {
+            "tabla": "chat_mensajes",
+            "nombre": "chat_mensajes_conversacion_id_fkey",
+            "definicion": "FOREIGN KEY (conversacion_id) REFERENCES chat_conversaciones(id) ON DELETE CASCADE"
+        },
+        {
+            "tabla": "chat_mensajes",
+            "nombre": "chat_mensajes_emisor_id_fkey",
+            "definicion": "FOREIGN KEY (emisor_id) REFERENCES profiles(id) ON DELETE CASCADE"
+        },
+        {
+            "tabla": "chat_mensajes",
+            "nombre": "chat_mensajes_pkey",
+            "definicion": "PRIMARY KEY (id)"
+        },
+        {
+            "tabla": "clientes",
+            "nombre": "clientes_id_taller_id_key",
+            "definicion": "UNIQUE (id, taller_id)"
+        },
+        {
+            "tabla": "clientes",
+            "nombre": "clientes_nombre_completo_check",
+            "definicion": "CHECK ((length(TRIM(BOTH FROM nombre_completo)) > 0))"
+        },
+        {
+            "tabla": "clientes",
+            "nombre": "clientes_perfil_id_fkey",
+            "definicion": "FOREIGN KEY (perfil_id) REFERENCES profiles(id) ON DELETE SET NULL"
+        },
+        {
+            "tabla": "clientes",
+            "nombre": "clientes_pkey",
+            "definicion": "PRIMARY KEY (id)"
+        },
+        {
+            "tabla": "clientes",
+            "nombre": "clientes_taller_id_fkey",
+            "definicion": "FOREIGN KEY (taller_id) REFERENCES talleres(id) ON DELETE CASCADE"
+        },
+        {
+            "tabla": "egresos",
+            "nombre": "egresos_monto_check",
+            "definicion": "CHECK ((monto > (0)::numeric))"
+        },
+        {
+            "tabla": "egresos",
+            "nombre": "egresos_pkey",
+            "definicion": "PRIMARY KEY (id)"
+        },
+        {
+            "tabla": "egresos",
+            "nombre": "egresos_registrado_por_fkey",
+            "definicion": "FOREIGN KEY (registrado_por) REFERENCES profiles(id) ON DELETE SET NULL"
+        },
+        {
+            "tabla": "egresos",
+            "nombre": "egresos_taller_id_fkey",
+            "definicion": "FOREIGN KEY (taller_id) REFERENCES talleres(id) ON DELETE CASCADE"
+        },
+        {
+            "tabla": "materiales",
+            "nombre": "materiales_cantidad_check",
+            "definicion": "CHECK ((cantidad >= (0)::numeric))"
+        },
+        {
+            "tabla": "materiales",
+            "nombre": "materiales_costo_unitario_check",
+            "definicion": "CHECK ((costo_unitario >= (0)::numeric))"
+        },
+        {
+            "tabla": "materiales",
+            "nombre": "materiales_nombre_check",
+            "definicion": "CHECK ((length(TRIM(BOTH FROM nombre)) > 0))"
+        },
+        {
+            "tabla": "materiales",
+            "nombre": "materiales_pkey",
+            "definicion": "PRIMARY KEY (id)"
+        },
+        {
+            "tabla": "materiales",
+            "nombre": "materiales_stock_minimo_check",
+            "definicion": "CHECK ((stock_minimo >= (0)::numeric))"
+        },
+        {
+            "tabla": "materiales",
+            "nombre": "materiales_taller_id_fkey",
+            "definicion": "FOREIGN KEY (taller_id) REFERENCES talleres(id) ON DELETE CASCADE"
+        },
+        {
+            "tabla": "medidas_clientes",
+            "nombre": "medidas_clientes_cliente_id_taller_id_fkey",
+            "definicion": "FOREIGN KEY (cliente_id, taller_id) REFERENCES clientes(id, taller_id) ON DELETE CASCADE"
+        },
+        {
+            "tabla": "medidas_clientes",
+            "nombre": "medidas_clientes_cliente_id_taller_id_key",
+            "definicion": "UNIQUE (cliente_id, taller_id)"
+        },
+        {
+            "tabla": "medidas_clientes",
+            "nombre": "medidas_clientes_datos_medidas_check",
+            "definicion": "CHECK ((jsonb_typeof(datos_medidas) = 'object'::text))"
+        },
+        {
+            "tabla": "medidas_clientes",
+            "nombre": "medidas_clientes_pkey",
+            "definicion": "PRIMARY KEY (id)"
+        },
+        {
+            "tabla": "pagos",
+            "nombre": "pagos_monto_check",
+            "definicion": "CHECK ((monto > (0)::numeric))"
+        },
+        {
+            "tabla": "pagos",
+            "nombre": "pagos_pedido_id_taller_id_fkey",
+            "definicion": "FOREIGN KEY (pedido_id, taller_id) REFERENCES pedidos(id, taller_id) ON DELETE CASCADE"
+        },
+        {
+            "tabla": "pagos",
+            "nombre": "pagos_pkey",
+            "definicion": "PRIMARY KEY (id)"
+        },
+        {
+            "tabla": "pagos",
+            "nombre": "pagos_registrado_por_fkey",
+            "definicion": "FOREIGN KEY (registrado_por) REFERENCES profiles(id) ON DELETE SET NULL"
+        },
+        {
+            "tabla": "pedidos",
+            "nombre": "pedidos_cliente_id_taller_id_fkey",
+            "definicion": "FOREIGN KEY (cliente_id, taller_id) REFERENCES clientes(id, taller_id) ON DELETE RESTRICT"
+        },
+        {
+            "tabla": "pedidos",
+            "nombre": "pedidos_id_taller_id_key",
+            "definicion": "UNIQUE (id, taller_id)"
+        },
+        {
+            "tabla": "pedidos",
+            "nombre": "pedidos_medidas_id_fkey",
+            "definicion": "FOREIGN KEY (medidas_id) REFERENCES medidas_clientes(id) ON DELETE SET NULL"
+        },
+        {
+            "tabla": "pedidos",
+            "nombre": "pedidos_pkey",
+            "definicion": "PRIMARY KEY (id)"
+        },
+        {
+            "tabla": "pedidos",
+            "nombre": "pedidos_precio_total_check",
+            "definicion": "CHECK ((precio_total >= (0)::numeric))"
+        },
+        {
+            "tabla": "pedidos",
+            "nombre": "pedidos_prenda_id_taller_id_fkey",
+            "definicion": "FOREIGN KEY (prenda_id, taller_id) REFERENCES catalogo_prendas(id, taller_id) ON DELETE RESTRICT"
+        },
+        {
+            "tabla": "pedidos",
+            "nombre": "pedidos_taller_id_fkey",
+            "definicion": "FOREIGN KEY (taller_id) REFERENCES talleres(id) ON DELETE CASCADE"
+        },
+        {
+            "tabla": "profiles",
+            "nombre": "profiles_id_fkey",
+            "definicion": "FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE"
+        },
+        {
+            "tabla": "profiles",
+            "nombre": "profiles_pkey",
+            "definicion": "PRIMARY KEY (id)"
+        },
+        {
+            "tabla": "taller_members",
+            "nombre": "taller_members_pkey",
+            "definicion": "PRIMARY KEY (id)"
+        },
+        {
+            "tabla": "taller_members",
+            "nombre": "taller_members_taller_id_fkey",
+            "definicion": "FOREIGN KEY (taller_id) REFERENCES talleres(id) ON DELETE CASCADE"
+        },
+        {
+            "tabla": "taller_members",
+            "nombre": "taller_members_taller_id_user_id_key",
+            "definicion": "UNIQUE (taller_id, user_id)"
+        },
+        {
+            "tabla": "taller_members",
+            "nombre": "taller_members_user_id_fkey",
+            "definicion": "FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE"
+        },
+        {
+            "tabla": "talleres",
+            "nombre": "talleres_latitude_check",
+            "definicion": "CHECK (((latitude >= ('-90'::integer)::double precision) AND (latitude <= (90)::double precision)))"
+        },
+        {
+            "tabla": "talleres",
+            "nombre": "talleres_longitude_check",
+            "definicion": "CHECK (((longitude >= ('-180'::integer)::double precision) AND (longitude <= (180)::double precision)))"
+        },
+        {
+            "tabla": "talleres",
+            "nombre": "talleres_name_check",
+            "definicion": "CHECK ((length(TRIM(BOTH FROM name)) > 0))"
+        },
+        {
+            "tabla": "talleres",
+            "nombre": "talleres_owner_id_fkey",
+            "definicion": "FOREIGN KEY (owner_id) REFERENCES profiles(id) ON DELETE RESTRICT"
+        },
+        {
+            "tabla": "talleres",
+            "nombre": "talleres_pkey",
+            "definicion": "PRIMARY KEY (id)"
+        },
+        {
+            "tabla": "talleres",
+            "nombre": "talleres_years_experience_check",
+            "definicion": "CHECK ((years_experience >= 0))"
+        }
+    ],
+    "buckets_storage": [
+        {
+            "id": "talleres_media",
+            "publico": true
+        }
+    ]
+}
