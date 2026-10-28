@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../auth/auth_gate.dart';
 import '../../../core/app_colors.dart';
+import '../../../core/app_error.dart';
 import '../widgets/order_detail_sheet.dart';
 import 'widgets/account_sheets.dart';
 import 'widgets/addresses_sheet.dart';
@@ -27,7 +28,7 @@ class ClientProfileView extends StatefulWidget {
 class _ClientProfileViewState extends State<ClientProfileView> {
   final SupabaseClient _supabase = Supabase.instance.client;
 
-  static const String _bucketAvatars = 'avatars';
+  static const String _nombrePorDefecto = 'Cliente Modistapp';
   static const List<String> _mesesLargos = [
     'enero',
     'febrero',
@@ -53,6 +54,9 @@ class _ClientProfileViewState extends State<ClientProfileView> {
   String _phone = '';
   String _city = '';
   String? _avatarUrl;
+
+  /// Bytes de la foto cuando está guardada como imagen en `profiles.avatar_url`
+  Uint8List? _avatarBytes;
   DateTime? _miembroDesde;
 
   int _activeOrdersCount = 0;
@@ -90,8 +94,6 @@ class _ClientProfileViewState extends State<ClientProfileView> {
       );
       _phone = (meta['phone'] ?? '').toString().trim();
       _city = (meta['city'] ?? '').toString().trim();
-      final avatar = (meta['avatar_url'] ?? '').toString().trim();
-      _avatarUrl = avatar.isEmpty ? null : avatar;
       _notificationsEnabled = meta['notificaciones'] != false;
       _miembroDesde = DateTime.tryParse(user.createdAt)?.toLocal();
       _addresses = AddressesSheet.leer();
@@ -99,16 +101,19 @@ class _ClientProfileViewState extends State<ClientProfileView> {
       try {
         final profile = await _supabase
             .from('profiles')
-            .select('full_name, phone, city')
+            .select('full_name, phone, city, avatar_url')
             .eq('id', user.id)
             .maybeSingle();
         if (profile != null) {
           final n = (profile['full_name'] ?? '').toString();
           final p = (profile['phone'] ?? '').toString().trim();
           final c = (profile['city'] ?? '').toString().trim();
-          if (n.trim().isNotEmpty) _fullName = AccountSheets.capitalizar(n);
-          if (p.isNotEmpty) _phone = p;
-          if (c.isNotEmpty) _city = c;
+          final a = (profile['avatar_url'] ?? '').toString().trim();
+          // `profiles` manda: si un dato se borró ahí, también se ve vacío aquí
+          _fullName = AccountSheets.capitalizar(n);
+          _phone = p;
+          _city = c;
+          _ponerAvatar(a.isEmpty ? null : a);
         }
       } catch (e) {
         debugPrint('Error al consultar profiles: $e');
@@ -128,7 +133,7 @@ class _ClientProfileViewState extends State<ClientProfileView> {
       await _contarMedidas();
     }
 
-    if (_fullName.isEmpty) _fullName = 'Cliente Modistapp';
+    if (_fullName.isEmpty) _fullName = _nombrePorDefecto;
     if (mounted) setState(() => _isLoading = false);
   }
 
@@ -147,27 +152,49 @@ class _ClientProfileViewState extends State<ClientProfileView> {
   }
 
   // ==========================================
-  // FOTO DE PERFIL (bucket 'avatars')
+  // FOTO DE PERFIL
   // ==========================================
+  // La foto se reduce y se guarda como imagen codificada (data URL) en
+  // `profiles.avatar_url`, así no depende de un bucket de Storage.
+  // También se aceptan URLs http por si más adelante se usa un bucket.
 
-  /// Ruta del archivo dentro del bucket a partir de su URL pública
-  String? _rutaEnBucket(String? url) {
-    if (url == null) return null;
-    final marcador = '/$_bucketAvatars/';
-    final i = url.indexOf(marcador);
-    if (i < 0) return null;
-    return Uri.decodeComponent(
-      url.substring(i + marcador.length).split('?').first,
-    );
+  /// Tamaño máximo de la foto ya reducida (la columna guarda texto)
+  static const int _maxBytesAvatar = 600 * 1024;
+  static const Map<String, String> _tiposAvatar = {
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'png': 'image/png',
+    'webp': 'image/webp',
+  };
+
+  /// Actualiza la foto en memoria y decodifica sus bytes una sola vez
+  void _ponerAvatar(String? valor) {
+    _avatarUrl = valor;
+    _avatarBytes = null;
+    if (valor != null && valor.startsWith('data:')) {
+      try {
+        _avatarBytes = UriData.parse(valor).contentAsBytes();
+      } catch (e) {
+        debugPrint('Foto de perfil con formato no válido: $e');
+        _avatarUrl = null;
+      }
+    }
   }
 
-  Future<void> _borrarArchivoAvatar(String? url) async {
-    final ruta = _rutaEnBucket(url);
-    if (ruta == null) return;
-    try {
-      await _supabase.storage.from(_bucketAvatars).remove([ruta]);
-    } catch (e) {
-      debugPrint('No se pudo borrar el archivo anterior del avatar: $e');
+  /// Guarda la foto (o null para quitarla) en `profiles.avatar_url`
+  Future<void> _guardarAvatar(String? valor) async {
+    final user = _supabase.auth.currentUser!;
+    await _supabase
+        .from('profiles')
+        .update({'avatar_url': valor})
+        .eq('id', user.id);
+
+    // Versiones anteriores guardaban la foto también en los metadatos de la
+    // cuenta; se limpia para no inflar la sesión.
+    if (user.userMetadata?['avatar_url'] != null) {
+      await _supabase.auth.updateUser(
+        UserAttributes(data: {'avatar_url': null}),
+      );
     }
   }
 
@@ -200,7 +227,7 @@ class _ClientProfileViewState extends State<ClientProfileView> {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Imagen JPG o PNG desde tus archivos.',
+                  'Imagen JPG, PNG o WEBP desde tus archivos',
                   style: TextStyle(fontSize: 12.5, color: AppColors.textGrey),
                 ),
                 const SizedBox(height: 18),
@@ -244,70 +271,65 @@ class _ClientProfileViewState extends State<ClientProfileView> {
     );
   }
 
-  /// Elige una imagen desde los archivos del dispositivo y la sube a Storage
+  /// Elige una imagen desde los archivos del dispositivo y la guarda en el perfil
   Future<void> _elegirYSubirFoto() async {
     final user = _supabase.auth.currentUser;
     if (user == null) return;
 
     try {
+      // Se reduce a 400 px: suficiente para el avatar y liviana para guardarla
       final XFile? image = await ImagePicker().pickImage(
         source: ImageSource.gallery,
-        maxWidth: 800,
-        maxHeight: 800,
-        imageQuality: 85,
+        maxWidth: 400,
+        maxHeight: 400,
+        imageQuality: 75,
       );
       if (image == null) return;
 
-      setState(() => _isUploadingAvatar = true);
+      final ext = image.name.split('.').last.toLowerCase();
+      final tipo = _tiposAvatar[ext];
+      if (tipo == null) {
+        if (mounted) {
+          ProfileUI.aviso(
+            context,
+            'Formato no permitido. Usa una imagen JPG, PNG o WEBP.',
+            error: true,
+          );
+        }
+        return;
+      }
 
       final Uint8List bytes = await image.readAsBytes();
-      final ext = image.name.split('.').last.toLowerCase();
-      final extension = (ext == 'png' || ext == 'jpeg' || ext == 'jpg')
-          ? ext
-          : 'jpg';
-      final fileName =
-          '${user.id}_${DateTime.now().millisecondsSinceEpoch}.$extension';
-      final anterior = _avatarUrl;
-
-      await _supabase.storage
-          .from(_bucketAvatars)
-          .uploadBinary(
-            fileName,
-            bytes,
-            fileOptions: FileOptions(
-              contentType: extension == 'png' ? 'image/png' : 'image/jpeg',
-              upsert: true,
-            ),
+      if (bytes.length > _maxBytesAvatar) {
+        if (mounted) {
+          ProfileUI.aviso(
+            context,
+            'La imagen es muy pesada. Prueba con otra o con una captura más pequeña.',
+            error: true,
           );
-      final publicUrl = _supabase.storage
-          .from(_bucketAvatars)
-          .getPublicUrl(fileName);
-
-      try {
-        await _supabase
-            .from('profiles')
-            .update({'avatar_url': publicUrl})
-            .eq('id', user.id);
-      } catch (e) {
-        debugPrint(
-          'profiles sin columna avatar_url o falló la actualización: $e',
-        );
+        }
+        return;
       }
-      await _supabase.auth.updateUser(
-        UserAttributes(data: {'avatar_url': publicUrl}),
-      );
-      await _borrarArchivoAvatar(anterior);
+
+      setState(() => _isUploadingAvatar = true);
+
+      final dataUrl = UriData.fromBytes(bytes, mimeType: tipo).toString();
+      await _guardarAvatar(dataUrl);
 
       if (!mounted) return;
       setState(() {
-        _avatarUrl = publicUrl;
+        _ponerAvatar(dataUrl);
         _isUploadingAvatar = false;
       });
       ProfileUI.aviso(context, 'Foto de perfil actualizada');
     } catch (e) {
       if (!mounted) return;
       setState(() => _isUploadingAvatar = false);
-      ProfileUI.aviso(context, 'No se pudo subir la imagen: $e', error: true);
+      ProfileUI.aviso(
+        context,
+        'No se pudo guardar la foto: ${mensajeDeError(e)}',
+        error: true,
+      );
     }
   }
 
@@ -324,29 +346,23 @@ class _ClientProfileViewState extends State<ClientProfileView> {
     if (!ok || !mounted) return;
 
     setState(() => _isUploadingAvatar = true);
-    final anterior = _avatarUrl;
     try {
-      try {
-        await _supabase
-            .from('profiles')
-            .update({'avatar_url': null})
-            .eq('id', user.id);
-      } catch (_) {}
-      await _supabase.auth.updateUser(
-        UserAttributes(data: {'avatar_url': null}),
-      );
-      await _borrarArchivoAvatar(anterior);
+      await _guardarAvatar(null);
 
       if (!mounted) return;
       setState(() {
-        _avatarUrl = null;
+        _ponerAvatar(null);
         _isUploadingAvatar = false;
       });
       ProfileUI.aviso(context, 'Foto de perfil eliminada');
     } catch (e) {
       if (!mounted) return;
       setState(() => _isUploadingAvatar = false);
-      ProfileUI.aviso(context, 'No se pudo eliminar la foto: $e', error: true);
+      ProfileUI.aviso(
+        context,
+        'No se pudo eliminar la foto: ${mensajeDeError(e)}',
+        error: true,
+      );
     }
   }
 
@@ -357,7 +373,7 @@ class _ClientProfileViewState extends State<ClientProfileView> {
   Future<void> _editarDatos() async {
     final guardado = await AccountSheets.editarDatos(
       context,
-      nombre: _fullName,
+      nombre: _fullName == _nombrePorDefecto ? '' : _fullName,
       telefono: _phone,
       ciudad: _city,
       email: _email,
@@ -809,7 +825,16 @@ class _ClientProfileViewState extends State<ClientProfileView> {
       child: ClipOval(
         child: Container(
           color: AppColors.lightGreen,
-          child: _avatarUrl == null
+          child: _avatarBytes != null
+              ? Image.memory(
+                  _avatarBytes!,
+                  fit: BoxFit.cover,
+                  width: size,
+                  height: size,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, _, _) => iniciales,
+                )
+              : _avatarUrl == null
               ? iniciales
               : Image.network(
                   _avatarUrl!,
