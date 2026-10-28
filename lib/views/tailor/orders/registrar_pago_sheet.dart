@@ -4,7 +4,7 @@ import '../../../controllers/pedido_detalle_controller.dart';
 import '../../../core/app_colors.dart';
 import '../../../core/formatos.dart';
 import '../../../models/pago.dart';
-import 'pedido_form_widgets.dart';
+import '../../../shared/widgets/formulario_widgets.dart';
 
 /// Abre el formulario de pago. Devuelve true si se registró.
 Future<bool?> mostrarRegistrarPago(

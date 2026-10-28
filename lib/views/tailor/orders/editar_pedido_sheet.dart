@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../controllers/pedido_detalle_controller.dart';
 import '../../../core/app_colors.dart';
-import 'pedido_form_widgets.dart';
+import '../../../shared/widgets/formulario_widgets.dart';
 
 /// Abre el formulario de edición. Devuelve true si se guardó.
 Future<bool?> mostrarEditarPedido(

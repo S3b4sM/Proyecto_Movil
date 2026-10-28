@@ -4,6 +4,8 @@
 -- Ejecutar una vez, después de 20261026120000_esquema_inicial.sql:
 --   Supabase Dashboard -> SQL Editor -> pegar todo el archivo -> Run
 --
+-- Se puede ejecutar más de una vez sin errores.
+--
 -- Una conversación por (taller, cliente). Cualquier miembro del taller
 -- habla en nombre del taller; el cliente participa si tiene cuenta
 -- enlazada (clientes.perfil_id).
@@ -14,7 +16,7 @@ begin;
 -- ---------------------------------------------------------------------
 -- Tablas
 -- ---------------------------------------------------------------------
-create table public.conversaciones (
+create table if not exists public.conversaciones (
   id                 uuid primary key default gen_random_uuid(),
   taller_id          uuid not null references public.talleres (id) on delete cascade,
   cliente_id         uuid not null,
@@ -29,10 +31,10 @@ create table public.conversaciones (
     references public.clientes (id, taller_id) on delete cascade
 );
 
-create index conversaciones_taller_reciente_idx
+create index if not exists conversaciones_taller_reciente_idx
   on public.conversaciones (taller_id, ultimo_mensaje_at desc nulls last);
 
-create table public.mensajes (
+create table if not exists public.mensajes (
   id               uuid primary key default gen_random_uuid(),
   conversacion_id  uuid not null,
   taller_id        uuid not null,
@@ -44,7 +46,7 @@ create table public.mensajes (
     references public.conversaciones (id, taller_id) on delete cascade
 );
 
-create index mensajes_conversacion_idx
+create index if not exists mensajes_conversacion_idx
   on public.mensajes (conversacion_id, created_at);
 
 
@@ -52,7 +54,7 @@ create index mensajes_conversacion_idx
 -- Autorización
 -- ---------------------------------------------------------------------
 -- ¿La conversación es del cliente enlazado al usuario actual?
-create function public.es_mi_conversacion(p_conversacion_id uuid)
+create or replace function public.es_mi_conversacion(p_conversacion_id uuid)
 returns boolean
 language sql
 stable
@@ -73,7 +75,7 @@ $$;
 -- ---------------------------------------------------------------------
 -- El servidor decide autor, lado y hora: el cliente de la app no puede
 -- hacerse pasar por el taller ni cambiar la fecha.
-create function public.mensajes_antes_de_insertar()
+create or replace function public.mensajes_antes_de_insertar()
 returns trigger
 language plpgsql
 security definer
@@ -88,12 +90,13 @@ begin
 end;
 $$;
 
+drop trigger if exists mensajes_antes_de_insertar on public.mensajes;
 create trigger mensajes_antes_de_insertar
   before insert on public.mensajes
   for each row execute function public.mensajes_antes_de_insertar();
 
 -- Actualiza el resumen de la conversación y los contadores de no leídos.
-create function public.mensajes_actualizar_conversacion()
+create or replace function public.mensajes_actualizar_conversacion()
 returns trigger
 language plpgsql
 security definer
@@ -110,6 +113,7 @@ begin
 end;
 $$;
 
+drop trigger if exists mensajes_actualizar_conversacion on public.mensajes;
 create trigger mensajes_actualizar_conversacion
   after insert on public.mensajes
   for each row execute function public.mensajes_actualizar_conversacion();
@@ -118,7 +122,7 @@ create trigger mensajes_actualizar_conversacion
 -- ---------------------------------------------------------------------
 -- RPC: marcar una conversación como leída por el lado de quien llama
 -- ---------------------------------------------------------------------
-create function public.marcar_conversacion_leida(p_conversacion_id uuid)
+create or replace function public.marcar_conversacion_leida(p_conversacion_id uuid)
 returns void
 language plpgsql
 security definer
@@ -151,22 +155,27 @@ alter table public.mensajes       enable row level security;
 
 -- Los contadores y el último mensaje solo cambian por triggers/RPC:
 -- no hay política de UPDATE.
+drop policy if exists "conversaciones: el personal y el cliente ven la suya" on public.conversaciones;
 create policy "conversaciones: el personal y el cliente ven la suya"
   on public.conversaciones for select to authenticated
   using (public.es_miembro(taller_id) or public.es_mi_cliente(cliente_id));
 
+drop policy if exists "conversaciones: el personal o el cliente la inician" on public.conversaciones;
 create policy "conversaciones: el personal o el cliente la inician"
   on public.conversaciones for insert to authenticated
   with check (public.es_miembro(taller_id) or public.es_mi_cliente(cliente_id));
 
+drop policy if exists "conversaciones: admin o recepción elimina" on public.conversaciones;
 create policy "conversaciones: admin o recepción elimina"
   on public.conversaciones for delete to authenticated
   using (public.es_miembro(taller_id, array['admin', 'receptionist']::public.app_role[]));
 
+drop policy if exists "mensajes: participantes ven" on public.mensajes;
 create policy "mensajes: participantes ven"
   on public.mensajes for select to authenticated
   using (public.es_miembro(taller_id) or public.es_mi_conversacion(conversacion_id));
 
+drop policy if exists "mensajes: participantes escriben" on public.mensajes;
 create policy "mensajes: participantes escriben"
   on public.mensajes for insert to authenticated
   with check (public.es_miembro(taller_id) or public.es_mi_conversacion(conversacion_id));
@@ -187,7 +196,14 @@ grant execute on function public.marcar_conversacion_leida(uuid) to authenticate
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    alter publication supabase_realtime add table public.conversaciones, public.mensajes;
+    if not exists (select 1 from pg_publication_tables
+                   where pubname = 'supabase_realtime' and tablename = 'conversaciones') then
+      alter publication supabase_realtime add table public.conversaciones;
+    end if;
+    if not exists (select 1 from pg_publication_tables
+                   where pubname = 'supabase_realtime' and tablename = 'mensajes') then
+      alter publication supabase_realtime add table public.mensajes;
+    end if;
   end if;
 end $$;
 

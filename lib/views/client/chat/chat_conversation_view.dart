@@ -5,7 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/app_colors.dart';
 import '../widgets/order_detail_sheet.dart';
-import '../profile/widgets/measures_catalog.dart';
+import '../../../core/catalogo_medidas.dart';
 import 'chat_store.dart';
 
 /// Pantalla de conversación entre el cliente y un taller.

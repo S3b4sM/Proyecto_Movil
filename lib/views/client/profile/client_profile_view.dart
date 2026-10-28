@@ -7,7 +7,9 @@ import '../../../core/app_colors.dart';
 import '../widgets/order_detail_sheet.dart';
 import 'widgets/account_sheets.dart';
 import 'widgets/addresses_sheet.dart';
-import 'widgets/measures_sheet.dart';
+import '../../../controllers/medidas_controller.dart';
+import '../../../services/medidas_service.dart';
+import '../../medidas/fichas_medidas_view.dart';
 import 'widgets/profile_ui.dart';
 
 /// Vista de Perfil del Cliente para Modistapp.
@@ -131,16 +133,10 @@ class _ClientProfileViewState extends State<ClientProfileView> {
   }
 
   Future<void> _contarMedidas() async {
-    final user = _supabase.auth.currentUser;
-    if (user == null) return;
     try {
-      final res = await _supabase
-          .from('medidas_clientes')
-          .select('id')
-          .eq('cliente_id', user.id);
-      _measuresCount = (res as List).length;
+      _measuresCount = (await MedidasService().misFichas()).length;
     } catch (e) {
-      debugPrint('Error al consultar medidas_clientes: $e');
+      debugPrint('Error al consultar fichas de medidas: $e');
     }
   }
 
@@ -363,14 +359,16 @@ class _ClientProfileViewState extends State<ClientProfileView> {
     if (guardado) _loadProfileData(mostrarCarga: false);
   }
 
-  void _abrirMedidas() {
-    MeasuresSheet.mostrar(
-      context,
-      onChanged: () async {
-        await _contarMedidas();
-        if (mounted) setState(() {});
-      },
+  Future<void> _abrirMedidas() async {
+    final controller = MedidasController.miCuenta();
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FichasMedidasView(controller: controller),
+      ),
     );
+    controller.dispose();
+    await _contarMedidas();
+    if (mounted) setState(() {});
   }
 
   void _abrirDirecciones() {

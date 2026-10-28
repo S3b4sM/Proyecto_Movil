@@ -9,6 +9,11 @@ Proyecto: `xjnmqopvditzsyrihcyn`
    `migrations/` (pegar el archivo completo y pulsar **Run**):
    1. [`20261026120000_esquema_inicial.sql`](migrations/20261026120000_esquema_inicial.sql): tablas principales, RLS y storage.
    2. [`20261027090000_chat.sql`](migrations/20261027090000_chat.sql): chat taller–cliente con tiempo real.
+   3. [`20261028090000_perfil_y_catalogo.sql`](migrations/20261028090000_perfil_y_catalogo.sql): fotos de perfil y portada, catálogo de trabajos del sastre.
+   4. [`20261029090000_fichas_medidas.sql`](migrations/20261029090000_fichas_medidas.sql): fichas de medidas compartidas cliente–taller.
+   Si la base ya tiene la 1 y faltan las demás, basta con ejecutar
+   [`scripts/aplicar_migraciones_pendientes.sql`](scripts/aplicar_migraciones_pendientes.sql)
+   (2, 3 y 4 juntas; se puede ejecutar más de una vez).
 3. Copiar la **Publishable key** (Project Settings -> API Keys) en
    `lib/core/supabase_config.dart`.
 
@@ -23,8 +28,9 @@ Para cambios posteriores, crear un archivo nuevo en `migrations/` con fecha
 | `talleres` | Cada sastrería. Directorio visible para todos los usuarios con sesión. |
 | `taller_members` | Personal del taller y su rol: `admin`, `receptionist`, `tailor`. Sin fila aquí = cliente. |
 | `clientes` | Clientes de cada taller. `perfil_id` se enlaza si el cliente tiene cuenta con el mismo correo confirmado. |
-| `catalogo_prendas` | Prendas/servicios y su `precio_base`. |
-| `medidas_clientes` | Ficha de medidas (JSONB), una por cliente. |
+| `catalogo_prendas` | Catálogo de trabajos: foto, nombre y `precio_base`. `creado_por` = quien lo subió (el sastre edita los suyos, el admin todos). |
+| `fichas_medidas` | Fichas de medidas (dama o caballero) de la cuenta del cliente (`perfil_id`) o de su registro en un taller (`cliente_id`). El cliente y el personal de sus talleres las ven y editan; ninguna medida es obligatoria. |
+| `medidas_clientes` | Antigua ficha única por cliente; sus datos se copiaron a `fichas_medidas`. |
 | `pedidos` | Estados: `Pendiente`, `En proceso`, `Terminado`, `Entregado`. |
 | `pagos` | Abonos y pagos finales de un pedido. |
 | `egresos` | Gastos del taller. |
@@ -51,7 +57,7 @@ el resto de tablas, en español.
 | Pagos | todo | ver / registrar | — | solo lo suyo (lectura) |
 | Egresos | todo | todo | — | — |
 | Materiales | todo | todo | ver | — |
-| Catálogo | todo | ver | ver | ver |
+| Catálogo | todo | ver | ver, agregar, editar/eliminar lo suyo | ver |
 | Taller y personal | todo | ver | ver | ver talleres |
 
 Sin sesión (`anon`) no se puede leer ninguna tabla.

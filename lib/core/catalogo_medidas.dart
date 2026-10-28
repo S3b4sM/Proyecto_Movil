@@ -20,8 +20,9 @@ class SeccionMedidas {
 
 /// Catálogo de medidas para confección a medida, en centímetros.
 ///
-/// Las fichas se guardan en `medidas_clientes.datos_medidas` como:
-/// `{nombre_ficha, genero: 'dama'|'caballero', notas, <clave>: '<valor>'}`.
+/// Las fichas se guardan en la tabla `fichas_medidas`: nombre, genero
+/// ('dama' | 'caballero') y `datos` = `{<clave>: '<valor>'}` solo con las
+/// medidas que se llenaron (ninguna es obligatoria).
 class MeasuresCatalog {
   MeasuresCatalog._();
 
@@ -94,11 +95,27 @@ class MeasuresCatalog {
     'Largo de pantalón',
     'Desde la cintura hasta el suelo, por el costado.',
   );
+  static const _hombro = MedidaDef(
+    'largo_hombro',
+    'Largo de hombro',
+    'Desde la base del cuello hasta la punta del hombro.',
+  );
+  static const _sisa = MedidaDef(
+    'sisa',
+    'Sisa',
+    'Contorno del brazo pasando por la axila y la punta del hombro.',
+  );
+  static const _tobillo = MedidaDef(
+    'tobillo',
+    'Tobillo',
+    'Contorno del tobillo, sobre el hueso.',
+  );
 
   static const List<SeccionMedidas> _caballero = [
     SeccionMedidas('Torso y brazos', Icons.accessibility_new, [
       _cuello,
       _hombros,
+      _hombro,
       MedidaDef(
         'pecho',
         'Pecho',
@@ -111,6 +128,7 @@ class MeasuresCatalog {
       ),
       _cintura,
       MedidaDef('abdomen', 'Abdomen', 'Contorno a la altura del ombligo.'),
+      _sisa,
       _manga,
       _brazo,
       _puno,
@@ -124,6 +142,11 @@ class MeasuresCatalog {
         'Largo de saco',
         'Desde la base del cuello, por la espalda, hasta el largo deseado.',
       ),
+      MedidaDef(
+        'largo_chaleco',
+        'Largo de chaleco',
+        'Desde la base del cuello, por delante, hasta el largo deseado.',
+      ),
     ]),
     SeccionMedidas('Pantalón', Icons.straighten, [
       MedidaDef(
@@ -135,6 +158,7 @@ class MeasuresCatalog {
       _tiro,
       _muslo,
       _rodilla,
+      _tobillo,
       MedidaDef(
         'bota',
         'Ancho de bota',
@@ -150,6 +174,7 @@ class MeasuresCatalog {
     SeccionMedidas('Busto y torso', Icons.accessibility_new, [
       _cuello,
       _hombros,
+      _hombro,
       MedidaDef(
         'busto',
         'Busto',
@@ -183,7 +208,12 @@ class MeasuresCatalog {
       ),
       _cintura,
     ]),
-    SeccionMedidas('Brazos', Icons.back_hand_outlined, [_manga, _brazo, _puno]),
+    SeccionMedidas('Brazos', Icons.back_hand_outlined, [
+      _sisa,
+      _manga,
+      _brazo,
+      _puno,
+    ]),
     SeccionMedidas('Cadera y piernas', Icons.straighten, [
       _cadera,
       MedidaDef(
@@ -194,6 +224,7 @@ class MeasuresCatalog {
       _tiro,
       _muslo,
       _rodilla,
+      _tobillo,
       _entrepierna,
       _largoPantalon,
     ]),
