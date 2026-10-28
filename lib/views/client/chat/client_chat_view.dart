@@ -26,9 +26,12 @@ class _ClientChatViewState extends State<ClientChatView> {
       MaterialPageRoute(
         builder: (_) => ChatView(
           conversacion: conversacion,
-          soyTaller: false,
+          soyTaller: false, // <-- IMPORTANTE
           titulo: _controller.nombreTaller(conversacion),
           subtitulo: 'Taller',
+          iniciales: _controller.nombreTaller(conversacion).isNotEmpty 
+              ? _controller.nombreTaller(conversacion).substring(0, 1).toUpperCase() 
+              : 'T',
         ),
       ),
     );
@@ -62,9 +65,12 @@ class _ClientChatViewState extends State<ClientChatView> {
       MaterialPageRoute(
         builder: (_) => ChatView(
           conversacion: conversacion,
-          soyTaller: false,
+          soyTaller: false, // <-- IMPORTANTE
           titulo: registro.tallerNombre ?? 'Taller',
           subtitulo: 'Taller',
+          iniciales: (registro.tallerNombre != null && registro.tallerNombre!.isNotEmpty)
+              ? registro.tallerNombre!.substring(0, 1).toUpperCase()
+              : 'T',
         ),
       ),
     );

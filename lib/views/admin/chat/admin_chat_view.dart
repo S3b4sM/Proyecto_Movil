@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../chat/chat_view.dart';
+import '../../../models/conversacion.dart';
 
 class AdminChatView extends StatefulWidget {
   final String tallerId;
@@ -112,12 +114,23 @@ class _AdminChatViewState extends State<AdminChatView> {
   }
 
   void _openChatRoom(Map<String, dynamic> chat) {
+    // Creamos la instancia de Conversacion respetando EXACTAMENTE 
+    // los parámetros obligatorios de tu modelo actual.
+    final conversacionMock = Conversacion(
+      id: chat['clienteId'] as String? ?? 'temp-id',
+      tallerId: widget.tallerId, // Lo tomamos del widget padre
+      clienteId: chat['clienteId'] as String? ?? 'temp-client',
+      createdAt: DateTime.now(), // Campo obligatorio en tu nuevo modelo
+    );
+
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => _AdminChatRoomView(
-          clienteNombre: chat['nombre'] as String? ?? 'Cliente',
-          clienteId: chat['clienteId'] as String? ?? '',
-          tallerId: widget.tallerId,
+        builder: (_) => ChatView(
+          conversacion: conversacionMock,
+          soyTaller: true, // IMPORTANTE: Le dice al chat que somos el Admin
+          titulo: chat['nombre'] as String? ?? 'Cliente',
+          subtitulo: 'Cliente del taller',
+          iniciales: (chat['nombre'] as String? ?? 'C').substring(0, 1).toUpperCase(),
         ),
       ),
     );
@@ -304,235 +317,6 @@ class _AdminChatViewState extends State<AdminChatView> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// ── Pantalla individual de conversación interactiva ──────────────────────────
-
-class _AdminChatRoomView extends StatefulWidget {
-  final String clienteNombre;
-  final String clienteId;
-  final String tallerId;
-
-  const _AdminChatRoomView({
-    required this.clienteNombre,
-    required this.clienteId,
-    required this.tallerId,
-  });
-
-  @override
-  State<_AdminChatRoomView> createState() => _AdminChatRoomViewState();
-}
-
-class _AdminChatRoomViewState extends State<_AdminChatRoomView> {
-  final TextEditingController _msgCtrl = TextEditingController();
-  final ScrollController _scrollCtrl = ScrollController();
-  static const Color _primary = Color(0xFF1A4331);
-
-  final List<Map<String, dynamic>> _messages = [
-    {
-      'esAdmin': false,
-      'texto': 'Hola, buen día. Quería consultar sobre el estado de mi confección.',
-      'hora': '10:28 AM',
-    },
-    {
-      'esAdmin': true,
-      'texto': '¡Hola! Claro que sí, tu pedido se encuentra en proceso de prueba de forro.',
-      'hora': '10:30 AM',
-    },
-  ];
-
-  @override
-  void dispose() {
-    _msgCtrl.dispose();
-    _scrollCtrl.dispose();
-    super.dispose();
-  }
-
-  void _enviarMensaje() {
-    final text = _msgCtrl.text.trim();
-    if (text.isEmpty) return;
-
-    setState(() {
-      _messages.add({
-        'esAdmin': true,
-        'texto': text,
-        'hora': 'Ahora',
-      });
-      _msgCtrl.clear();
-    });
-
-    Future.delayed(const Duration(milliseconds: 100), () {
-      if (_scrollCtrl.hasClients) {
-        _scrollCtrl.animateTo(
-          _scrollCtrl.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOut,
-        );
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF0F172A)),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Row(
-          children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: _primary.withValues(alpha: 0.1),
-              child: Text(
-                widget.clienteNombre.isNotEmpty ? widget.clienteNombre[0] : 'C',
-                style: const TextStyle(
-                  color: _primary,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.clienteNombre,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0F172A),
-                    ),
-                  ),
-                  const Text(
-                    'Cliente del Taller',
-                    style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView.builder(
-              controller: _scrollCtrl,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-              itemCount: _messages.length,
-              itemBuilder: (context, i) {
-                final m = _messages[i];
-                final esAdmin = m['esAdmin'] as bool;
-                return Align(
-                  alignment: esAdmin ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    constraints: BoxConstraints(
-                      maxWidth: MediaQuery.of(context).size.width * 0.75,
-                    ),
-                    decoration: BoxDecoration(
-                      color: esAdmin ? _primary : Colors.white,
-                      borderRadius: BorderRadius.only(
-                        topLeft: const Radius.circular(16),
-                        topRight: const Radius.circular(16),
-                        bottomLeft: Radius.circular(esAdmin ? 16 : 4),
-                        bottomRight: Radius.circular(esAdmin ? 4 : 16),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 6,
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: esAdmin
-                          ? CrossAxisAlignment.end
-                          : CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          m['texto'] as String,
-                          style: TextStyle(
-                            color: esAdmin ? Colors.white : const Color(0xFF0F172A),
-                            fontSize: 14,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          m['hora'] as String,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: esAdmin ? Colors.white70 : const Color(0xFF94A3B8),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-
-          // Barra inferior de envío
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 8,
-                  offset: const Offset(0, -2),
-                ),
-              ],
-            ),
-            child: SafeArea(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _msgCtrl,
-                      decoration: InputDecoration(
-                        hintText: 'Escribe una respuesta...',
-                        hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
-                        filled: true,
-                        fillColor: const Color(0xFFF1F5F9),
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 10),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                      onSubmitted: (_) => _enviarMensaje(),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    onPressed: _enviarMensaje,
-                    style: IconButton.styleFrom(
-                      backgroundColor: _primary,
-                      foregroundColor: Colors.white,
-                    ),
-                    icon: const Icon(Icons.send, size: 20),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

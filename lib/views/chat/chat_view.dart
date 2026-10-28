@@ -1,39 +1,23 @@
 import 'package:flutter/material.dart';
-import '../../controllers/chat_controller.dart';
-import '../../core/app_colors.dart';
-import '../../core/formatos.dart';
-import '../../models/conversacion.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:intl/intl.dart';
 
-/// Conversación abierta: mensajes en tiempo real y caja de texto. La usan
-/// el personal del taller y el cliente; [soyTaller] indica el lado.
 class ChatView extends StatefulWidget {
-  final Conversacion conversacion;
+  final dynamic conversacion; // Tu modelo Conversacion
   final bool soyTaller;
-
-  /// Nombre del otro participante (cliente o taller).
   final String titulo;
-  final String? subtitulo;
-
-  /// Iniciales para el avatar; si es null se muestra [icono].
-  final String? iniciales;
-  final IconData icono;
-
-  /// Aviso fijo bajo la cabecera (p. ej. cliente sin cuenta).
+  final String subtitulo;
+  final String iniciales;
   final String? aviso;
-
-  /// Solo para pruebas y vistas previas.
-  final ChatController? controller;
 
   const ChatView({
     super.key,
     required this.conversacion,
     required this.soyTaller,
     required this.titulo,
-    this.subtitulo,
-    this.iniciales,
-    this.icono = Icons.storefront_outlined,
+    required this.subtitulo,
+    required this.iniciales,
     this.aviso,
-    this.controller,
   });
 
   @override
@@ -41,75 +25,108 @@ class ChatView extends StatefulWidget {
 }
 
 class _ChatViewState extends State<ChatView> {
-  late final ChatController _controller;
-  final _textoCtrl = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = widget.controller ??
-        ChatController(
-          conversacion: widget.conversacion,
-          soyTaller: widget.soyTaller,
-        );
-    _controller.iniciar();
-  }
+  final _supabase = Supabase.instance.client;
+  final _mensajeController = TextEditingController();
+  final Color _primaryGreen = const Color(0xFF1A4331);
+  bool _isSending = false;
 
   @override
   void dispose() {
-    if (widget.controller == null) _controller.dispose();
-    _textoCtrl.dispose();
+    _mensajeController.dispose();
     super.dispose();
   }
 
-  Future<void> _enviar() async {
-    final texto = _textoCtrl.text;
-    if (texto.trim().isEmpty) return;
-    _textoCtrl.clear();
-    final error = await _controller.enviar(texto);
-    if (error != null && mounted) {
-      _textoCtrl.text = texto; // no perder lo escrito
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error), backgroundColor: AppColors.error),
-      );
+  /// Lógica central para evitar conflictos Admin/Sastre.
+  /// Define si la burbuja de chat va a la derecha (mío) o izquierda (el otro).
+  bool _esMensajeMio(String emisorId, String clienteId) {
+    if (widget.soyTaller) {
+      // Si soy la app del Sastre/Admin, el mensaje es "nuestro" si NO lo envió el cliente.
+      return emisorId != clienteId;
+    } else {
+      // Si soy la app del Cliente, el mensaje es "mío" solo si lo envié yo.
+      final miId = _supabase.auth.currentUser?.id;
+      return emisorId == miId;
+    }
+  }
+
+  Future<void> _enviarMensaje() async {
+    final texto = _mensajeController.text.trim();
+    if (texto.isEmpty) return;
+
+    final user = _supabase.auth.currentUser;
+    if (user == null) return;
+
+    setState(() => _isSending = true);
+    _mensajeController.clear(); // Limpiamos rápido para buena UX
+
+    try {
+      // 1. Insertar el mensaje en la tabla
+      await _supabase.from('mensajes').insert({
+        'conversacion_id': widget.conversacion.id,
+        'emisor_id': user.id,
+        'contenido': texto,
+        'leido': false,
+      });
+
+      // 2. Actualizar la conversación para que suba en la lista de chats
+      await _supabase.from('conversaciones').update({
+        'ultimo_mensaje': texto,
+        'actividad': DateTime.now().toIso8601String(),
+        // Incrementamos el contador de no leídos para la otra parte
+        if (widget.soyTaller) 'no_leidos_cliente': 1,
+        if (!widget.soyTaller) 'no_leidos_taller': 1,
+      }).eq('id', widget.conversacion.id);
+      
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error al enviar: $e'), backgroundColor: Colors.red),
+        );
+        // Si falla, devolvemos el texto al input
+        _mensajeController.text = texto; 
+      }
+    } finally {
+      if (mounted) setState(() => _isSending = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    // Asumimos que tu modelo 'conversacion' tiene la propiedad 'clienteId'
+    // Si tu modelo lo llama diferente, ajusta esta variable.
+    final String clienteId = widget.conversacion.clienteId ?? '';
+
     return Scaffold(
-      backgroundColor: AppColors.fondo,
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0.5,
-        foregroundColor: AppColors.textoOscuro,
+        elevation: 1,
+        shadowColor: Colors.black.withOpacity(0.1),
         titleSpacing: 0,
+        iconTheme: const IconThemeData(color: Colors.black87),
         title: Row(
           children: [
-            _Avatar(iniciales: widget.iniciales, icono: widget.icono, radio: 18),
-            const SizedBox(width: 10),
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: _primaryGreen.withOpacity(0.1),
+              child: Text(
+                widget.iniciales,
+                style: TextStyle(color: _primaryGreen, fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     widget.titulo,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: const TextStyle(color: Colors.black87, fontSize: 16, fontWeight: FontWeight.bold),
                   ),
-                  if (widget.subtitulo != null)
-                    Text(
-                      widget.subtitulo!,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textoGris,
-                      ),
-                    ),
+                  Text(
+                    widget.subtitulo,
+                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
                 ],
               ),
             ),
@@ -118,219 +135,118 @@ class _ChatViewState extends State<ChatView> {
       ),
       body: Column(
         children: [
-          if (widget.aviso != null) _Aviso(texto: widget.aviso!),
-          Expanded(
-            child: ListenableBuilder(
-              listenable: _controller,
-              builder: (context, _) => _buildMensajes(),
-            ),
-          ),
-          _CajaTexto(
-            controller: _textoCtrl,
-            chatController: _controller,
-            onEnviar: _enviar,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMensajes() {
-    if (_controller.cargando) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.verde),
-      );
-    }
-    if (_controller.error != null && _controller.mensajes.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(
-            _controller.error!,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textoGris),
-          ),
-        ),
-      );
-    }
-    final mensajes = _controller.mensajes;
-    if (mensajes.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Text(
-            'Escribe el primer mensaje para iniciar la conversación.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textoGris),
-          ),
-        ),
-      );
-    }
-
-    // reverse: el último mensaje queda abajo y la lista empieza ahí
-    return ListView.builder(
-      reverse: true,
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-      itemCount: mensajes.length,
-      itemBuilder: (context, i) {
-        final indice = mensajes.length - 1 - i;
-        final mensaje = mensajes[indice];
-        final anterior = indice > 0 ? mensajes[indice - 1] : null;
-        final nuevoDia = anterior == null ||
-            !_mismoDia(anterior.createdAt, mensaje.createdAt);
-
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: Column(
-              children: [
-                if (nuevoDia) _SeparadorDia(fecha: mensaje.createdAt),
-                _Burbuja(
-                  mensaje: mensaje,
-                  propio: _controller.esPropio(mensaje),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  static bool _mismoDia(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
-}
-
-class _Avatar extends StatelessWidget {
-  final String? iniciales;
-  final IconData icono;
-  final double radio;
-
-  const _Avatar({required this.iniciales, required this.icono, this.radio = 22});
-
-  @override
-  Widget build(BuildContext context) {
-    return CircleAvatar(
-      radius: radio,
-      backgroundColor: AppColors.verdeSuave,
-      child: iniciales == null
-          ? Icon(icono, color: AppColors.verde, size: radio)
-          : Text(
-              iniciales!,
-              style: TextStyle(
-                color: AppColors.verde,
-                fontWeight: FontWeight.bold,
-                fontSize: radio * 0.7,
+          if (widget.aviso != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              color: const Color(0xFFFEF3C7), // Amarillo suave
+              child: Row(
+                children: [
+                  const Icon(Icons.info_outline, color: Color(0xFFB45309), size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      widget.aviso!,
+                      style: const TextStyle(color: Color(0xFFB45309), fontSize: 12),
+                    ),
+                  ),
+                ],
               ),
             ),
-    );
-  }
-}
-
-class _Aviso extends StatelessWidget {
-  final String texto;
-
-  const _Aviso({required this.texto});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      color: const Color(0xFFFEF3C7),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        children: [
-          const Icon(Icons.info_outline, size: 18, color: Color(0xFFB45309)),
-          const SizedBox(width: 8),
+          
           Expanded(
-            child: Text(
-              texto,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF92400E)),
+            // AQUÍ OCURRE LA MAGIA DEL TIEMPO REAL
+            child: StreamBuilder<List<Map<String, dynamic>>>(
+              stream: _supabase
+                  .from('mensajes')
+                  .stream(primaryKey: ['id'])
+                  .eq('conversacion_id', widget.conversacion.id)
+                  .order('created_at', ascending: false), // false para que el más nuevo salga abajo en el reverse ListView
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(child: Text('Error: ${snapshot.error}'));
+                }
+                
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return Center(child: CircularProgressIndicator(color: _primaryGreen));
+                }
+
+                final mensajes = snapshot.data ?? [];
+
+                if (mensajes.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'No hay mensajes aún. Escribe para empezar.',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  );
+                }
+
+                return ListView.builder(
+                  reverse: true, // Empieza desde abajo
+                  padding: const EdgeInsets.all(16),
+                  itemCount: mensajes.length,
+                  itemBuilder: (context, index) {
+                    final msg = mensajes[index];
+                    final esMio = _esMensajeMio(msg['emisor_id'], clienteId);
+                    final fecha = DateTime.parse(msg['created_at']).toLocal();
+                    final horaString = DateFormat('hh:mm a').format(fecha);
+
+                    return _buildBurbujaMensaje(
+                      contenido: msg['contenido'],
+                      hora: horaString,
+                      esMio: esMio,
+                    );
+                  },
+                );
+              },
             ),
           ),
+          _buildAreaEntrada(),
         ],
       ),
     );
   }
-}
 
-class _SeparadorDia extends StatelessWidget {
-  final DateTime fecha;
-
-  const _SeparadorDia({required this.fecha});
-
-  @override
-  Widget build(BuildContext context) {
-    final ahora = DateTime.now();
-    final hoy = DateTime(ahora.year, ahora.month, ahora.day);
-    final dia = DateTime(fecha.year, fecha.month, fecha.day);
-    final diferencia = hoy.difference(dia).inDays;
-    final texto = switch (diferencia) {
-      0 => 'Hoy',
-      1 => 'Ayer',
-      _ => fechaLarga(fecha),
-    };
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        decoration: BoxDecoration(
-          color: AppColors.borde,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          texto,
-          style: const TextStyle(fontSize: 12, color: AppColors.textoGris),
-        ),
-      ),
-    );
-  }
-}
-
-class _Burbuja extends StatelessWidget {
-  final Mensaje mensaje;
-
-  /// Escrito por quien mira: a la derecha y en verde.
-  final bool propio;
-
-  const _Burbuja({required this.mensaje, required this.propio});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorTexto = propio ? Colors.white : AppColors.textoOscuro;
-
+  Widget _buildBurbujaMensaje({required String contenido, required String hora, required bool esMio}) {
     return Align(
-      alignment: propio ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: esMio ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 3),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.75,
-        ),
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+        margin: const EdgeInsets.only(bottom: 12),
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: propio ? AppColors.verde : Colors.white,
-          border: propio ? null : Border.all(color: AppColors.borde),
+          color: esMio ? _primaryGreen : Colors.white,
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(18),
-            topRight: const Radius.circular(18),
-            bottomLeft: Radius.circular(propio ? 18 : 4),
-            bottomRight: Radius.circular(propio ? 4 : 18),
+            topLeft: const Radius.circular(16),
+            topRight: const Radius.circular(16),
+            bottomLeft: Radius.circular(esMio ? 16 : 4),
+            bottomRight: Radius.circular(esMio ? 4 : 16),
           ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: esMio ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
             Text(
-              mensaje.contenido,
-              style: TextStyle(fontSize: 15, color: colorTexto, height: 1.3),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              horaCorta(mensaje.createdAt),
+              contenido,
               style: TextStyle(
-                fontSize: 11,
-                color: colorTexto.withValues(alpha: 0.6),
+                color: esMio ? Colors.white : Colors.black87,
+                fontSize: 15,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              hora,
+              style: TextStyle(
+                color: esMio ? Colors.white70 : Colors.grey.shade500,
+                fontSize: 10,
               ),
             ),
           ],
@@ -338,78 +254,61 @@ class _Burbuja extends StatelessWidget {
       ),
     );
   }
-}
 
-class _CajaTexto extends StatelessWidget {
-  final TextEditingController controller;
-  final ChatController chatController;
-  final VoidCallback onEnviar;
-
-  const _CajaTexto({
-    required this.controller,
-    required this.chatController,
-    required this.onEnviar,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildAreaEntrada() {
     return Container(
-      color: Colors.white,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  minLines: 1,
-                  maxLines: 5,
-                  maxLength: 2000,
-                  textCapitalization: TextCapitalization.sentences,
-                  onSubmitted: (_) => onEnviar(),
-                  decoration: InputDecoration(
-                    hintText: 'Escribe un mensaje',
-                    counterText: '',
-                    filled: true,
-                    fillColor: AppColors.fondo,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              ListenableBuilder(
-                listenable: chatController,
-                builder: (context, _) => IconButton.filled(
-                  onPressed: chatController.enviando ? null : onEnviar,
-                  style: IconButton.styleFrom(
-                    backgroundColor: AppColors.verde,
-                    foregroundColor: Colors.white,
-                    fixedSize: const Size(46, 46),
-                  ),
-                  icon: chatController.enviando
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Icon(Icons.send_rounded, size: 20),
-                ),
-              ),
-            ],
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, -2),
           ),
+        ],
+      ),
+      child: SafeArea(
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _mensajeController,
+                textCapitalization: TextCapitalization.sentences,
+                maxLines: null,
+                keyboardType: TextInputType.multiline,
+                decoration: InputDecoration(
+                  hintText: 'Escribe un mensaje...',
+                  hintStyle: TextStyle(color: Colors.grey.shade400),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  filled: true,
+                  fillColor: const Color(0xFFF1F5F9),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            GestureDetector(
+              onTap: _isSending ? null : _enviarMensaje,
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: _primaryGreen,
+                  shape: BoxShape.circle,
+                ),
+                child: _isSending
+                    ? const Padding(
+                        padding: EdgeInsets.all(14.0),
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      )
+                    : const Icon(Icons.send_rounded, color: Colors.white, size: 22),
+              ),
+            ),
+          ],
         ),
       ),
     );
