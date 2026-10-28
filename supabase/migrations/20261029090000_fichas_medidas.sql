@@ -160,7 +160,9 @@ select
   m.created_at,
   m.updated_at
 from public.medidas_clientes m
-where not exists (
+-- Se omiten fichas de clientes que ya no existen
+where exists (select 1 from public.clientes c where c.id = m.cliente_id)
+and not exists (
   select 1 from public.fichas_medidas f
   where f.cliente_id = m.cliente_id and f.nombre = 'Medidas del taller'
 );
