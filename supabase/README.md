@@ -11,6 +11,7 @@ Proyecto: `xjnmqopvditzsyrihcyn`
    2. [`20261027090000_chat.sql`](migrations/20261027090000_chat.sql): chat taller–cliente con tiempo real.
    3. [`20261028090000_perfil_y_catalogo.sql`](migrations/20261028090000_perfil_y_catalogo.sql): fotos de perfil y portada, catálogo de trabajos del sastre.
    4. [`20261029090000_fichas_medidas.sql`](migrations/20261029090000_fichas_medidas.sql): fichas de medidas compartidas cliente–taller.
+   5. [`20261030090000_pedidos_realtime.sql`](migrations/20261030090000_pedidos_realtime.sql): pedidos en tiempo real (el cliente ve al instante los cambios del taller).
    Si la base ya tiene la 1 y faltan las demás, basta con ejecutar
    [`scripts/aplicar_migraciones_pendientes.sql`](scripts/aplicar_migraciones_pendientes.sql)
    (2, 3 y 4 juntas; se puede ejecutar más de una vez).

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/order_detail_sheet.dart';
@@ -24,22 +26,50 @@ class _ClientOrdersViewState extends State<ClientOrdersView> with SingleTickerPr
   
   final Color _primaryGreen = const Color(0xFF1A4331);
 
+  /// Escucha los cambios de la tabla pedidos (Realtime respeta RLS: solo
+  /// llegan los pedidos del cliente) para recargar sin cerrar la app.
+  RealtimeChannel? _canalPedidos;
+  Timer? _recargaPendiente;
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _fetchPedidos();
+    _escucharCambios();
   }
 
   @override
   void dispose() {
+    _recargaPendiente?.cancel();
+    final canal = _canalPedidos;
+    if (canal != null) _supabase.removeChannel(canal);
     _tabController.dispose();
     super.dispose();
   }
 
-  Future<void> _fetchPedidos() async {
+  void _escucharCambios() {
+    _canalPedidos = _supabase
+        .channel('pedidos-cliente')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'pedidos',
+          callback: (_) {
+            // Varios cambios seguidos (ej. estado y precio) recargan una sola vez
+            _recargaPendiente?.cancel();
+            _recargaPendiente = Timer(
+              const Duration(milliseconds: 400),
+              () => _fetchPedidos(mostrarCarga: false),
+            );
+          },
+        )
+        .subscribe();
+  }
+
+  Future<void> _fetchPedidos({bool mostrarCarga = true}) async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
+    if (mostrarCarga) setState(() => _isLoading = true);
 
     final user = _supabase.auth.currentUser;
     if (user == null) {
@@ -199,7 +229,7 @@ class _ClientOrdersViewState extends State<ClientOrdersView> with SingleTickerPr
 
     return RefreshIndicator(
       color: _primaryGreen,
-      onRefresh: _fetchPedidos,
+      onRefresh: () => _fetchPedidos(mostrarCarga: false),
       child: ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: pedidos.length,
