@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../controllers/chat_list_controller.dart';
 import '../../models/usuario.dart';
+import 'chat/tailor_chat_list_view.dart';
 import 'tailor_home_view.dart';
 import 'tailor_orders_dashboard_view.dart';
 import 'tailor_clients_view.dart';
@@ -27,6 +29,24 @@ class _TailorMainViewState extends State<TailorMainView> {
   // Aumenta al volver a Inicio para que recargue los datos
   int _recargaInicio = 0;
 
+  // Conversaciones del taller para la pestaña Chat
+  late final ChatListController _chatController = ChatListController(
+    tallerId: widget.tallerId,
+    rol: widget.rol,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _chatController.iniciar();
+  }
+
+  @override
+  void dispose() {
+    _chatController.dispose();
+    super.dispose();
+  }
+
   void _irA(int index) {
     setState(() {
       if (index == _inicio && index != _currentIndex) _recargaInicio++;
@@ -49,7 +69,7 @@ class _TailorMainViewState extends State<TailorMainView> {
       ),
       TailorClientsView(tallerId: widget.tallerId),        // 1: Clientes (Módulo activo)
       TailorOrdersDashboardView(tallerId: widget.tallerId, rol: widget.rol), // 2: Pedidos
-      const Center(child: Text('Chat con Clientes')),      // 3: Chat
+      TailorChatListView(controller: _chatController),     // 3: Chat
       TailorProfileView(tallerId: widget.tallerId),        // 4: Perfil / Mi Negocio
     ];
 
