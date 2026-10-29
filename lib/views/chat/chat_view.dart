@@ -36,17 +36,8 @@ class _ChatViewState extends State<ChatView> {
     super.dispose();
   }
 
-  /// Lógica central para evitar conflictos Admin/Sastre.
-  /// Define si la burbuja de chat va a la derecha (mío) o izquierda (el otro).
-  bool _esMensajeMio(String emisorId, String clienteId) {
-    if (widget.soyTaller) {
-      // Si soy la app del Sastre/Admin, el mensaje es "nuestro" si NO lo envió el cliente.
-      return emisorId != clienteId;
-    } else {
-      // Si soy la app del Cliente, el mensaje es "mío" solo si lo envié yo.
-      final miId = _supabase.auth.currentUser?.id;
-      return emisorId == miId;
-    }
+  bool _esMensajeMio(bool mensajeDeTaller) {
+    return widget.soyTaller ? mensajeDeTaller : !mensajeDeTaller;
   }
 
   Future<void> _enviarMensaje() async {
@@ -57,32 +48,38 @@ class _ChatViewState extends State<ChatView> {
     if (user == null) return;
 
     setState(() => _isSending = true);
-    _mensajeController.clear(); // Limpiamos rápido para buena UX
+    _mensajeController.clear(); 
 
     try {
-      // 1. Insertar el mensaje en la tabla
       await _supabase.from('mensajes').insert({
-        'conversacion_id': widget.conversacion.id,
-        'emisor_id': user.id,
+        'conversacion_id': widget.conversacion.id.toString(),
+        'taller_id': widget.conversacion.tallerId.toString(),
+        'autor_id': user.id.toString(),
+        'de_taller': widget.soyTaller,
         'contenido': texto,
-        'leido': false,
       });
 
-      // 2. Actualizar la conversación para que suba en la lista de chats
-      await _supabase.from('conversaciones').update({
+      final int noLeidosClienteActual = int.tryParse(widget.conversacion.noLeidosCliente.toString()) ?? 0;
+      final int noLeidosTallerActual = int.tryParse(widget.conversacion.noLeidosTaller.toString()) ?? 0;
+
+      final Map<String, dynamic> updateData = {
         'ultimo_mensaje': texto,
-        'actividad': DateTime.now().toIso8601String(),
-        // Incrementamos el contador de no leídos para la otra parte
-        if (widget.soyTaller) 'no_leidos_cliente': 1,
-        if (!widget.soyTaller) 'no_leidos_taller': 1,
-      }).eq('id', widget.conversacion.id);
+        'ultimo_mensaje_at': DateTime.now().toIso8601String(),
+      };
+
+      if (widget.soyTaller) {
+        updateData['no_leidos_cliente'] = noLeidosClienteActual + 1;
+      } else {
+        updateData['no_leidos_taller'] = noLeidosTallerActual + 1;
+      }
+
+      await _supabase.from('conversaciones').update(updateData).eq('id', widget.conversacion.id.toString());
       
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error al enviar: $e'), backgroundColor: Colors.red),
         );
-        // Si falla, devolvemos el texto al input
         _mensajeController.text = texto; 
       }
     } finally {
@@ -92,9 +89,6 @@ class _ChatViewState extends State<ChatView> {
 
   @override
   Widget build(BuildContext context) {
-    // Asumimos que tu modelo 'conversacion' tiene la propiedad 'clienteId'
-    // Si tu modelo lo llama diferente, ajusta esta variable.
-    final String clienteId = widget.conversacion.clienteId ?? '';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -183,17 +177,30 @@ class _ChatViewState extends State<ChatView> {
                 }
 
                 return ListView.builder(
-                  reverse: true, // Empieza desde abajo
+                  reverse: true,
                   padding: const EdgeInsets.all(16),
                   itemCount: mensajes.length,
                   itemBuilder: (context, index) {
                     final msg = mensajes[index];
-                    final esMio = _esMensajeMio(msg['emisor_id'], clienteId);
-                    final fecha = DateTime.parse(msg['created_at']).toLocal();
+                    
+                    final String contenido = msg['contenido']?.toString() ?? '';
+                    final bool deTaller = msg['de_taller'] as bool? ?? false;
+                    final String createdAtStr = msg['created_at']?.toString() ?? DateTime.now().toIso8601String();
+
+                    // Evaluamos si el mensaje es propio según la vista activa (Cliente o Taller)
+                    final esMio = _esMensajeMio(deTaller);
+                    
+                    DateTime fecha;
+                    try {
+                      fecha = DateTime.parse(createdAtStr).toLocal();
+                    } catch (_) {
+                      fecha = DateTime.now();
+                    }
+                    
                     final horaString = DateFormat('hh:mm a').format(fecha);
 
                     return _buildBurbujaMensaje(
-                      contenido: msg['contenido'],
+                      contenido: contenido,
                       hora: horaString,
                       esMio: esMio,
                     );

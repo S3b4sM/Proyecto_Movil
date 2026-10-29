@@ -34,102 +34,75 @@ class _AdminChatViewState extends State<AdminChatView> {
     setState(() => _isLoading = true);
 
     try {
-      // Intentar cargar clientes asociados a pedidos del taller
-      final pedidos = await _supabase
-          .from('pedidos')
-          .select('cliente_id, profiles(id, full_name, phone)')
-          .eq('taller_id', widget.tallerId);
+      final response = await _supabase
+          .from('conversaciones')
+          .select('''
+            id,
+            cliente_id,
+            ultimo_mensaje,
+            ultimo_mensaje_at,
+            no_leidos_taller,
+            clientes!inner(id, nombre_completo, telefono, email)
+          ''')
+          .eq('taller_id', widget.tallerId)
+          .order('ultimo_mensaje_at', ascending: false);
 
-      final Map<String, Map<String, dynamic>> uniqueClients = {};
-      for (final p in (pedidos as List)) {
-        final profile = p['profiles'] as Map<String, dynamic>?;
-        if (profile != null && profile['id'] != null) {
-          final id = profile['id'] as String;
-          if (!uniqueClients.containsKey(id)) {
-            uniqueClients[id] = {
-              'clienteId': id,
-              'nombre': profile['full_name'] ?? 'Cliente',
-              'telefono': profile['phone'] ?? '',
-              'ultimoMensaje': 'Hola, ¿cómo va el progreso de mi prenda?',
-              'hora': 'Hoy',
-              'noLeidos': 1,
-            };
-          }
+      final List<Map<String, dynamic>> loadedChats = [];
+
+      for (final item in (response as List)) {
+        final cliente = item['clientes'] as Map<String, dynamic>?;
+        final nombreCliente = cliente?['nombre_completo'] ?? 'Cliente';
+        final telefonoCliente = cliente?['telefono'] ?? '';
+        final ultimoMsg = item['ultimo_mensaje'] ?? 'Inicia una conversación';
+        final noLeidos = item['no_leidos_taller'] as int? ?? 0;
+        
+        // Formato rápido de hora/fecha
+        String horaFormateada = 'Hoy';
+        if (item['ultimo_mensaje_at'] != null) {
+          final fechaMsg = DateTime.parse(item['ultimo_mensaje_at']).toLocal();
+          horaFormateada = '${fechaMsg.hour.toString().padLeft(2, '0')}:${fechaMsg.minute.toString().padLeft(2, '0')}';
         }
+
+        loadedChats.add({
+          'conversacionId': item['id'],
+          'clienteId': item['cliente_id'],
+          'nombre': nombreCliente,
+          'telefono': telefonoCliente,
+          'ultimoMensaje': ultimoMsg,
+          'hora': horaFormateada,
+          'noLeidos': noLeidos,
+        });
       }
 
-      if (uniqueClients.isNotEmpty) {
-        _chats = uniqueClients.values.toList();
-      } else {
-        // Conversaciones iniciales de muestra para el taller
-        _chats = [
-          {
-            'clienteId': 'mock-1',
-            'nombre': 'Carlos Mendoza',
-            'telefono': '+57 300 123 4567',
-            'ultimoMensaje': '¿Tienen disponibilidad para un ajuste de traje el viernes?',
-            'hora': '10:30 AM',
-            'noLeidos': 2,
-          },
-          {
-            'clienteId': 'mock-2',
-            'nombre': 'María Paula Gómez',
-            'telefono': '+57 311 987 6543',
-            'ultimoMensaje': 'Muchas gracias por la atención, el vestido quedó perfecto.',
-            'hora': 'Ayer',
-            'noLeidos': 0,
-          },
-          {
-            'clienteId': 'mock-3',
-            'nombre': 'Andrés Felipe Restrepo',
-            'telefono': '+57 315 555 7890',
-            'ultimoMensaje': '¿Aceptan pagos por transferencia bancaria?',
-            'hora': 'Lunes',
-            'noLeidos': 0,
-          },
-        ];
+      if (mounted) {
+        setState(() {
+          _chats = loadedChats;
+          _isLoading = false;
+        });
       }
-    } catch (_) {
-      _chats = [
-        {
-          'clienteId': 'mock-1',
-          'nombre': 'Carlos Mendoza',
-          'telefono': '+57 300 123 4567',
-          'ultimoMensaje': '¿Tienen disponibilidad para un ajuste de traje el viernes?',
-          'hora': '10:30 AM',
-          'noLeidos': 2,
-        },
-        {
-          'clienteId': 'mock-2',
-          'nombre': 'María Paula Gómez',
-          'telefono': '+57 311 987 6543',
-          'ultimoMensaje': 'Muchas gracias por la atención, el vestido quedó perfecto.',
-          'hora': 'Ayer',
-          'noLeidos': 0,
-        },
-      ];
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+    } catch (e) {
+      debugPrint('Error cargando chats del admin: $e');
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
   void _openChatRoom(Map<String, dynamic> chat) {
-    // Creamos la instancia de Conversacion respetando EXACTAMENTE 
-    // los parámetros obligatorios de tu modelo actual.
-    final conversacionMock = Conversacion(
-      id: chat['clienteId'] as String? ?? 'temp-id',
-      tallerId: widget.tallerId, // Lo tomamos del widget padre
-      clienteId: chat['clienteId'] as String? ?? 'temp-client',
-      createdAt: DateTime.now(), // Campo obligatorio en tu nuevo modelo
+    final conversacionReal = Conversacion(
+      id: chat['conversacionId'] as String,
+      tallerId: widget.tallerId,
+      clienteId: chat['clienteId'] as String,
+      createdAt: DateTime.now(),
     );
 
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ChatView(
-          conversacion: conversacionMock,
-          soyTaller: true, // IMPORTANTE: Le dice al chat que somos el Admin
+          conversacion: conversacionReal,
+          soyTaller: true, 
           titulo: chat['nombre'] as String? ?? 'Cliente',
-          subtitulo: 'Cliente del taller',
+          subtitulo: chat['telefono'] ?? 'Cliente del taller',
           iniciales: (chat['nombre'] as String? ?? 'C').substring(0, 1).toUpperCase(),
         ),
       ),

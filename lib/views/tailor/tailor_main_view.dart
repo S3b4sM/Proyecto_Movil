@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'tailor_orders_dashboard_view.dart';
 import 'tailor_clients_view.dart';
 import 'tailor_profile_view.dart';
+import '../tailor/chat/tailor_chat_list_view.dart';
+import '../../../controllers/chat_list_controller.dart';
+import '../../../models/usuario.dart';
 
 class TailorMainView extends StatefulWidget {
   final String tallerId;
@@ -18,6 +21,11 @@ class TailorMainView extends StatefulWidget {
 class _TailorMainViewState extends State<TailorMainView> {
   int _currentIndex = 0;
 
+  late final ChatListController _chatController = ChatListController(
+    tallerId: widget.tallerId,
+    rol: AppRole.tailor,
+  );
+
   @override
   Widget build(BuildContext context) {
     // Vistas asociadas a cada pestaña de la barra inferior
@@ -25,7 +33,7 @@ class _TailorMainViewState extends State<TailorMainView> {
       TailorOrdersDashboardView(tallerId: widget.tallerId), // 0: Inicio
       TailorClientsView(tallerId: widget.tallerId),        // 1: Clientes (Módulo activo)
       TailorOrdersDashboardView(tallerId: widget.tallerId), // 2: Pedidos (Gestión y botón de nuevo pedido)
-      const Center(child: Text('Chat con Clientes')),      // 3: Chat
+      TailorChatListView(controller: _chatController),     // 3: Chat
       TailorProfileView(tallerId: widget.tallerId),        // 4: Perfil / Mi Negocio
     ];
 
