@@ -10,7 +10,11 @@ class Taller {
   final double? latitude;
   final double? longitude;
   final String? bannerUrl;
+  final String? logoUrl;
   final List<String> galeria;
+
+  /// Horario de atención por día (ver [HorarioTaller]).
+  final HorarioTaller horario;
   final DateTime createdAt;
 
   const Taller({
@@ -25,7 +29,9 @@ class Taller {
     this.latitude,
     this.longitude,
     this.bannerUrl,
+    this.logoUrl,
     this.galeria = const [],
+    this.horario = const HorarioTaller(),
     required this.createdAt,
   });
 
@@ -43,7 +49,9 @@ class Taller {
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
       bannerUrl: json['banner_url'] as String?,
+      logoUrl: json['logo_url'] as String?,
       galeria: List<String>.from(json['galeria'] as List? ?? const []),
+      horario: HorarioTaller.fromJson(json['horario']),
       createdAt: DateTime.parse(json['created_at'] as String),
     );
   }
@@ -61,8 +69,67 @@ class Taller {
       latitude: latitude,
       longitude: longitude,
       bannerUrl: bannerUrl ?? this.bannerUrl,
+      logoUrl: logoUrl,
       galeria: galeria ?? this.galeria,
+      horario: horario,
       createdAt: createdAt,
     );
   }
+}
+
+/// Franja de atención de un día ("08:00" a "18:00").
+class FranjaHorario {
+  final String abre;
+  final String cierra;
+
+  const FranjaHorario(this.abre, this.cierra);
+
+  Map<String, String> toJson() => {'abre': abre, 'cierra': cierra};
+
+  static int _minutos(String hora) {
+    final partes = hora.split(':');
+    return int.parse(partes[0]) * 60 + int.parse(partes[1]);
+  }
+
+  bool contiene(DateTime momento) {
+    final ahora = momento.hour * 60 + momento.minute;
+    return ahora >= _minutos(abre) && ahora < _minutos(cierra);
+  }
+}
+
+/// Horario semanal del taller (columna talleres.horario).
+/// Un día sin franja está cerrado.
+class HorarioTaller {
+  /// Claves en orden de lunes a domingo.
+  static const dias = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom'];
+  static const nombres = [
+    'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo',
+  ];
+
+  final Map<String, FranjaHorario> franjas;
+
+  const HorarioTaller([this.franjas = const {}]);
+
+  factory HorarioTaller.fromJson(Object? json) {
+    if (json is! Map) return const HorarioTaller();
+    final franjas = <String, FranjaHorario>{};
+    for (final dia in dias) {
+      final valor = json[dia];
+      if (valor is Map && valor['abre'] is String && valor['cierra'] is String) {
+        franjas[dia] = FranjaHorario(valor['abre'] as String, valor['cierra'] as String);
+      }
+    }
+    return HorarioTaller(franjas);
+  }
+
+  Map<String, dynamic> toJson() => {
+        for (final dia in dias) dia: franjas[dia]?.toJson(),
+      };
+
+  bool get configurado => franjas.isNotEmpty;
+
+  /// Franja del día de [fecha] (lunes = 1), o null si cierra ese día.
+  FranjaHorario? delDia(DateTime fecha) => franjas[dias[fecha.weekday - 1]];
+
+  bool abiertoEn(DateTime momento) => delDia(momento)?.contiene(momento) ?? false;
 }

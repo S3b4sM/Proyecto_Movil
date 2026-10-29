@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/prenda.dart';
 import '../models/taller.dart';
@@ -46,7 +47,8 @@ class TallerService {
     return AppRole.fromString(data['role'] as String);
   }
 
-  /// Actualiza los datos editables del taller (solo admin, lo valida RLS).
+  /// Actualiza los datos editables del taller (cualquier miembro, lo
+  /// valida RLS).
   Future<Taller> actualizarDatos(
     String tallerId, {
     required String name,
@@ -90,8 +92,9 @@ class TallerService {
   Future<Taller> cambiarBanner(
     String tallerId,
     Uint8List bytes,
-    String extension,
-  ) async {
+    String extension, {
+    String? anterior,
+  }) async {
     final url = await _subirImagen(tallerId, 'banner', bytes, extension);
     final data = await _supabase
         .from('talleres')
@@ -99,11 +102,95 @@ class TallerService {
         .eq('id', tallerId)
         .select()
         .single();
+    await borrarArchivo(anterior);
     return Taller.fromJson(data);
   }
 
+  /// Quita la portada y borra su archivo.
+  Future<Taller> quitarBanner(Taller taller) async {
+    final data = await _supabase
+        .from('talleres')
+        .update({'banner_url': null})
+        .eq('id', taller.id)
+        .select()
+        .single();
+    await borrarArchivo(taller.bannerUrl);
+    return Taller.fromJson(data);
+  }
+
+  /// Sube el logo y lo guarda en talleres.logo_url (borra el anterior).
+  Future<Taller> cambiarLogo(
+    Taller taller,
+    Uint8List bytes,
+    String extension,
+  ) async {
+    final url = await _subirImagen(taller.id, 'logo', bytes, extension);
+    final data = await _supabase
+        .from('talleres')
+        .update({'logo_url': url})
+        .eq('id', taller.id)
+        .select()
+        .single();
+    await borrarArchivo(taller.logoUrl);
+    return Taller.fromJson(data);
+  }
+
+  /// Quita el logo y borra su archivo.
+  Future<Taller> quitarLogo(Taller taller) async {
+    final data = await _supabase
+        .from('talleres')
+        .update({'logo_url': null})
+        .eq('id', taller.id)
+        .select()
+        .single();
+    await borrarArchivo(taller.logoUrl);
+    return Taller.fromJson(data);
+  }
+
+  /// Guarda el horario de atención.
+  Future<Taller> guardarHorario(String tallerId, HorarioTaller horario) async {
+    final data = await _supabase
+        .from('talleres')
+        .update({'horario': horario.toJson()})
+        .eq('id', tallerId)
+        .select()
+        .single();
+    return Taller.fromJson(data);
+  }
+
+  /// Quita una foto de la galería y borra su archivo.
+  Future<void> quitarFotoGaleria(String tallerId, String url) async {
+    await _supabase.rpc('quitar_galeria_foto', params: {
+      'p_taller_id': tallerId,
+      'p_url': url,
+    });
+    await borrarArchivo(url);
+  }
+
+  /// Borra del bucket el archivo de una URL pública. Si no se puede (por
+  /// ejemplo no es del bucket) solo lo registra: el dato ya se quitó.
+  Future<void> borrarArchivo(String? url) async {
+    final ruta = rutaEnBucket(url);
+    if (ruta == null) return;
+    try {
+      await _supabase.storage.from(_bucket).remove([ruta]);
+    } catch (e) {
+
+      debugPrint('No se pudo borrar $ruta: $e');
+    }
+  }
+
+  /// Ruta dentro del bucket a partir de la URL pública, o null.
+  static String? rutaEnBucket(String? url) {
+    if (url == null) return null;
+    const marcador = '/$_bucket/';
+    final i = url.indexOf(marcador);
+    if (i < 0) return null;
+    return Uri.decodeComponent(url.substring(i + marcador.length).split('?').first);
+  }
+
   // Las rutas empiezan por el id del taller: la política de Storage solo
-  // deja subir al admin dentro de la carpeta de su propio taller.
+  // deja subir al personal dentro de la carpeta de su propio taller.
   Future<String> _subirImagen(
     String tallerId,
     String carpeta,

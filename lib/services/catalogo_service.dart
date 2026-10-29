@@ -6,8 +6,8 @@ import '../models/prenda.dart';
 /// Catálogo de trabajos del taller (tabla catalogo_prendas) y sus fotos
 /// (bucket "talleres_media", carpeta `<taller_id>/catalogo/`).
 ///
-/// RLS: el admin gestiona todo; el sastre agrega trabajos a su nombre y
-/// edita o elimina solo los suyos.
+/// RLS: cualquier miembro del taller agrega, edita y elimina trabajos
+/// (migración 20261031090000_mi_negocio.sql).
 class CatalogoService {
   CatalogoService({SupabaseClient? client})
       : _supabase = client ?? Supabase.instance.client;
@@ -95,7 +95,7 @@ class CatalogoService {
     // Con RLS, editar algo ajeno no da error: no devuelve filas
     if (data == null) {
       throw const PostgrestException(
-        message: 'Solo puedes editar los trabajos que subiste.',
+        message: 'No tienes permiso para editar este trabajo.',
         code: '42501',
       );
     }
@@ -110,7 +110,7 @@ class CatalogoService {
         .select('id');
     if (borradas.isEmpty) {
       throw const PostgrestException(
-        message: 'Solo puedes eliminar los trabajos que subiste.',
+        message: 'No tienes permiso para eliminar este trabajo.',
         code: '42501',
       );
     }
