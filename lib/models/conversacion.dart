@@ -52,7 +52,13 @@ class Mensaje {
   /// true si lo escribió el personal del taller (lo decide el servidor).
   final bool deTaller;
   final String contenido;
+
+  /// Foto adjunta (bucket chat_fotos), o null si es solo texto.
+  final String? imagenUrl;
   final DateTime createdAt;
+
+  /// Texto que acompaña a las fotos enviadas sin descripción.
+  static const textoFoto = '📷 Foto';
 
   const Mensaje({
     required this.id,
@@ -60,6 +66,7 @@ class Mensaje {
     this.autorId,
     required this.deTaller,
     required this.contenido,
+    this.imagenUrl,
     required this.createdAt,
   });
 
@@ -71,7 +78,11 @@ class Mensaje {
       autorId: json['autor_id'] as String?,
       deTaller: json['de_taller'] as bool,
       contenido: json['contenido'] as String,
+      imagenUrl: json['imagen_url'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
     );
   }
+
+  /// Texto visible: vacío si es una foto sin descripción.
+  String get texto => imagenUrl != null && contenido == textoFoto ? '' : contenido;
 }

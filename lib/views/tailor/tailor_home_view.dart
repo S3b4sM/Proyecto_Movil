@@ -2,14 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../controllers/pedido_detalle_controller.dart';
 import '../../controllers/tailor_clientes_controller.dart';
 import '../../controllers/tailor_home_controller.dart';
 import '../../core/app_colors.dart';
+import '../../core/app_error.dart';
 import '../../core/formatos.dart';
 import '../../models/pedido.dart';
 import '../../models/usuario.dart';
+import '../../services/pedido_service.dart';
 import '../../shared/widgets/estado_pedido_chip.dart';
 import 'clients/cliente_form_sheet.dart';
+import 'orders/editar_pedido_sheet.dart';
 import 'orders/nuevo_pedido_sheet.dart';
 import 'orders/pedido_detalle_view.dart';
 
@@ -174,6 +178,67 @@ class _TailorHomeViewState extends State<TailorHomeView> {
       ),
     );
     _recargar(silencioso: true);
+  }
+
+  bool _procesandoSolicitud = false;
+
+  /// Aceptar: se abre el formulario del pedido para ponerle precio, fecha
+  /// y notas. Al guardarlo deja de ser una solicitud por cotizar.
+  Future<void> _aceptarSolicitud(Pedido pedido) async {
+    final detalle = PedidoDetalleController(pedido: pedido, rol: widget.rol);
+    final guardado = await mostrarEditarPedido(context, detalle);
+    detalle.dispose();
+    if (guardado != true || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Solicitud de ${pedido.clienteNombre ?? 'el cliente'} aceptada'),
+        backgroundColor: AppColors.primaryGreen,
+      ),
+    );
+    _recargar(silencioso: true);
+  }
+
+  /// Rechazar: se avisa al cliente por el chat y la solicitud se borra.
+  Future<void> _rechazarSolicitud(Pedido pedido) async {
+    final nombre = pedido.clienteNombre ?? 'el cliente';
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Rechazar solicitud'),
+        content: Text(
+          'Le enviaremos un mensaje a $nombre avisando que no aceptaste su '
+          'solicitud, y la solicitud se eliminará.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('Rechazar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true || !mounted) return;
+
+    setState(() => _procesandoSolicitud = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await PedidoService().rechazarSolicitud(pedido.id);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Solicitud rechazada. Le avisamos a $nombre.'),
+          backgroundColor: AppColors.primaryGreen,
+        ),
+      );
+      await _recargar(silencioso: true);
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(mensajeDeError(e)), backgroundColor: AppColors.danger),
+      );
+    } finally {
+      if (mounted) setState(() => _procesandoSolicitud = false);
+    }
   }
 
   // ==========================================
@@ -517,7 +582,7 @@ class _TailorHomeViewState extends State<TailorHomeView> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Ponles precio y fecha para que el cliente sepa cómo va su pedido.',
+            'Acéptalas para ponerles precio y fecha, o recházalas y le avisamos al cliente.',
             style: TextStyle(fontSize: 12.5, color: AppColors.textGrey),
           ),
           const SizedBox(height: 12),
@@ -545,61 +610,83 @@ class _TailorHomeViewState extends State<TailorHomeView> {
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: AppColors.gold.withValues(alpha: 0.45)),
             ),
-            child: Row(
+            child: Column(
               children: [
-                _avatarCliente(pedido.clienteNombre ?? 'Cliente'),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _avatarCliente(pedido.clienteNombre ?? 'Cliente'),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Text(
-                              pedido.clienteNombre ?? 'Cliente',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textDark,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  pedido.clienteNombre ?? 'Cliente',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.textDark,
+                                  ),
+                                ),
                               ),
-                            ),
+                              Text(
+                                hace,
+                                style: const TextStyle(fontSize: 11, color: AppColors.textGrey),
+                              ),
+                            ],
                           ),
+                          const SizedBox(height: 3),
                           Text(
-                            hace,
-                            style: const TextStyle(fontSize: 11, color: AppColors.textGrey),
+                            detalle.isEmpty ? (pedido.prendaNombre ?? 'Pedido sin detalles') : detalle,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.textGrey,
+                              height: 1.3,
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        detalle.isEmpty ? (pedido.prendaNombre ?? 'Pedido sin detalles') : detalle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.textGrey,
-                          height: 1.3,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _procesandoSolicitud ? null : () => _rechazarSolicitud(pedido),
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        label: const Text('Rechazar', style: TextStyle(fontWeight: FontWeight.bold)),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.danger,
+                          side: BorderSide(color: AppColors.danger.withValues(alpha: 0.5)),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                FilledButton(
-                  onPressed: () => _abrirPedido(pedido),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primaryGreen,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    minimumSize: const Size(0, 36),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  child: const Text(
-                    'Cotizar',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
-                  ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _procesandoSolicitud ? null : () => _aceptarSolicitud(pedido),
+                        icon: const Icon(Icons.check_rounded, size: 18),
+                        label: const Text('Aceptar', style: TextStyle(fontWeight: FontWeight.bold)),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primaryGreen,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

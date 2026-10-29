@@ -1,9 +1,21 @@
-import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:intl/intl.dart';
+import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../core/app_colors.dart';
+import '../../core/app_error.dart';
+import '../../core/formatos.dart';
+import '../../core/imagenes.dart';
+import '../../models/conversacion.dart';
+import '../../services/chat_service.dart';
+import '../../shared/widgets/visor_fotos.dart';
+
+/// Conversación entre un taller y un cliente, en tiempo real. La usan los
+/// dos lados: [soyTaller] decide qué mensajes son "míos". Permite enviar
+/// texto y fotos desde los archivos del dispositivo.
 class ChatView extends StatefulWidget {
-  final dynamic conversacion; // Tu modelo Conversacion
+  final Conversacion conversacion;
   final bool soyTaller;
   final String titulo;
   final String subtitulo;
@@ -25,236 +37,310 @@ class ChatView extends StatefulWidget {
 }
 
 class _ChatViewState extends State<ChatView> {
-  final _supabase = Supabase.instance.client;
-  final _mensajeController = TextEditingController();
-  final Color _primaryGreen = const Color(0xFF1A4331);
-  bool _isSending = false;
+  final ChatService _chatService = ChatService();
+  final TextEditingController _mensajeController = TextEditingController();
+  final FocusNode _foco = FocusNode();
+  late final Stream<List<Mensaje>> _mensajes =
+      _chatService.escucharMensajes(widget.conversacion.id);
+
+  bool _enviando = false;
+  bool _hayTexto = false;
+  int _ultimoTotal = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _marcarLeida();
+    _mensajeController.addListener(() {
+      final hay = _mensajeController.text.trim().isNotEmpty;
+      if (hay != _hayTexto) setState(() => _hayTexto = hay);
+    });
+  }
 
   @override
   void dispose() {
     _mensajeController.dispose();
+    _foco.dispose();
     super.dispose();
   }
 
-  bool _esMensajeMio(bool mensajeDeTaller) {
-    return widget.soyTaller ? mensajeDeTaller : !mensajeDeTaller;
-  }
-
-  Future<void> _enviarMensaje() async {
-    final texto = _mensajeController.text.trim();
-    if (texto.isEmpty) return;
-
-    final user = _supabase.auth.currentUser;
-    if (user == null) return;
-
-    setState(() => _isSending = true);
-    _mensajeController.clear(); 
-
+  /// Pone en cero los no leídos de este lado de la conversación
+  Future<void> _marcarLeida() async {
     try {
-      await _supabase.from('mensajes').insert({
-        'conversacion_id': widget.conversacion.id.toString(),
-        'taller_id': widget.conversacion.tallerId.toString(),
-        'autor_id': user.id.toString(),
-        'de_taller': widget.soyTaller,
-        'contenido': texto,
-      });
-
-      final int noLeidosClienteActual = int.tryParse(widget.conversacion.noLeidosCliente.toString()) ?? 0;
-      final int noLeidosTallerActual = int.tryParse(widget.conversacion.noLeidosTaller.toString()) ?? 0;
-
-      final Map<String, dynamic> updateData = {
-        'ultimo_mensaje': texto,
-        'ultimo_mensaje_at': DateTime.now().toIso8601String(),
-      };
-
-      if (widget.soyTaller) {
-        updateData['no_leidos_cliente'] = noLeidosClienteActual + 1;
-      } else {
-        updateData['no_leidos_taller'] = noLeidosTallerActual + 1;
-      }
-
-      await _supabase.from('conversaciones').update(updateData).eq('id', widget.conversacion.id.toString());
-      
+      await _chatService.marcarLeida(widget.conversacion.id);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al enviar: $e'), backgroundColor: Colors.red),
-        );
-        _mensajeController.text = texto; 
-      }
-    } finally {
-      if (mounted) setState(() => _isSending = false);
+      debugPrint('No se pudo marcar la conversación como leída: $e');
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
+  bool _esMio(Mensaje m) => widget.soyTaller ? m.deTaller : !m.deTaller;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 1,
-        shadowColor: Colors.black.withOpacity(0.1),
-        titleSpacing: 0,
-        iconTheme: const IconThemeData(color: Colors.black87),
-        title: Row(
-          children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: _primaryGreen.withOpacity(0.1),
-              child: Text(
-                widget.iniciales,
-                style: TextStyle(color: _primaryGreen, fontWeight: FontWeight.bold, fontSize: 14),
+  void _error(Object e) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('No se pudo enviar: ${mensajeDeError(e)}'), backgroundColor: AppColors.error),
+    );
+  }
+
+  Future<void> _enviarTexto() async {
+    final texto = _mensajeController.text.trim();
+    if (texto.isEmpty || _enviando) return;
+    setState(() => _enviando = true);
+    _mensajeController.clear();
+    try {
+      // El servidor completa autor, lado, hora y contadores de no leídos
+      await _chatService.enviarMensaje(
+        conversacionId: widget.conversacion.id,
+        tallerId: widget.conversacion.tallerId,
+        contenido: texto,
+      );
+    } catch (e) {
+      _mensajeController.text = texto;
+      _error(e);
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
+  }
+
+  /// Elige una foto de los archivos, muestra la vista previa con una
+  /// descripción opcional y la envía.
+  Future<void> _enviarFoto() async {
+    final imagen = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 80,
+      maxWidth: 1600,
+    );
+    if (imagen == null || !mounted) return;
+    final bytes = await imagen.readAsBytes();
+    if (!mounted) return;
+
+    final descripcion = TextEditingController(text: _mensajeController.text.trim());
+    final enviar = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 16),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.5),
+                  child: Image.memory(bytes, fit: BoxFit.contain),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.titulo,
-                    style: const TextStyle(color: Colors.black87, fontSize: 16, fontWeight: FontWeight.bold),
+              const SizedBox(height: 12),
+              TextField(
+                controller: descripcion,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  hintText: 'Agrega una descripción (opcional)',
+                  filled: true,
+                  fillColor: AppColors.mutedBg,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide: BorderSide.none,
                   ),
-                  Text(
-                    widget.subtitulo,
-                    style: const TextStyle(color: Colors.grey, fontSize: 12),
-                  ),
-                ],
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () => Navigator.pop(ctx, true),
+                icon: const Icon(Icons.send_rounded),
+                label: const Text('Enviar foto', style: TextStyle(fontWeight: FontWeight.bold)),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.verde,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
+    );
+    final texto = descripcion.text;
+    descripcion.dispose();
+    if (enviar != true || !mounted) return;
+
+    setState(() => _enviando = true);
+    try {
+      await _chatService.enviarFoto(
+        conversacionId: widget.conversacion.id,
+        tallerId: widget.conversacion.tallerId,
+        bytes: bytes,
+        extension: extensionDe(imagen.name),
+        texto: texto,
+      );
+      if (texto.trim() == _mensajeController.text.trim()) _mensajeController.clear();
+    } catch (e) {
+      _error(e);
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
+  }
+
+  // ==========================================
+  // BUILD
+  // ==========================================
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF2F6F3),
+      appBar: _buildAppBar(),
       body: Column(
         children: [
           if (widget.aviso != null)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              color: const Color(0xFFFEF3C7), // Amarillo suave
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              color: AppColors.warningLight,
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline, color: Color(0xFFB45309), size: 20),
+                  const Icon(Icons.info_outline, color: AppColors.warning, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      widget.aviso!,
-                      style: const TextStyle(color: Color(0xFFB45309), fontSize: 12),
-                    ),
+                    child: Text(widget.aviso!, style: const TextStyle(color: AppColors.warning, fontSize: 12)),
                   ),
                 ],
               ),
             ),
-          
           Expanded(
-            // AQUÍ OCURRE LA MAGIA DEL TIEMPO REAL
-            child: StreamBuilder<List<Map<String, dynamic>>>(
-              stream: _supabase
-                  .from('mensajes')
-                  .stream(primaryKey: ['id'])
-                  .eq('conversacion_id', widget.conversacion.id)
-                  .order('created_at', ascending: false), // false para que el más nuevo salga abajo en el reverse ListView
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Center(child: Text('Error: ${snapshot.error}'));
-                }
-                
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return Center(child: CircularProgressIndicator(color: _primaryGreen));
-                }
-
-                final mensajes = snapshot.data ?? [];
-
-                if (mensajes.isEmpty) {
-                  return const Center(
-                    child: Text(
-                      'No hay mensajes aún. Escribe para empezar.',
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                  );
-                }
-
-                return ListView.builder(
-                  reverse: true,
-                  padding: const EdgeInsets.all(16),
-                  itemCount: mensajes.length,
-                  itemBuilder: (context, index) {
-                    final msg = mensajes[index];
-                    
-                    final String contenido = msg['contenido']?.toString() ?? '';
-                    final bool deTaller = msg['de_taller'] as bool? ?? false;
-                    final String createdAtStr = msg['created_at']?.toString() ?? DateTime.now().toIso8601String();
-
-                    // Evaluamos si el mensaje es propio según la vista activa (Cliente o Taller)
-                    final esMio = _esMensajeMio(deTaller);
-                    
-                    DateTime fecha;
-                    try {
-                      fecha = DateTime.parse(createdAtStr).toLocal();
-                    } catch (_) {
-                      fecha = DateTime.now();
+            child: Stack(
+              children: [
+                const Positioned.fill(child: CustomPaint(painter: _MarcaDeAgua())),
+                StreamBuilder<List<Mensaje>>(
+                  stream: _mensajes,
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return Center(child: Text(mensajeDeError(snapshot.error!)));
                     }
-                    
-                    final horaString = DateFormat('hh:mm a').format(fecha);
-
-                    return _buildBurbujaMensaje(
-                      contenido: contenido,
-                      hora: horaString,
-                      esMio: esMio,
-                    );
+                    if (!snapshot.hasData) {
+                      return const Center(child: CircularProgressIndicator(color: AppColors.verde));
+                    }
+                    final mensajes = snapshot.data!;
+                    // Llegó algo nuevo con la conversación abierta: queda leído
+                    if (mensajes.length != _ultimoTotal) {
+                      _ultimoTotal = mensajes.length;
+                      if (mensajes.isNotEmpty && !_esMio(mensajes.last)) _marcarLeida();
+                    }
+                    if (mensajes.isEmpty) return _buildVacio();
+                    return _buildLista(mensajes);
                   },
-                );
-              },
+                ),
+              ],
             ),
           ),
-          _buildAreaEntrada(),
+          _buildEntrada(),
         ],
       ),
     );
   }
 
-  Widget _buildBurbujaMensaje({required String contenido, required String hora, required bool esMio}) {
-    return Align(
-      alignment: esMio ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: esMio ? _primaryGreen : Colors.white,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(esMio ? 16 : 4),
-            bottomRight: Radius.circular(esMio ? 4 : 16),
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      foregroundColor: Colors.white,
+      elevation: 0,
+      titleSpacing: 0,
+      toolbarHeight: 64,
+      flexibleSpace: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [AppColors.primaryGreen, AppColors.accentGreen],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
         ),
-        child: Column(
-          crossAxisAlignment: esMio ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-          children: [
-            Text(
-              contenido,
-              style: TextStyle(
-                color: esMio ? Colors.white : Colors.black87,
-                fontSize: 15,
+      ),
+      title: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: 0.15),
+              border: Border.all(color: AppColors.gold, width: 2),
+            ),
+            child: Center(
+              child: Text(
+                widget.iniciales,
+                style: const TextStyle(
+                  fontFamily: 'Georgia',
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
               ),
             ),
-            const SizedBox(height: 4),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.titulo,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Icon(widget.soyTaller ? Icons.person_outline : Icons.content_cut,
+                        size: 12, color: AppColors.gold),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        widget.subtitulo,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVacio() {
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.9),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.verde.withValues(alpha: 0.15)),
+        ),
+        child: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.forum_outlined, size: 36, color: AppColors.verde),
+            SizedBox(height: 10),
+            Text('Aún no hay mensajes', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textoOscuro)),
+            SizedBox(height: 4),
             Text(
-              hora,
-              style: TextStyle(
-                color: esMio ? Colors.white70 : Colors.grey.shade500,
-                fontSize: 10,
-              ),
+              'Escribe para coordinar medidas, pruebas y entregas.\nTambién puedes enviar fotos 📷',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textoGris, height: 1.4),
             ),
           ],
         ),
@@ -262,57 +348,110 @@ class _ChatViewState extends State<ChatView> {
     );
   }
 
-  Widget _buildAreaEntrada() {
+  /// Lista de abajo hacia arriba con separadores de día
+  Widget _buildLista(List<Mensaje> mensajes) {
+    final ahora = DateTime.now();
+    final items = <Widget>[];
+    for (var i = mensajes.length - 1; i >= 0; i--) {
+      final m = mensajes[i];
+      final anterior = i > 0 ? mensajes[i - 1] : null;
+      final siguiente = i + 1 < mensajes.length ? mensajes[i + 1] : null;
+      final ultimoDelGrupo = siguiente == null ||
+          _esMio(siguiente) != _esMio(m) ||
+          !_mismoDia(siguiente.createdAt, m.createdAt);
+      items.add(_Burbuja(
+        mensaje: m,
+        esMio: _esMio(m),
+        conCola: ultimoDelGrupo,
+        onVerFoto: m.imagenUrl == null
+            ? null
+            : () {
+                final fotos = [for (final x in mensajes) if (x.imagenUrl != null) x.imagenUrl!];
+                abrirVisorFotos(context, fotos, fotos.indexOf(m.imagenUrl!));
+              },
+      ));
+      if (anterior == null || !_mismoDia(anterior.createdAt, m.createdAt)) {
+        items.add(_SeparadorDia(texto: diaConversacion(m.createdAt, ahora)));
+      }
+    }
+    return GestureDetector(
+      onTap: () => _foco.unfocus(),
+      child: ListView(
+        reverse: true,
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+        children: items,
+      ),
+    );
+  }
+
+  static bool _mismoDia(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  Widget _buildEntrada() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
       decoration: BoxDecoration(
         color: Colors.white,
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, -2)),
         ],
       ),
       child: SafeArea(
+        top: false,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
+            IconButton(
+              onPressed: _enviando ? null : _enviarFoto,
+              tooltip: 'Enviar foto',
+              icon: const Icon(Icons.add_photo_alternate_outlined, color: AppColors.verde, size: 26),
+            ),
             Expanded(
               child: TextField(
                 controller: _mensajeController,
+                focusNode: _foco,
                 textCapitalization: TextCapitalization.sentences,
-                maxLines: null,
-                keyboardType: TextInputType.multiline,
+                minLines: 1,
+                maxLines: 5,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _enviarTexto(),
                 decoration: InputDecoration(
-                  hintText: 'Escribe un mensaje...',
-                  hintStyle: TextStyle(color: Colors.grey.shade400),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  hintText: 'Escribe un mensaje…',
+                  hintStyle: const TextStyle(color: AppColors.textoGris),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                   filled: true,
-                  fillColor: const Color(0xFFF1F5F9),
+                  fillColor: AppColors.mutedBg,
+                  isDense: true,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
                     borderSide: BorderSide.none,
                   ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide: BorderSide(color: AppColors.verde.withValues(alpha: 0.5)),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            GestureDetector(
-              onTap: _isSending ? null : _enviarMensaje,
-              child: Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: _primaryGreen,
-                  shape: BoxShape.circle,
-                ),
-                child: _isSending
-                    ? const Padding(
-                        padding: EdgeInsets.all(14.0),
+            const SizedBox(width: 8),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: _hayTexto ? AppColors.verde : AppColors.verde.withValues(alpha: 0.35),
+                shape: BoxShape.circle,
+              ),
+              child: IconButton(
+                onPressed: _enviando || !_hayTexto ? null : _enviarTexto,
+                tooltip: 'Enviar',
+                icon: _enviando
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
                         child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                       )
-                    : const Icon(Icons.send_rounded, color: Colors.white, size: 22),
+                    : const Icon(Icons.send_rounded, color: Colors.white, size: 21),
               ),
             ),
           ],
@@ -320,4 +459,187 @@ class _ChatViewState extends State<ChatView> {
       ),
     );
   }
+}
+
+class _SeparadorDia extends StatelessWidget {
+  final String texto;
+  const _SeparadorDia({required this.texto});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.95),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.verde.withValues(alpha: 0.15)),
+        ),
+        child: Text(
+          texto,
+          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.verde),
+        ),
+      ),
+    );
+  }
+}
+
+class _Burbuja extends StatelessWidget {
+  final Mensaje mensaje;
+  final bool esMio;
+
+  /// La última burbuja de un grupo lleva la "colita" hacia su lado.
+  final bool conCola;
+  final VoidCallback? onVerFoto;
+
+  const _Burbuja({
+    required this.mensaje,
+    required this.esMio,
+    required this.conCola,
+    this.onVerFoto,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const r = Radius.circular(18);
+    const pico = Radius.circular(4);
+    final texto = mensaje.texto;
+    final colorTexto = esMio ? Colors.white : AppColors.textoOscuro;
+    final colorHora = esMio ? Colors.white70 : AppColors.textoGris;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: conCola ? 10 : 3),
+      child: Row(
+        mainAxisAlignment: esMio ? MainAxisAlignment.end : MainAxisAlignment.start,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: math.min(MediaQuery.of(context).size.width * 0.78, 420)),
+            child: Container(
+              padding: mensaje.imagenUrl != null
+                  ? const EdgeInsets.all(4)
+                  : const EdgeInsets.fromLTRB(14, 9, 12, 7),
+              decoration: BoxDecoration(
+                color: esMio ? AppColors.verde : Colors.white,
+                gradient: esMio
+                    ? const LinearGradient(
+                        colors: [AppColors.primaryGreen, AppColors.accentGreen],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      )
+                    : null,
+                border: esMio ? null : Border.all(color: AppColors.verde.withValues(alpha: 0.12)),
+                borderRadius: BorderRadius.only(
+                  topLeft: r,
+                  topRight: r,
+                  bottomLeft: !esMio && conCola ? pico : r,
+                  bottomRight: esMio && conCola ? pico : r,
+                ),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 2)),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (mensaje.imagenUrl != null)
+                    GestureDetector(
+                      onTap: onVerFoto,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.network(
+                          mensaje.imagenUrl!,
+                          width: 240,
+                          fit: BoxFit.cover,
+                          loadingBuilder: (context, child, progreso) => progreso == null
+                              ? child
+                              : const SizedBox(
+                                  width: 240,
+                                  height: 180,
+                                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                                ),
+                          errorBuilder: (_, _, _) => Container(
+                            width: 240,
+                            height: 120,
+                            color: AppColors.mutedBg,
+                            child: const Icon(Icons.broken_image_outlined, color: AppColors.textoGris),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (texto.isNotEmpty)
+                    Padding(
+                      padding: mensaje.imagenUrl != null
+                          ? const EdgeInsets.fromLTRB(8, 8, 8, 0)
+                          : EdgeInsets.zero,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: 1,
+                        child: Text(texto, style: TextStyle(color: colorTexto, fontSize: 15, height: 1.35)),
+                      ),
+                    ),
+                  Padding(
+                    padding: mensaje.imagenUrl != null
+                        ? const EdgeInsets.fromLTRB(0, 4, 8, 4)
+                        : const EdgeInsets.only(top: 3),
+                    child: Text(hora12(mensaje.createdAt), style: TextStyle(color: colorHora, fontSize: 10.5)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fondo con íconos de sastrería tenues, al estilo de WhatsApp.
+class _MarcaDeAgua extends CustomPainter {
+  const _MarcaDeAgua();
+
+  static const _iconos = [
+    Icons.content_cut,
+    Icons.straighten,
+    Icons.checkroom,
+    Icons.dry_cleaning,
+    Icons.iron_outlined,
+    Icons.style_outlined,
+    Icons.design_services_outlined,
+    Icons.local_laundry_service_outlined,
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const paso = 74.0;
+    var fila = 0;
+    for (var y = 18.0; y < size.height + paso; y += paso, fila++) {
+      final desplazamiento = fila.isOdd ? paso / 2 : 0.0;
+      var columna = 0;
+      for (var x = 14.0 + desplazamiento; x < size.width + paso; x += paso, columna++) {
+        final icono = _iconos[(fila * 3 + columna) % _iconos.length];
+        final pintor = TextPainter(
+          text: TextSpan(
+            text: String.fromCharCode(icono.codePoint),
+            style: TextStyle(
+              fontFamily: icono.fontFamily,
+              package: icono.fontPackage,
+              fontSize: 24,
+              color: AppColors.verde.withValues(alpha: 0.07),
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.rotate((columna + fila).isEven ? -0.35 : 0.3);
+        pintor.paint(canvas, Offset(-pintor.width / 2, -pintor.height / 2));
+        canvas.restore();
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MarcaDeAgua oldDelegate) => false;
 }

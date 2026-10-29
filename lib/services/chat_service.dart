@@ -1,4 +1,6 @@
+import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../core/imagenes.dart';
 import '../models/conversacion.dart';
 
 /// Acceso a las tablas conversaciones y mensajes, con actualizaciones en
@@ -73,6 +75,33 @@ class ChatService {
       'conversacion_id': conversacionId,
       'taller_id': tallerId,
       'contenido': contenido,
+    });
+  }
+
+  /// Sube una foto a la carpeta de la conversación en el bucket chat_fotos
+  /// y la envía como mensaje.
+  /// [texto] es una descripción opcional.
+  Future<void> enviarFoto({
+    required String conversacionId,
+    required String tallerId,
+    required Uint8List bytes,
+    required String extension,
+    String? texto,
+  }) async {
+    final ext = extension.toLowerCase().replaceAll('.', '');
+    final ruta = '$conversacionId/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await _supabase.storage.from('chat_fotos').uploadBinary(
+          ruta,
+          bytes,
+          fileOptions: FileOptions(contentType: tipoImagen(ext), upsert: false),
+        );
+    final url = _supabase.storage.from('chat_fotos').getPublicUrl(ruta);
+    final descripcion = texto?.trim() ?? '';
+    await _supabase.from('mensajes').insert({
+      'conversacion_id': conversacionId,
+      'taller_id': tallerId,
+      'contenido': descripcion.isEmpty ? Mensaje.textoFoto : descripcion,
+      'imagen_url': url,
     });
   }
 

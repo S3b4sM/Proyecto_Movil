@@ -12,6 +12,8 @@ Proyecto: `xjnmqopvditzsyrihcyn`
    3. [`20261028090000_perfil_y_catalogo.sql`](migrations/20261028090000_perfil_y_catalogo.sql): fotos de perfil y portada, catálogo de trabajos del sastre.
    4. [`20261029090000_fichas_medidas.sql`](migrations/20261029090000_fichas_medidas.sql): fichas de medidas compartidas cliente–taller.
    5. [`20261030090000_pedidos_realtime.sql`](migrations/20261030090000_pedidos_realtime.sql): pedidos en tiempo real (el cliente ve al instante los cambios del taller).
+   6. [`20261031090000_mi_negocio.sql`](migrations/20261031090000_mi_negocio.sql): "Mi Negocio": logo, horario, servicios del taller y edición por todo el equipo, en tiempo real.
+   7. [`20261101090000_solicitudes_y_fotos_chat.sql`](migrations/20261101090000_solicitudes_y_fotos_chat.sql): rechazar solicitudes avisando al cliente por el chat, y fotos en el chat.
    Si la base ya tiene la 1 y faltan las demás, basta con ejecutar
    [`scripts/aplicar_migraciones_pendientes.sql`](scripts/aplicar_migraciones_pendientes.sql)
    (2, 3 y 4 juntas; se puede ejecutar más de una vez).

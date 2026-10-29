@@ -74,3 +74,30 @@ String fechaChat(DateTime fecha, DateTime ahora) {
 /// "14 de marzo de 2026"
 String fechaConAnio(DateTime fecha) =>
     '${fecha.day} de ${_mesesLargos[fecha.month - 1]} de ${fecha.year}';
+
+/// Hora en formato de 12 horas: "9:05 a. m.", "12:08 p. m."
+String hora12(DateTime fecha) {
+  final h = fecha.hour % 12 == 0 ? 12 : fecha.hour % 12;
+  final sufijo = fecha.hour < 12 ? 'a. m.' : 'p. m.';
+  return '$h:${fecha.minute.toString().padLeft(2, '0')} $sufijo';
+}
+
+/// Hora para la lista de chats: "9:05 a. m." hoy, "Ayer", el día de la
+/// semana en los últimos 7 días, o "26 oct".
+String horaLista(DateTime fecha, DateTime ahora) {
+  final hoy = DateTime(ahora.year, ahora.month, ahora.day);
+  final dia = DateTime(fecha.year, fecha.month, fecha.day);
+  if (hoy.difference(dia).inDays <= 0) return hora12(fecha);
+  return fechaChat(fecha, ahora);
+}
+
+/// Separador de día en una conversación: "Hoy", "Ayer", "Lunes 26 oct"
+String diaConversacion(DateTime fecha, DateTime ahora) {
+  final hoy = DateTime(ahora.year, ahora.month, ahora.day);
+  final dia = DateTime(fecha.year, fecha.month, fecha.day);
+  final diferencia = hoy.difference(dia).inDays;
+  if (diferencia <= 0) return 'Hoy';
+  if (diferencia == 1) return 'Ayer';
+  final nombre = _dias[fecha.weekday - 1];
+  return '${nombre[0].toUpperCase()}${nombre.substring(1)} ${fechaCorta(fecha)}';
+}

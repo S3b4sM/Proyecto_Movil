@@ -85,6 +85,12 @@ class PedidoService {
     return Pedido.fromJson(data);
   }
 
+  /// Rechaza una solicitud pendiente: el servidor avisa al cliente por el
+  /// chat y borra la solicitud (función rechazar_solicitud).
+  Future<void> rechazarSolicitud(String pedidoId) async {
+    await _supabase.rpc('rechazar_solicitud', params: {'p_pedido_id': pedidoId});
+  }
+
   Future<void> eliminarPedido(String pedidoId) async {
     // Con RLS, un borrado no permitido no lanza error: no borra filas.
     final borrados =

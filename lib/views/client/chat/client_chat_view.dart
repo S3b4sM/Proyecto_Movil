@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../../controllers/client_chat_list_controller.dart';
 import '../../../core/app_colors.dart';
@@ -76,19 +78,58 @@ class _ClientChatViewState extends State<ClientChatView> {
     );
   }
 
+  // Refresca las horas relativas ("Ayer", "12:08 p. m.") aunque no lleguen mensajes
+  Timer? _reloj;
+
+  @override
+  void initState() {
+    super.initState();
+    _reloj = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _reloj?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.fondo,
       appBar: AppBar(
-        title: const Text(
-          'Mensajes',
-          style: TextStyle(
-            fontFamily: 'Georgia',
-            fontWeight: FontWeight.bold,
-            color: AppColors.textoOscuro,
-            fontSize: 20,
-          ),
+        toolbarHeight: 68,
+        title: ListenableBuilder(
+          listenable: _controller,
+          builder: (context, _) {
+            final noLeidos = _controller.totalNoLeidos;
+            return Column(
+              children: [
+                const Text(
+                  'Mensajes',
+                  style: TextStyle(
+                    fontFamily: 'Georgia',
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textoOscuro,
+                    fontSize: 21,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  noLeidos == 0
+                      ? 'Estás al día con tus talleres'
+                      : '$noLeidos ${noLeidos == 1 ? 'mensaje sin leer' : 'mensajes sin leer'}',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: noLeidos == 0 ? FontWeight.normal : FontWeight.w600,
+                    color: noLeidos == 0 ? AppColors.textoGris : AppColors.verde,
+                  ),
+                ),
+              ],
+            );
+          },
         ),
         centerTitle: true,
         backgroundColor: Colors.white,
@@ -181,7 +222,7 @@ class _ClientChatViewState extends State<ClientChatView> {
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                   itemCount: visibles.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
                   itemBuilder: (context, i) => _ConversacionTile(
                     conversacion: visibles[i],
                     nombreTaller: _controller.nombreTaller(visibles[i]),
@@ -208,113 +249,170 @@ class _ConversacionTile extends StatelessWidget {
     required this.onTap,
   });
 
+  static String _iniciales(String nombre) {
+    final partes = nombre.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (partes.isEmpty) return 'T';
+    if (partes.length == 1) return partes.first[0].toUpperCase();
+    return (partes[0][0] + partes[1][0]).toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final noLeidos = conversacion.noLeidosCliente;
     final destacado = noLeidos > 0;
+    final ultimo = conversacion.ultimoMensaje;
+    final esFoto = ultimo == Mensaje.textoFoto;
 
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: AppColors.verde.withValues(alpha: 0.08),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.verde.withValues(alpha: 0.15),
-                    width: 1.5,
-                  ),
-                ),
-                child: const Icon(
-                  Icons.storefront_outlined,
-                  color: AppColors.verde,
-                  size: 26,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      decoration: BoxDecoration(
+        color: destacado ? const Color(0xFFF1F8F4) : Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        // Orilla resaltada en verde, más intensa si hay mensajes sin leer
+        border: Border.all(
+          color: destacado
+              ? AppColors.verde.withValues(alpha: 0.75)
+              : AppColors.verde.withValues(alpha: 0.22),
+          width: destacado ? 1.6 : 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.verde.withValues(alpha: destacado ? 0.12 : 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
                   children: [
-                    Text(
-                      nombreTaller,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight:
-                            destacado ? FontWeight.bold : FontWeight.w600,
-                        color: AppColors.textoOscuro,
+                    Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                          colors: [AppColors.primaryGreen, AppColors.accentGreen],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        border: Border.all(color: AppColors.gold, width: 2),
+                      ),
+                      child: Center(
+                        child: Text(
+                          _iniciales(nombreTaller),
+                          style: const TextStyle(
+                            fontFamily: 'Georgia',
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      conversacion.ultimoMensaje ?? 'Sin mensajes todavía',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: destacado
-                            ? AppColors.textoOscuro
-                            : AppColors.textoGris,
-                        fontWeight:
-                            destacado ? FontWeight.w500 : FontWeight.normal,
-                        fontStyle: conversacion.ultimoMensaje == null
-                            ? FontStyle.italic
-                            : FontStyle.normal,
+                    Positioned(
+                      right: -2,
+                      bottom: -2,
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppColors.borde),
+                        ),
+                        child: const Icon(Icons.content_cut, size: 11, color: AppColors.verde),
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    fechaChat(conversacion.actividad, ahora),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: destacado ? FontWeight.bold : FontWeight.normal,
-                      color: destacado ? AppColors.verde : AppColors.textoGris,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  if (destacado)
-                    Container(
-                      constraints: const BoxConstraints(minWidth: 20),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.verde,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '$noLeidos',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        nombreTaller,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Georgia',
+                          fontSize: 16,
+                          fontWeight: destacado ? FontWeight.bold : FontWeight.w600,
+                          color: AppColors.textoOscuro,
                         ),
                       ),
-                    )
-                  else
-                    const SizedBox(height: 16),
-                ],
-              ),
-            ],
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          if (esFoto) ...[
+                            Icon(Icons.photo_camera_outlined,
+                                size: 15, color: destacado ? AppColors.verde : AppColors.textoGris),
+                            const SizedBox(width: 4),
+                          ],
+                          Expanded(
+                            child: Text(
+                              esFoto ? 'Foto' : (ultimo ?? 'Sin mensajes todavía'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: destacado ? AppColors.textoOscuro : AppColors.textoGris,
+                                fontWeight: destacado ? FontWeight.w600 : FontWeight.normal,
+                                fontStyle: ultimo == null ? FontStyle.italic : FontStyle.normal,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      horaLista(conversacion.actividad, ahora),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: destacado ? FontWeight.bold : FontWeight.normal,
+                        color: destacado ? AppColors.verde : AppColors.textoGris,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    if (destacado)
+                      Container(
+                        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: AppColors.verde,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Text(
+                          noLeidos > 99 ? '99+' : '$noLeidos',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      )
+                    else
+                      const SizedBox(height: 22),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
