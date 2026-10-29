@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../models/usuario.dart';
 import '../../services/auth_service.dart';
 import '../admin/admin_main_view.dart';
 import '../client/client_main_view.dart';
@@ -90,7 +91,10 @@ class AuthGate extends StatelessWidget {
             }
 
             if (role == 'tailor' || role == 'receptionist') {
-              return TailorMainView(tallerId: tallerId);
+              return TailorMainView(
+                tallerId: tallerId,
+                rol: AppRole.fromString(role),
+              );
             }
 
             return const ClientMainView();

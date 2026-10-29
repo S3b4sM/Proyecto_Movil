@@ -65,8 +65,49 @@ class TailorHomeController extends ChangeNotifier {
   int get activosSinFecha =>
       pedidos.where((p) => p.activo && p.fechaEntrega == null).length;
 
-  Future<void> cargar() async {
-    cargando = true;
+  /// Pedidos sin entregar cuya fecha de entrega es hoy.
+  int get entregasHoy => pedidos
+      .where((p) => p.activo && p.diasParaEntrega(ahora) == 0)
+      .length;
+
+  /// Pedidos sin entregar con la fecha de entrega vencida.
+  int get atrasados => pedidos
+      .where((p) => p.activo && (p.diasParaEntrega(ahora) ?? 0) < 0)
+      .length;
+
+  /// Pedidos sin entregar que vencen hoy o en los próximos 6 días.
+  int get entregasSemana => pedidos.where((p) {
+        final dias = p.diasParaEntrega(ahora);
+        return p.activo && dias != null && dias >= 0 && dias < 7;
+      }).length;
+
+  /// Solicitudes por cotizar: pendientes y sin precio (por ejemplo las que
+  /// llegan desde el mapa del cliente). Las más recientes primero.
+  List<Pedido> get porCotizar => pedidos
+      .where((p) => p.estado == EstadoPedido.pendiente && p.precioTotal <= 0)
+      .toList()
+    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+  /// Los 7 días a partir de hoy, para la tira de la semana.
+  List<DateTime> get diasSemana {
+    final hoy = DateTime(ahora.year, ahora.month, ahora.day);
+    return List.generate(7, (i) => hoy.add(Duration(days: i)));
+  }
+
+  /// Pedidos sin entregar que se entregan el [dia] indicado.
+  List<Pedido> entregasDelDia(DateTime dia) => pedidos.where((p) {
+        final fecha = p.fechaEntrega;
+        return p.activo &&
+            fecha != null &&
+            fecha.year == dia.year &&
+            fecha.month == dia.month &&
+            fecha.day == dia.day;
+      }).toList();
+
+  /// Recarga los datos. Con [silencioso] no muestra la carga en pantalla
+  /// (para las actualizaciones en tiempo real).
+  Future<void> cargar({bool silencioso = false}) async {
+    if (!silencioso) cargando = true;
     errorCarga = null;
     _notificar();
 

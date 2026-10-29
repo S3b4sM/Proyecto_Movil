@@ -80,6 +80,59 @@ void main() {
     expect(c.activosSinFecha, 1);
   });
 
+  test('resumen del día: hoy, atrasados y semana sin contar entregados',
+      () async {
+    final c = _crear([
+      _pedido('hoy', EstadoPedido.enProceso, dias: 0),
+      _pedido('atrasado', EstadoPedido.pendiente, dias: -1),
+      _pedido('en 6 días', EstadoPedido.pendiente, dias: 6),
+      _pedido('en 7 días', EstadoPedido.pendiente, dias: 7),
+      _pedido('entregado hoy', EstadoPedido.entregado, dias: 0),
+    ]);
+    await c.cargar();
+
+    expect(c.entregasHoy, 1);
+    expect(c.atrasados, 1);
+    expect(c.entregasSemana, 2);
+    expect(c.diasSemana.length, 7);
+    expect(c.diasSemana.first, DateTime(2026, 10, 26));
+    expect(c.entregasDelDia(DateTime(2026, 11, 1)).map((p) => p.id),
+        ['en 6 días']);
+  });
+
+  test('por cotizar: pendientes sin precio, los más recientes primero',
+      () async {
+    Pedido solicitud(String id, {double precio = 0, int horas = 0,
+            EstadoPedido estado = EstadoPedido.pendiente}) =>
+        Pedido(
+          id: id,
+          tallerId: 't1',
+          clienteId: 'c1',
+          estado: estado,
+          precioTotal: precio,
+          createdAt: _hoy.subtract(Duration(hours: horas)),
+        );
+    final c = _crear([
+      solicitud('vieja', horas: 5),
+      solicitud('nueva', horas: 1),
+      solicitud('con precio', precio: 80000),
+      solicitud('en proceso', estado: EstadoPedido.enProceso),
+    ]);
+    await c.cargar();
+
+    expect(c.porCotizar.map((p) => p.id), ['nueva', 'vieja']);
+  });
+
+  test('cargar en silencio no muestra la carga', () async {
+    final c = _crear([_pedido('1', EstadoPedido.pendiente)]);
+    await c.cargar();
+    final estados = <bool>[];
+    c.addListener(() => estados.add(c.cargando));
+    await c.cargar(silencioso: true);
+
+    expect(estados, everyElement(isFalse));
+  });
+
   test('muestra como máximo 5 entregas', () async {
     final c = _crear([
       for (var i = 0; i < 8; i++) _pedido('$i', EstadoPedido.pendiente, dias: i),

@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/app_error.dart';
+import '../../models/usuario.dart';
+import '../../services/pedido_service.dart';
+import 'orders/pedido_detalle_view.dart';
 import 'widgets/create_order_bottom_sheet.dart';
 
 class TailorOrdersDashboardView extends StatefulWidget {
   final String tallerId;
+  final AppRole rol;
 
   const TailorOrdersDashboardView({
     super.key,
     required this.tallerId,
+    this.rol = AppRole.tailor,
   });
 
   @override
@@ -69,30 +75,22 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
     }
   }
 
-  Future<void> _actualizarEstadoPedido(String pedidoId, String nuevoEstado) async {
+  /// Abre el detalle del pedido para editar fecha, precio, notas y estado
+  Future<void> _abrirDetalle(String pedidoId) async {
     try {
-      await _supabase
-          .from('pedidos')
-          .update({'estado': nuevoEstado})
-          .eq('id', pedidoId);
-
-      _fetchPedidos(); // Recargar datos
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Pedido actualizado a "$nuevoEstado"'),
-            backgroundColor: const Color(0xFF1A4331),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+      final pedido = await PedidoService().obtenerPedido(pedidoId);
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PedidoDetalleView(pedido: pedido, rol: widget.rol),
+        ),
+      );
+      _fetchPedidos();
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al actualizar estado: $e')),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo abrir el pedido: ${mensajeDeError(e)}')),
+      );
     }
   }
 
@@ -347,7 +345,13 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
           ),
         ],
       ),
-      child: Padding(
+      // Toda la tarjeta abre el detalle del pedido
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _abrirDetalle(pedido['id'] as String),
+          child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -382,6 +386,8 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
                     ),
                   ),
                 ),
+                const SizedBox(width: 4),
+                const Icon(Icons.chevron_right, color: Colors.grey, size: 20),
               ],
             ),
             const SizedBox(height: 8),
@@ -416,51 +422,10 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
                 overflow: TextOverflow.ellipsis,
               ),
             ],
-
-            const Divider(height: 24),
-
-            // Pie de tarjeta: Selector rápido de cambio de estado
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Cambiar estado:',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-                DropdownButtonHideUnderline(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.grey.shade300),
-                    ),
-                    child: DropdownButton<String>(
-                      value: estado,
-                      isDense: true,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF1A4331),
-                      ),
-                      items: <String>['Pendiente', 'En proceso', 'Terminado', 'Entregado']
-                          .map((String value) {
-                        return DropdownMenuItem<String>(
-                          value: value,
-                          child: Text(value),
-                        );
-                      }).toList(),
-                      onChanged: (String? nuevoEstado) {
-                        if (nuevoEstado != null && nuevoEstado != estado) {
-                          _actualizarEstadoPedido(pedido['id'], nuevoEstado);
-                        }
-                      },
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            // El estado se cambia desde el detalle del pedido (tocando la tarjeta)
           ],
+        ),
+          ),
         ),
       ),
     );

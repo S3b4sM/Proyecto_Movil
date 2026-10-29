@@ -68,6 +68,42 @@ class _PedidoDetalleViewState extends State<PedidoDetalleView> {
     _resultado(error, 'Pedido marcado como ${siguiente.valor}');
   }
 
+  /// Cambia al estado tocado en la línea de progreso. Para regresar a un
+  /// estado anterior (por ejemplo si se marcó Terminado por error) pide
+  /// confirmación.
+  Future<void> _irAEstado(EstadoPedido estado) async {
+    final actual = _controller.pedido.estado;
+    if (estado == actual) return;
+
+    if (estado.index < actual.index) {
+      final confirmar = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Regresar el estado'),
+          content: Text(
+            'El pedido pasará de "${actual.valor}" a "${estado.valor}". '
+            'El cliente verá el cambio en su app.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.verde),
+              child: Text('Regresar a ${estado.valor}'),
+            ),
+          ],
+        ),
+      );
+      if (confirmar != true) return;
+    }
+
+    final error = await _controller.cambiarEstado(estado);
+    _resultado(error, 'Pedido marcado como ${estado.valor}');
+  }
+
   Future<void> _elegirEstado() async {
     final estado = await showModalBottomSheet<EstadoPedido>(
       context: context,
@@ -214,6 +250,7 @@ class _PedidoDetalleViewState extends State<PedidoDetalleView> {
                       _TarjetaEstado(
                         estado: pedido.estado,
                         onAvanzar: _controller.procesando ? null : _avanzar,
+                        onElegir: _controller.procesando ? null : _irAEstado,
                       ),
                       const SizedBox(height: 12),
                       _TarjetaDatos(pedido: pedido, onEditar: _editar),
@@ -364,22 +401,41 @@ class _TarjetaCliente extends StatelessWidget {
 }
 
 /// Progreso del pedido en 4 pasos y botón para avanzar al siguiente.
+/// Tocar un paso lleva el pedido a ese estado (también hacia atrás).
 class _TarjetaEstado extends StatelessWidget {
   final EstadoPedido estado;
   final VoidCallback? onAvanzar;
+  final ValueChanged<EstadoPedido>? onElegir;
 
-  const _TarjetaEstado({required this.estado, required this.onAvanzar});
+  const _TarjetaEstado({
+    required this.estado,
+    required this.onAvanzar,
+    this.onElegir,
+  });
 
   @override
   Widget build(BuildContext context) {
     final siguiente = estado.siguiente;
+
+    Widget tocable(EstadoPedido paso, Widget child) {
+      final activo = onElegir != null && paso != estado;
+      final boton = InkWell(
+        customBorder: const CircleBorder(),
+        mouseCursor: activo ? SystemMouseCursors.click : MouseCursor.defer,
+        onTap: activo ? () => onElegir!(paso) : null,
+        child: Padding(padding: const EdgeInsets.all(6), child: child),
+      );
+      return activo
+          ? Tooltip(message: 'Cambiar a ${paso.valor}', child: boton)
+          : boton;
+    }
 
     return _Tarjeta(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Titulo('Estado', accion: EstadoPedidoChip(estado: estado)),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           Row(
             children: [
               for (final paso in EstadoPedido.values) ...[
@@ -392,28 +448,51 @@ class _TarjetaEstado extends StatelessWidget {
                           : AppColors.borde,
                     ),
                   ),
-                _Paso(completado: paso.index <= estado.index),
+                tocable(
+                  paso,
+                  _Paso(
+                    completado: paso.index <= estado.index,
+                    actual: paso == estado,
+                  ),
+                ),
               ],
             ],
           ),
-          const SizedBox(height: 6),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               for (final paso in EstadoPedido.values)
-                Text(
-                  paso.valor,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: paso == estado
-                        ? AppColors.verde
-                        : AppColors.textoGris,
-                    fontWeight:
-                        paso == estado ? FontWeight.bold : FontWeight.normal,
+                MouseRegion(
+                  cursor: onElegir != null && paso != estado
+                      ? SystemMouseCursors.click
+                      : MouseCursor.defer,
+                  child: GestureDetector(
+                    onTap: onElegir != null && paso != estado
+                        ? () => onElegir!(paso)
+                        : null,
+                    child: Text(
+                      paso.valor,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: paso == estado
+                            ? AppColors.verde
+                            : AppColors.textoGris,
+                        fontWeight:
+                            paso == estado ? FontWeight.bold : FontWeight.normal,
+                      ),
+                    ),
                   ),
                 ),
             ],
           ),
+          if (onElegir != null) ...[
+            const SizedBox(height: 8),
+            const Text(
+              'Toca un paso para cambiar el estado, incluso para regresar a uno anterior.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11, color: AppColors.textoGris),
+            ),
+          ],
           if (siguiente != null) ...[
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -438,7 +517,10 @@ class _TarjetaEstado extends StatelessWidget {
 class _Paso extends StatelessWidget {
   final bool completado;
 
-  const _Paso({required this.completado});
+  /// El estado en el que está el pedido: se resalta con un aro dorado.
+  final bool actual;
+
+  const _Paso({required this.completado, this.actual = false});
 
   @override
   Widget build(BuildContext context) {
@@ -452,6 +534,9 @@ class _Paso extends StatelessWidget {
           color: completado ? AppColors.verde : AppColors.borde,
           width: 2,
         ),
+        boxShadow: actual
+            ? const [BoxShadow(color: AppColors.gold, spreadRadius: 3)]
+            : null,
       ),
       child: completado
           ? const Icon(Icons.check, size: 14, color: Colors.white)

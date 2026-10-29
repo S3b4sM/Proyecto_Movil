@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
+import '../../models/usuario.dart';
+import 'tailor_home_view.dart';
 import 'tailor_orders_dashboard_view.dart';
 import 'tailor_clients_view.dart';
 import 'tailor_profile_view.dart';
 
 class TailorMainView extends StatefulWidget {
   final String tallerId;
+  final AppRole rol;
 
   const TailorMainView({
     super.key,
     this.tallerId = '',
+    this.rol = AppRole.tailor,
   });
 
   @override
@@ -16,15 +20,35 @@ class TailorMainView extends StatefulWidget {
 }
 
 class _TailorMainViewState extends State<TailorMainView> {
-  int _currentIndex = 0;
+  static const _inicio = 0, _clientes = 1, _pedidos = 2, _chat = 3, _perfil = 4;
+
+  int _currentIndex = _inicio;
+
+  // Aumenta al volver a Inicio para que recargue los datos
+  int _recargaInicio = 0;
+
+  void _irA(int index) {
+    setState(() {
+      if (index == _inicio && index != _currentIndex) _recargaInicio++;
+      _currentIndex = index;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     // Vistas asociadas a cada pestaña de la barra inferior
     final List<Widget> pages = [
-      TailorOrdersDashboardView(tallerId: widget.tallerId), // 0: Inicio
+      TailorHomeView(                                       // 0: Inicio
+        tallerId: widget.tallerId,
+        rol: widget.rol,
+        recarga: _recargaInicio,
+        onVerPedidos: () => _irA(_pedidos),
+        onVerClientes: () => _irA(_clientes),
+        onVerChat: () => _irA(_chat),
+        onVerPerfil: () => _irA(_perfil),
+      ),
       TailorClientsView(tallerId: widget.tallerId),        // 1: Clientes (Módulo activo)
-      TailorOrdersDashboardView(tallerId: widget.tallerId), // 2: Pedidos (Gestión y botón de nuevo pedido)
+      TailorOrdersDashboardView(tallerId: widget.tallerId, rol: widget.rol), // 2: Pedidos
       const Center(child: Text('Chat con Clientes')),      // 3: Chat
       TailorProfileView(tallerId: widget.tallerId),        // 4: Perfil / Mi Negocio
     ];
@@ -48,11 +72,7 @@ class _TailorMainViewState extends State<TailorMainView> {
         ),
         child: BottomNavigationBar(
           currentIndex: _currentIndex,
-          onTap: (index) {
-            setState(() {
-              _currentIndex = index;
-            });
-          },
+          onTap: _irA,
           type: BottomNavigationBarType.fixed,
           backgroundColor: Colors.white,
           selectedItemColor: const Color(0xFF1A4331), // Verde Esmeralda principal
