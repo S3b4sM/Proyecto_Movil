@@ -105,6 +105,22 @@ class ChatService {
     });
   }
 
+  /// El taller le pide al cliente que se tome unas medidas ([claves] del
+  /// catálogo). [texto] es el mensaje que se ve en el chat.
+  Future<void> pedirMedidas({
+    required String conversacionId,
+    required String tallerId,
+    required List<String> claves,
+    required String texto,
+  }) async {
+    await _supabase.from('mensajes').insert({
+      'conversacion_id': conversacionId,
+      'taller_id': tallerId,
+      'contenido': texto,
+      'medidas_pedidas': claves,
+    });
+  }
+
   Future<void> marcarLeida(String conversacionId) async {
     await _supabase.rpc('marcar_conversacion_leida', params: {
       'p_conversacion_id': conversacionId,

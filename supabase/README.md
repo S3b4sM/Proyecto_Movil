@@ -14,6 +14,7 @@ Proyecto: `xjnmqopvditzsyrihcyn`
    5. [`20261030090000_pedidos_realtime.sql`](migrations/20261030090000_pedidos_realtime.sql): pedidos en tiempo real (el cliente ve al instante los cambios del taller).
    6. [`20261031090000_mi_negocio.sql`](migrations/20261031090000_mi_negocio.sql): "Mi Negocio": logo, horario, servicios del taller y edición por todo el equipo, en tiempo real.
    7. [`20261101090000_solicitudes_y_fotos_chat.sql`](migrations/20261101090000_solicitudes_y_fotos_chat.sql): rechazar solicitudes avisando al cliente por el chat, y fotos en el chat.
+   8. [`20261102090000_medicion_camara.sql`](migrations/20261102090000_medicion_camara.sql): medidas con la cámara (sello en la ficha), historial de cada medida y pedir medidas por el chat.
    Si la base ya tiene la 1 y faltan las demás, basta con ejecutar
    [`scripts/aplicar_migraciones_pendientes.sql`](scripts/aplicar_migraciones_pendientes.sql)
    (2, 3 y 4 juntas; se puede ejecutar más de una vez).
@@ -32,7 +33,8 @@ Para cambios posteriores, crear un archivo nuevo en `migrations/` con fecha
 | `taller_members` | Personal del taller y su rol: `admin`, `receptionist`, `tailor`. Sin fila aquí = cliente. |
 | `clientes` | Clientes de cada taller. `perfil_id` se enlaza si el cliente tiene cuenta con el mismo correo confirmado. |
 | `catalogo_prendas` | Catálogo de trabajos: foto, nombre y `precio_base`. `creado_por` = quien lo subió (el sastre edita los suyos, el admin todos). |
-| `fichas_medidas` | Fichas de medidas (dama o caballero) de la cuenta del cliente (`perfil_id`) o de su registro en un taller (`cliente_id`). El cliente y el personal de sus talleres las ven y editan; ninguna medida es obligatoria. |
+| `fichas_medidas` | Fichas de medidas (dama o caballero) de la cuenta del cliente (`perfil_id`) o de su registro en un taller (`cliente_id`). El cliente y el personal de sus talleres las ven y editan; ninguna medida es obligatoria. `medidas_camara` marca las que se tomaron con la cámara (las fotos no se guardan). |
+| `historial_medidas` | Cada valor que tuvo una medida de una ficha (lo registra un trigger). Lo ve quien ve la ficha. |
 | `medidas_clientes` | Antigua ficha única por cliente; sus datos se copiaron a `fichas_medidas`. |
 | `pedidos` | Estados: `Pendiente`, `En proceso`, `Terminado`, `Entregado`. |
 | `pagos` | Abonos y pagos finales de un pedido. |
@@ -40,7 +42,7 @@ Para cambios posteriores, crear un archivo nuevo en `migrations/` con fecha
 | `materiales` | Inventario; alerta cuando `cantidad <= stock_minimo`. |
 | `pedidos_con_saldo` (vista) | Pedidos con `total_pagado` y `saldo`. |
 | `conversaciones` | Un chat por (taller, cliente), con último mensaje y no leídos de cada lado. |
-| `mensajes` | Mensajes del chat. El servidor fija autor, lado (`de_taller`) y hora. |
+| `mensajes` | Mensajes del chat. El servidor fija autor, lado (`de_taller`) y hora. `medidas_pedidas`: medidas que el taller le pide al cliente. |
 
 Convención: `profiles`, `talleres`, `taller_members` usan columnas en inglés;
 el resto de tablas, en español.

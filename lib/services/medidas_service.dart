@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/cliente.dart';
 import '../models/ficha_medidas.dart';
+import '../models/historial_medida.dart';
 
 /// Acceso a la tabla fichas_medidas. RLS: el cliente gestiona las de su
 /// cuenta; el personal de sus talleres las ve y las edita, y crea fichas
@@ -71,6 +72,7 @@ class MedidasService {
     required String nombre,
     required String genero,
     required Map<String, String> datos,
+    Map<String, SelloCamara> camara = const {},
     String? notas,
   }) async {
     assert((perfilId == null) != (clienteId == null));
@@ -82,6 +84,7 @@ class MedidasService {
           'nombre': nombre.trim(),
           'genero': genero,
           'datos': datos,
+          if (camara.isNotEmpty) 'medidas_camara': _selloJson(camara),
           'notas': _textoONulo(notas),
         })
         .select()
@@ -94,6 +97,7 @@ class MedidasService {
     required String nombre,
     required String genero,
     required Map<String, String> datos,
+    Map<String, SelloCamara>? camara,
     String? notas,
   }) async {
     final data = await _supabase
@@ -102,6 +106,9 @@ class MedidasService {
           'nombre': nombre.trim(),
           'genero': genero,
           'datos': datos,
+          // Sin la migración de la cámara la columna no existe: solo se
+          // envía cuando hay sellos que guardar o quitar
+          if (camara != null) 'medidas_camara': _selloJson(camara),
           'notas': _textoONulo(notas),
         })
         .eq('id', fichaId)
@@ -129,6 +136,21 @@ class MedidasService {
       );
     }
   }
+
+  /// Valores anteriores de las medidas de estas fichas, del más antiguo al
+  /// más reciente.
+  Future<List<RegistroMedida>> historial(List<String> fichaIds) async {
+    if (fichaIds.isEmpty) return [];
+    final data = await _supabase
+        .from('historial_medidas')
+        .select('ficha_id, clave, valor, de_camara, created_at')
+        .inFilter('ficha_id', fichaIds)
+        .order('created_at', ascending: true);
+    return data.map(RegistroMedida.fromJson).toList();
+  }
+
+  static Map<String, dynamic> _selloJson(Map<String, SelloCamara> camara) =>
+      camara.map((clave, sello) => MapEntry(clave, sello.toJson()));
 
   Future<List<FichaMedidas>> _consultar(List<String> condiciones) async {
     final data = await _supabase

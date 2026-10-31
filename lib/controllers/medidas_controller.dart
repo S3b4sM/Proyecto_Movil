@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../core/app_error.dart';
 import '../models/cliente.dart';
 import '../models/ficha_medidas.dart';
+import '../models/historial_medida.dart';
 import '../services/auth_service.dart';
 import '../services/medidas_service.dart';
 
@@ -35,6 +36,9 @@ class MedidasController extends ChangeNotifier {
   final AuthService _authService;
 
   List<FichaMedidas> fichas = [];
+
+  /// Valores anteriores de las medidas de cada ficha (id -> registros).
+  Map<String, List<RegistroMedida>> historial = {};
   bool cargando = false;
   bool guardando = false;
   String? errorCarga;
@@ -52,6 +56,7 @@ class MedidasController extends ChangeNotifier {
       fichas = esVistaTaller
           ? await _medidasService.fichasDe(cliente!)
           : await _medidasService.misFichas();
+      await _cargarHistorial();
     } catch (e) {
       errorCarga = mensajeDeError(e);
     } finally {
@@ -60,26 +65,51 @@ class MedidasController extends ChangeNotifier {
     }
   }
 
+  /// Sin la migración del historial, simplemente no se muestran cambios.
+  Future<void> _cargarHistorial() async {
+    try {
+      final registros = await _medidasService.historial([for (final f in fichas) f.id]);
+      historial = {};
+      for (final r in registros) {
+        historial.putIfAbsent(r.fichaId, () => []).add(r);
+      }
+    } catch (_) {
+      historial = {};
+    }
+  }
+
+  /// Últimos cambios de las medidas de una ficha.
+  List<CambioMedida> cambios(FichaMedidas ficha) =>
+      CambioMedida.recientes(historial[ficha.id] ?? const []);
+
   /// Crea ([existente] null) o actualiza una ficha. Solo se guardan las
-  /// medidas con valor; ninguna es obligatoria.
+  /// medidas con valor; ninguna es obligatoria. [camara] marca las medidas
+  /// que se tomaron con la cámara.
   Future<String?> guardar({
     FichaMedidas? existente,
     required String nombre,
     required String genero,
     required Map<String, String> datos,
+    Map<String, SelloCamara> camara = const {},
     String? notas,
   }) =>
       _ejecutar(() async {
         final limpios = limpiarMedidas(datos);
+        final sellos = {
+          for (final MapEntry(:key, :value) in camara.entries)
+            if (limpios.containsKey(key)) key: value,
+        };
         if (existente != null) {
           final editada = await _medidasService.actualizar(
             existente.id,
             nombre: nombre,
             genero: genero,
             datos: limpios,
+            camara: sellos.isEmpty && existente.camara.isEmpty ? null : sellos,
             notas: notas,
           );
           fichas = [for (final f in fichas) f.id == editada.id ? editada : f];
+          await _cargarHistorial();
           return;
         }
 
@@ -92,9 +122,11 @@ class MedidasController extends ChangeNotifier {
           nombre: nombre,
           genero: genero,
           datos: limpios,
+          camara: sellos,
           notas: notas,
         );
         fichas = [nueva, ...fichas];
+        await _cargarHistorial();
       });
 
   Future<String?> eliminar(FichaMedidas ficha) => _ejecutar(() async {
