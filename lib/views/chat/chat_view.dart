@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/app_colors.dart';
 import '../../core/app_error.dart';
+import '../../core/catalogo_medidas.dart';
 import '../../core/formatos.dart';
 import '../../core/imagenes.dart';
 import '../../models/conversacion.dart';
 import '../../services/chat_service.dart';
 import '../../shared/widgets/visor_fotos.dart';
+import '../medidas/fichas_medidas_view.dart';
 
 /// Conversación entre un taller y un cliente, en tiempo real. La usan los
 /// dos lados: [soyTaller] decide qué mensajes son "míos". Permite enviar
@@ -99,6 +101,50 @@ class _ChatViewState extends State<ChatView> {
       _error(e);
     } finally {
       if (mounted) setState(() => _enviando = false);
+    }
+  }
+
+  /// El taller elige medidas y se las pide al cliente con un mensaje que
+  /// tiene el botón "Medirme ahora".
+  Future<void> _pedirMedidas() async {
+    final claves = await showModalBottomSheet<List<String>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => const _HojaPedirMedidas(),
+    );
+    if (claves == null || claves.isEmpty || !mounted) return;
+    final nombres = claves.map((c) => MeasuresCatalog.etiqueta(c) ?? c).join(', ');
+    setState(() => _enviando = true);
+    try {
+      await _chatService.pedirMedidas(
+        conversacionId: widget.conversacion.id,
+        tallerId: widget.conversacion.tallerId,
+        claves: claves,
+        texto: '📏 Por favor tómate estas medidas: $nombres.',
+      );
+    } catch (e) {
+      _error(e);
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
+  }
+
+  /// El cliente abre su ficha con las medidas pedidas y, si guarda, avisa
+  /// al taller.
+  Future<void> _medirPedidas(List<String> claves) async {
+    final guardo = await abrirMedidasPedidas(context, claves);
+    if (!guardo || !mounted) return;
+    final nombres = claves.map((c) => MeasuresCatalog.etiqueta(c) ?? c).join(', ');
+    try {
+      await _chatService.enviarMensaje(
+        conversacionId: widget.conversacion.id,
+        tallerId: widget.conversacion.tallerId,
+        contenido: '✅ Ya actualicé mis medidas: $nombres.',
+      );
+    } catch (e) {
+      _error(e);
     }
   }
 
@@ -363,6 +409,7 @@ class _ChatViewState extends State<ChatView> {
         mensaje: m,
         esMio: _esMio(m),
         conCola: ultimoDelGrupo,
+        onMedir: m.medidasPedidas == null || widget.soyTaller ? null : () => _medirPedidas(m.medidasPedidas!),
         onVerFoto: m.imagenUrl == null
             ? null
             : () {
@@ -406,6 +453,12 @@ class _ChatViewState extends State<ChatView> {
               tooltip: 'Enviar foto',
               icon: const Icon(Icons.add_photo_alternate_outlined, color: AppColors.verde, size: 26),
             ),
+            if (widget.soyTaller)
+              IconButton(
+                onPressed: _enviando ? null : _pedirMedidas,
+                tooltip: 'Pedir medidas',
+                icon: const Icon(Icons.straighten_rounded, color: AppColors.verde, size: 26),
+              ),
             Expanded(
               child: TextField(
                 controller: _mensajeController,
@@ -493,11 +546,15 @@ class _Burbuja extends StatelessWidget {
   final bool conCola;
   final VoidCallback? onVerFoto;
 
+  /// Solo para el cliente, en los mensajes que piden medidas.
+  final VoidCallback? onMedir;
+
   const _Burbuja({
     required this.mensaje,
     required this.esMio,
     required this.conCola,
     this.onVerFoto,
+    this.onMedir,
   });
 
   @override
@@ -579,6 +636,20 @@ class _Burbuja extends StatelessWidget {
                         child: Text(texto, style: TextStyle(color: colorTexto, fontSize: 15, height: 1.35)),
                       ),
                     ),
+                  if (onMedir != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: FilledButton.icon(
+                        onPressed: onMedir,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.verde,
+                          visualDensity: VisualDensity.compact,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        icon: const Icon(Icons.straighten_rounded, size: 18),
+                        label: const Text('Medirme ahora'),
+                      ),
+                    ),
                   Padding(
                     padding: mensaje.imagenUrl != null
                         ? const EdgeInsets.fromLTRB(0, 4, 8, 4)
@@ -642,4 +713,112 @@ class _MarcaDeAgua extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _MarcaDeAgua oldDelegate) => false;
+}
+
+/// El taller elige qué medidas pedirle al cliente.
+class _HojaPedirMedidas extends StatefulWidget {
+  const _HojaPedirMedidas();
+
+  @override
+  State<_HojaPedirMedidas> createState() => _HojaPedirMedidasState();
+}
+
+class _HojaPedirMedidasState extends State<_HojaPedirMedidas> {
+  String _genero = MeasuresCatalog.dama;
+  final Set<String> _elegidas = {};
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.75,
+      maxChildSize: 0.92,
+      builder: (context, scroll) => Column(
+        children: [
+          Expanded(
+            child: ListView(
+              controller: scroll,
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              children: [
+                const Text(
+                  'Pedir medidas',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textoOscuro),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'El cliente recibe un botón para tomárselas, a mano o con la cámara.',
+                  style: TextStyle(color: AppColors.textoGris),
+                ),
+                const SizedBox(height: 14),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: MeasuresCatalog.dama, icon: Icon(Icons.woman), label: Text('Dama')),
+                    ButtonSegment(value: MeasuresCatalog.caballero, icon: Icon(Icons.man), label: Text('Caballero')),
+                  ],
+                  selected: {_genero},
+                  showSelectedIcon: false,
+                  style: SegmentedButton.styleFrom(
+                    selectedBackgroundColor: AppColors.verde,
+                    selectedForegroundColor: Colors.white,
+                  ),
+                  onSelectionChanged: (s) => setState(() {
+                    _genero = s.first;
+                    _elegidas.clear();
+                  }),
+                ),
+                for (final seccion in MeasuresCatalog.secciones(_genero)) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    seccion.titulo,
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.verde),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final m in seccion.medidas)
+                        FilterChip(
+                          label: Text(m.etiqueta),
+                          selected: _elegidas.contains(m.clave),
+                          selectedColor: AppColors.verdeSuave,
+                          checkmarkColor: AppColors.verde,
+                          onSelected: (v) => setState(() => v ? _elegidas.add(m.clave) : _elegidas.remove(m.clave)),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: FilledButton.icon(
+                onPressed: _elegidas.isEmpty
+                    ? null
+                    : () => Navigator.pop(context, [
+                          for (final m in MeasuresCatalog.campos(_genero))
+                            if (_elegidas.contains(m.clave)) m.clave,
+                        ]),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.verde,
+                  minimumSize: const Size.fromHeight(50),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                icon: const Icon(Icons.send_rounded),
+                label: Text(
+                  _elegidas.isEmpty
+                      ? 'Elige las medidas'
+                      : 'Pedir ${_elegidas.length} ${_elegidas.length == 1 ? 'medida' : 'medidas'}',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
