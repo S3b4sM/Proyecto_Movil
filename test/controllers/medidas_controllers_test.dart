@@ -3,8 +3,10 @@ import 'package:modistapp/controllers/medidas_controller.dart';
 import 'package:modistapp/controllers/tailor_clientes_controller.dart';
 import 'package:modistapp/core/app_error.dart';
 import 'package:modistapp/core/catalogo_medidas.dart';
+import 'package:modistapp/core/medicion_corporal.dart';
 import 'package:modistapp/models/cliente.dart';
 import 'package:modistapp/models/ficha_medidas.dart';
+import 'package:modistapp/models/historial_medida.dart';
 import 'package:modistapp/models/usuario.dart';
 import 'package:modistapp/services/auth_service.dart';
 import 'package:modistapp/services/cliente_service.dart';
@@ -59,6 +61,8 @@ class _MedidasFalso extends MedidasService {
   List<FichaMedidas> deCliente = [];
   Map<String, Object?>? ultimaCreacion;
   Object? error;
+  Map<String, SelloCamara>? ultimaEdicionCamara;
+  List<RegistroMedida> registros = [];
 
   @override
   Future<List<FichaMedidas>> misFichas() async => mias;
@@ -77,10 +81,11 @@ class _MedidasFalso extends MedidasService {
     required String nombre,
     required String genero,
     required Map<String, String> datos,
+    Map<String, SelloCamara> camara = const {},
     String? notas,
   }) async {
     if (error != null) throw error!;
-    ultimaCreacion = {'perfil': perfilId, 'cliente': clienteId, 'datos': datos};
+    ultimaCreacion = {'perfil': perfilId, 'cliente': clienteId, 'datos': datos, 'camara': camara};
     return _ficha('nueva', perfilId: perfilId, clienteId: clienteId, datos: datos, genero: genero);
   }
 
@@ -90,9 +95,15 @@ class _MedidasFalso extends MedidasService {
     required String nombre,
     required String genero,
     required Map<String, String> datos,
+    Map<String, SelloCamara>? camara,
     String? notas,
-  }) async =>
-      _ficha(fichaId, perfilId: 'u-carla', datos: datos, genero: genero, editor: 'u-sastre');
+  }) async {
+    ultimaEdicionCamara = camara;
+    return _ficha(fichaId, perfilId: 'u-carla', datos: datos, genero: genero, editor: 'u-sastre');
+  }
+
+  @override
+  Future<List<RegistroMedida>> historial(List<String> fichaIds) async => registros;
 
   @override
   Future<void> eliminar(String fichaId) async {
@@ -299,5 +310,47 @@ void main() {
     );
     expect(mensajeDeError(const PostgrestException(message: 'x', code: '42703')), esperado);
     expect(mensajeDeError(StorageException('Bucket not found', statusCode: '404')), esperado);
+  });
+
+  group('Medidas con cámara e historial', () {
+    test('guarda el sello de cámara solo de las medidas que quedaron', () async {
+      final servicio = _MedidasFalso();
+      final c = MedidasController.miCuenta(medidasService: servicio, authService: _Auth('u-carla'));
+      final sello = SelloCamara(Confianza.media, _hoy);
+      await c.guardar(
+        nombre: 'Mis medidas',
+        genero: MeasuresCatalog.dama,
+        datos: {'cintura': '70', 'cadera': ''},
+        camara: {'cintura': sello, 'cadera': sello},
+      );
+      expect((servicio.ultimaCreacion?['camara'] as Map).keys, ['cintura']);
+    });
+
+    test('al editar sin sellos no toca la columna de la cámara', () async {
+      final servicio = _MedidasFalso();
+      final c = MedidasController.miCuenta(medidasService: servicio, authService: _Auth('u-carla'));
+      await c.guardar(
+        existente: _ficha('a', perfilId: 'u-carla'),
+        nombre: 'Mis medidas',
+        genero: MeasuresCatalog.dama,
+        datos: {'cintura': '70'},
+      );
+      expect(servicio.ultimaEdicionCamara, isNull);
+    });
+
+    test('muestra cuánto cambió cada medida', () async {
+      final servicio = _MedidasFalso()
+        ..mias = [_ficha('a', perfilId: 'u-carla', datos: {'cintura': '72'})]
+        ..registros = [
+          RegistroMedida(fichaId: 'a', clave: 'cintura', valor: '70', fecha: DateTime(2026, 3, 1)),
+          RegistroMedida(fichaId: 'a', clave: 'cintura', valor: '72', fecha: DateTime(2026, 5, 1)),
+        ];
+      final c = MedidasController.miCuenta(medidasService: servicio, authService: _Auth('u-carla'));
+      await c.cargar();
+      final cambio = c.cambios(c.fichas.single).single;
+      expect(cambio.clave, 'cintura');
+      expect(cambio.texto, '+2');
+      expect(cambio.desde, DateTime(2026, 3, 1));
+    });
   });
 }

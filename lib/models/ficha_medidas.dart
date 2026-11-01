@@ -1,4 +1,24 @@
 import '../core/catalogo_medidas.dart';
+import '../core/medicion_corporal.dart';
+
+/// Sello de una medida tomada con la cámara.
+class SelloCamara {
+  final Confianza confianza;
+  final DateTime fecha;
+
+  const SelloCamara(this.confianza, this.fecha);
+
+  factory SelloCamara.fromJson(Map<String, dynamic> json) => SelloCamara(
+        Confianza.values.asNameMap()[json['confianza']] ?? Confianza.baja,
+        DateTime.tryParse(json['fecha']?.toString() ?? '') ?? DateTime.now(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'confianza': confianza.name,
+        'fecha': '${fecha.year}-${fecha.month.toString().padLeft(2, '0')}-'
+            '${fecha.day.toString().padLeft(2, '0')}',
+      };
+}
 
 /// Ficha de medidas (tabla fichas_medidas). Pertenece a la cuenta del
 /// cliente ([perfilId]) o a su registro en un taller ([clienteId]).
@@ -13,6 +33,9 @@ class FichaMedidas {
 
   /// Solo las medidas registradas: clave del catálogo -> valor en cm.
   final Map<String, String> datos;
+
+  /// Medidas tomadas con la cámara (clave -> sello).
+  final Map<String, SelloCamara> camara;
   final String? notas;
 
   /// Perfil de quien la editó por última vez.
@@ -26,6 +49,7 @@ class FichaMedidas {
     required this.nombre,
     this.genero = MeasuresCatalog.caballero,
     this.datos = const {},
+    this.camara = const {},
     this.notas,
     this.actualizadoPor,
     required this.updatedAt,
@@ -36,6 +60,11 @@ class FichaMedidas {
     final datos = (json['datos'] as Map<String, dynamic>? ?? const {})
         .map((clave, valor) => MapEntry(clave, valor?.toString() ?? ''))
       ..removeWhere((_, valor) => valor.trim().isEmpty);
+    final camara = <String, SelloCamara>{
+      for (final MapEntry(:key, :value)
+          in (json['medidas_camara'] as Map<String, dynamic>? ?? const {}).entries)
+        if (value is Map<String, dynamic> && datos.containsKey(key)) key: SelloCamara.fromJson(value),
+    };
     return FichaMedidas(
       id: json['id'] as String,
       perfilId: json['perfil_id'] as String?,
@@ -43,6 +72,7 @@ class FichaMedidas {
       nombre: json['nombre'] as String,
       genero: json['genero'] as String? ?? MeasuresCatalog.caballero,
       datos: datos,
+      camara: camara,
       notas: json['notas'] as String?,
       actualizadoPor: json['actualizado_por'] as String?,
       updatedAt: DateTime.parse(json['updated_at'] as String).toLocal(),

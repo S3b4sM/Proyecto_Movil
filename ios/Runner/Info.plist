@@ -4,6 +4,8 @@
 <dict>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Modistapp necesita acceso a tus fotos para subir imágenes de tu taller y tus trabajos.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Modistapp usa la cámara para tomar tus medidas. Las imágenes no se guardan ni se envían.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

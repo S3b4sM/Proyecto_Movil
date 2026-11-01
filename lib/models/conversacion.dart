@@ -55,6 +55,9 @@ class Mensaje {
 
   /// Foto adjunta (bucket chat_fotos), o null si es solo texto.
   final String? imagenUrl;
+
+  /// Claves de medidas que el taller le pide al cliente, o null.
+  final List<String>? medidasPedidas;
   final DateTime createdAt;
 
   /// Texto que acompaña a las fotos enviadas sin descripción.
@@ -67,6 +70,7 @@ class Mensaje {
     required this.deTaller,
     required this.contenido,
     this.imagenUrl,
+    this.medidasPedidas,
     required this.createdAt,
   });
 
@@ -79,6 +83,7 @@ class Mensaje {
       deTaller: json['de_taller'] as bool,
       contenido: json['contenido'] as String,
       imagenUrl: json['imagen_url'] as String?,
+      medidasPedidas: (json['medidas_pedidas'] as List?)?.map((e) => e.toString()).toList(),
       createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
     );
   }

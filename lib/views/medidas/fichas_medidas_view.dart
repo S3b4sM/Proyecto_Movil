@@ -3,7 +3,9 @@ import '../../controllers/medidas_controller.dart';
 import '../../core/app_colors.dart';
 import '../../core/catalogo_medidas.dart';
 import '../../core/formatos.dart';
+import '../../core/talla_sugerida.dart';
 import '../../models/ficha_medidas.dart';
+import '../../models/historial_medida.dart';
 import 'ficha_medidas_form_view.dart';
 
 /// Página "Mis medidas" (o las medidas de un cliente): lista de fichas
@@ -78,6 +80,31 @@ Future<void> agregarFicha(BuildContext context, MedidasController c) async {
       content: Text('Ficha de medidas guardada'),
       backgroundColor: AppColors.verde,
     ));
+  }
+}
+
+/// El cliente abre las medidas que le pidió su taller (desde el chat): en
+/// su ficha más reciente del género que corresponde, o en una nueva.
+/// Devuelve true si guardó.
+Future<bool> abrirMedidasPedidas(BuildContext context, List<String> pedidas) async {
+  final navigator = Navigator.of(context);
+  final controller = MedidasController.miCuenta();
+  try {
+    await controller.cargar();
+    final caballero = MeasuresCatalog.campos(MeasuresCatalog.caballero).map((m) => m.clave).toSet();
+    final genero = pedidas.every(caballero.contains) ? null : MeasuresCatalog.dama;
+    final ficha = controller.fichas
+        .where((f) => f.perfilId != null && (genero == null || f.genero == genero))
+        .firstOrNull;
+    if (!navigator.mounted) return false;
+    final guardada = await navigator.push<bool>(
+      MaterialPageRoute(
+        builder: (_) => FichaMedidasFormView(controller: controller, existente: ficha, pedidas: pedidas),
+      ),
+    );
+    return guardada == true;
+  } finally {
+    controller.dispose();
   }
 }
 
@@ -201,8 +228,11 @@ class _FichaCardState extends State<_FichaCard> {
     final valores = [
       for (final m in MeasuresCatalog.campos(ficha.genero))
         if (ficha.datos.containsKey(m.clave))
-          (m.etiqueta, '${ficha.datos[m.clave]!} ${m.unidad}'),
+          (m.etiqueta, '${ficha.datos[m.clave]!} ${m.unidad}', ficha.camara.containsKey(m.clave)),
     ];
+    final talla = TallaSugerida.calcular(ficha.genero, ficha.datos);
+    final cambios = widget.controller.cambios(ficha);
+    final deCamara = ficha.camara.keys.where(ficha.datos.containsKey).length;
     final visibles =
         _expandida ? valores : valores.take(_visiblesInicial).toList();
     final editor = widget.controller.editor(ficha);
@@ -284,6 +314,29 @@ class _FichaCardState extends State<_FichaCard> {
                   backgroundColor: AppColors.verdeSuave,
                 ),
               ),
+              if (talla != null || deCamara > 0) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (talla != null)
+                      _Etiqueta(
+                        icono: Icons.checkroom_rounded,
+                        texto: 'Talla sugerida ${talla.talla}',
+                        color: AppColors.goldDark,
+                        fondo: AppColors.cream,
+                      ),
+                    if (deCamara > 0)
+                      _Etiqueta(
+                        icono: Icons.photo_camera_rounded,
+                        texto: deCamara == 1 ? '1 medida con cámara' : '$deCamara medidas con cámara',
+                        color: AppColors.info,
+                        fondo: AppColors.infoLight,
+                      ),
+                  ],
+                ),
+              ],
               if (valores.isEmpty) ...[
                 const SizedBox(height: 12),
                 const Text(
@@ -299,10 +352,10 @@ class _FichaCardState extends State<_FichaCard> {
                       spacing: 10,
                       runSpacing: 8,
                       children: [
-                        for (final (etiqueta, valor) in visibles)
+                        for (final (etiqueta, valor, deCamara) in visibles)
                           SizedBox(
                             width: ancho,
-                            child: _Valor(etiqueta: etiqueta, valor: valor),
+                            child: _Valor(etiqueta: etiqueta, valor: valor, deCamara: deCamara),
                           ),
                       ],
                     );
@@ -322,6 +375,13 @@ class _FichaCardState extends State<_FichaCard> {
                           : 'Ver las ${valores.length} medidas'),
                     ),
                   ),
+              ],
+              if (cambios.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _CambiosRecientes(
+                  cambios: cambios,
+                  onVerTodo: () => _verHistorial(context, ficha, widget.controller.historial[ficha.id] ?? const []),
+                ),
               ],
               if (ficha.notas != null) ...[
                 const SizedBox(height: 8),
@@ -375,8 +435,9 @@ class _FichaCardState extends State<_FichaCard> {
 class _Valor extends StatelessWidget {
   final String etiqueta;
   final String valor;
+  final bool deCamara;
 
-  const _Valor({required this.etiqueta, required this.valor});
+  const _Valor({required this.etiqueta, required this.valor, this.deCamara = false});
 
   @override
   Widget build(BuildContext context) {
@@ -397,18 +458,181 @@ class _Valor extends StatelessWidget {
             style: const TextStyle(fontSize: 12, color: AppColors.textoGris),
           ),
           const SizedBox(height: 2),
-          Text(
-            valor,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textoOscuro,
+          Row(
+            children: [
+              Text(
+                valor,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textoOscuro,
+                ),
+              ),
+              if (deCamara) ...[
+                const SizedBox(width: 6),
+                const Tooltip(
+                  message: 'Medida con cámara',
+                  child: Icon(Icons.photo_camera_rounded, size: 14, color: AppColors.info),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Etiqueta extends StatelessWidget {
+  final IconData icono;
+  final String texto;
+  final Color color;
+  final Color fondo;
+
+  const _Etiqueta({required this.icono, required this.texto, required this.color, required this.fondo});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(20)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icono, size: 14, color: color),
+          const SizedBox(width: 5),
+          Text(texto, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color)),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Cintura +2 cm desde el 3 mar" (los dos cambios más recientes).
+class _CambiosRecientes extends StatelessWidget {
+  final List<CambioMedida> cambios;
+  final VoidCallback onVerTodo;
+
+  const _CambiosRecientes({required this.cambios, required this.onVerTodo});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 4, 4),
+      decoration: BoxDecoration(
+        color: AppColors.purpleLight,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final c in cambios.take(2))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  Icon(
+                    c.diferencia > 0 ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                    size: 16,
+                    color: AppColors.purple,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '${MeasuresCatalog.etiqueta(c.clave) ?? c.clave}: ${c.texto} '
+                      '${MeasuresCatalog.unidad(c.clave)} desde el ${fechaCorta(c.desde)}',
+                      style: const TextStyle(fontSize: 12, color: AppColors.textoOscuro),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: onVerTodo,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.purple,
+                visualDensity: VisualDensity.compact,
+              ),
+              child: const Text('Ver historial'),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// Todos los valores que ha tenido cada medida de la ficha.
+void _verHistorial(BuildContext context, FichaMedidas ficha, List<RegistroMedida> registros) {
+  final porClave = <String, List<RegistroMedida>>{};
+  for (final r in registros) {
+    porClave.putIfAbsent(r.clave, () => []).add(r);
+  }
+  final claves = [
+    for (final m in MeasuresCatalog.campos(ficha.genero))
+      if ((porClave[m.clave]?.length ?? 0) > 1) m.clave,
+  ];
+
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (ctx) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.6,
+      maxChildSize: 0.9,
+      builder: (ctx, scroll) => ListView(
+        controller: scroll,
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        children: [
+          Text(
+            'Historial de "${ficha.nombre}"',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textoOscuro),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Cada vez que una medida cambia queda registrada.',
+            style: TextStyle(fontSize: 13, color: AppColors.textoGris),
+          ),
+          const SizedBox(height: 16),
+          if (claves.isEmpty)
+            const Text('Todavía no hay cambios.', style: TextStyle(color: AppColors.textoGris)),
+          for (final clave in claves) ...[
+            Text(
+              MeasuresCatalog.etiqueta(clave) ?? clave,
+              style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textoOscuro),
+            ),
+            const SizedBox(height: 6),
+            for (final r in porClave[clave]!.reversed)
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      r.deCamara ? Icons.photo_camera_rounded : Icons.edit_outlined,
+                      size: 15,
+                      color: r.deCamara ? AppColors.info : AppColors.textoGris,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        r.valor == null ? 'Se borró' : '${r.valor} ${MeasuresCatalog.unidad(clave)}',
+                        style: const TextStyle(color: AppColors.textoOscuro),
+                      ),
+                    ),
+                    Text(fechaConAnio(r.fecha), style: const TextStyle(fontSize: 12, color: AppColors.textoGris)),
+                  ],
+                ),
+              ),
+            const Divider(height: 20),
+          ],
+        ],
+      ),
+    ),
+  );
 }
 
 class _Aviso extends StatelessWidget {
