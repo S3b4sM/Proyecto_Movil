@@ -3,6 +3,9 @@
         android:label="modistapp"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="AIzaSyDPy1RekQfQKriE1HsbppLyhiCtQT5NUHA" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
