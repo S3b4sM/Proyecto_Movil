@@ -43,6 +43,7 @@ dependencies:
   google_mlkit_selfie_segmentation: ^0.12.1
   flutter_tts: ^4.2.5
   google_maps_flutter: ^2.19.0
+  google_places_flutter: ^2.1.1
 
 dev_dependencies:
   flutter_test:

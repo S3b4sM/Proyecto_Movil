@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:google_places_flutter/google_places_flutter.dart';
+import 'package:google_places_flutter/model/prediction.dart';
+import 'package:modistapp/core/supabase_config.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthResponse;
 import '../../services/auth_service.dart';
 import '../../shared/widgets/widgets.dart';
@@ -18,19 +21,21 @@ class _RegisterViewState extends State<RegisterView> {
   bool isClientMode = true;
   bool _isLoading = false;
   
-  // estados formularios
   bool _acceptTerms = false;
   bool _obscurePassword = true;
   String? _selectedSpecialty;
 
-  // Controladores Formulario Cliente
+  double? _tailorLatitude;
+  double? _tailorLongitude;
+  
+  final String _googleApiKey = SupabaseConfig.googleApiKey;
+
   final _clientNameController = TextEditingController();
   final _clientEmailController = TextEditingController();
   final _clientPhoneController = TextEditingController();
   final _clientCityController = TextEditingController();
   final _clientPasswordController = TextEditingController();
 
-  // Controladores Formulario Sastre / Taller
   final _tailorNameController = TextEditingController();
   final _tailorTallerNameController = TextEditingController();
   final _tailorAddressController = TextEditingController();
@@ -65,8 +70,6 @@ class _RegisterViewState extends State<RegisterView> {
     super.dispose();
   }
 
-  /// Si Supabase no exige confirmar el correo, signUp ya devuelve una
-  /// sesión y se entra directo; si la exige, se pide verificar el correo.
   void _continuarTrasRegistro(NavigatorState navigator, AuthResponse response) {
     if (response.session != null) {
       navigator.pushAndRemoveUntil(
@@ -109,7 +112,6 @@ class _RegisterViewState extends State<RegisterView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // HEADER
               _buildHeaderIcon(),
               const SizedBox(height: 20),
               
@@ -136,7 +138,6 @@ class _RegisterViewState extends State<RegisterView> {
               ),
               const SizedBox(height: 32),
 
-              // forms dinamicos
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 300),
                 child: isClientMode ? _buildClientForm() : _buildTailorForm(),
@@ -314,7 +315,6 @@ class _RegisterViewState extends State<RegisterView> {
     );
   }
 
-  // form admin
   Widget _buildTailorForm() {
     return Form(
       key: _tailorFormKey,
@@ -345,14 +345,44 @@ class _RegisterViewState extends State<RegisterView> {
           ),
           const SizedBox(height: 20),
           
-          CustomTextField(
-            controller: _tailorAddressController,
-            label: 'DIRECCIÓN DEL LOCAL / TALLER', 
-            hint: 'Calle 12 # 8-45, Valledupar', 
-            icon: Icons.location_on_outlined,
-            validator: (value) => value == null || value.trim().isEmpty ? 'Requerido' : null,
+          GooglePlaceAutoCompleteTextField(
+            textEditingController: _tailorAddressController,
+            googleAPIKey: _googleApiKey,
+            inputDecoration: InputDecoration(
+              labelText: 'DIRECCIÓN DEL LOCAL / TALLER',
+              hintText: 'Calle 12 # 8-45, Valledupar',
+              prefixIcon: const Icon(Icons.location_on_outlined, color: Color(0xFF64748B)),
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: Colors.grey.shade300),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: Colors.grey.shade300),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Color(0xFF1A4331), width: 1.5),
+              ),
+            ),
+            debounceTime: 400,
+            countries: const ["co"],
+            isLatLngRequired: true,
+            getPlaceDetailWithLatLng: (Prediction prediction) {
+              setState(() {
+                _tailorLatitude = double.tryParse(prediction.lat ?? '0');
+                _tailorLongitude = double.tryParse(prediction.lng ?? '0');
+                _tailorAddressController.text = prediction.description ?? '';
+              });
+            },
+            itemClick: (Prediction prediction) {
+              _tailorAddressController.text = prediction.description ?? '';
+            },
           ),
           const SizedBox(height: 20),
+
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -418,6 +448,15 @@ class _RegisterViewState extends State<RegisterView> {
                       );
                       return;
                     }
+                    if (_tailorLatitude == null || _tailorLongitude == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Por favor selecciona una dirección válida de la lista sugerida por Google'),
+                          backgroundColor: Color(0xFFEF4444),
+                        ),
+                      );
+                      return;
+                    }
 
                     final messenger = ScaffoldMessenger.of(context);
                     final navigator = Navigator.of(context);
@@ -438,6 +477,8 @@ class _RegisterViewState extends State<RegisterView> {
                         address: _tailorAddressController.text,
                         phone: _tailorPhoneController.text,
                         yearsExperience: yearsExp,
+                        latitude: _tailorLatitude,
+                        longitude: _tailorLongitude,
                       );
 
                       messenger.showSnackBar(
@@ -469,7 +510,6 @@ class _RegisterViewState extends State<RegisterView> {
     );
   }
 
-  // footer
   Widget _buildFooterLogin() {
     return Padding(
       padding: const EdgeInsets.only(top: 32.0, bottom: 16.0),

@@ -11,10 +11,8 @@ class AuthService {
 
   Session? get currentSession => _supabase.auth.currentSession;
 
-  // Escuchar cambios en el estado de autenticación
   Stream<AuthState> get authStateChanges => _supabase.auth.onAuthStateChange;
 
-  // Inicia sesión con correo electrónico y contraseña
   Future<AuthResponse> signInWithEmail({
     required String email,
     required String password,
@@ -25,7 +23,6 @@ class AuthService {
     );
   }
 
-  // Registro de usuario con rol de Cliente
   Future<AuthResponse> signUpClient({
     required String email,
     required String password,
@@ -46,10 +43,6 @@ class AuthService {
     return response;
   }
 
-  // Registro del dueño con rol de Administrador y creación de su Taller.
-  // El trigger handle_new_user de la base de datos crea el perfil, el
-  // taller y la membresía 'admin' en una sola transacción a partir de
-  // estos metadatos, así que no queda nada a medias si algo falla.
   Future<AuthResponse> signUpTailor({
     required String email,
     required String password,
@@ -59,6 +52,8 @@ class AuthService {
     required String address,
     required String phone,
     int? yearsExperience,
+    double? latitude,
+    double? longitude,
   }) async {
     return await _supabase.auth.signUp(
       email: email.trim(),
@@ -70,12 +65,12 @@ class AuthService {
         'specialty': specialty.trim(),
         'address': address.trim(),
         'years_experience': yearsExperience ?? 0,
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
       },
     );
   }
 
-  /// Membresía del usuario actual en un taller, o null si es cliente
-  /// (o no hay sesión). Si pertenece a varios talleres, la más antigua.
   Future<TallerMember?> obtenerMembresia() async {
     final user = currentUser;
     if (user == null) return null;
@@ -90,9 +85,6 @@ class AuthService {
     return data == null ? null : TallerMember.fromJson(data);
   }
 
-  /// Obtiene el rol principal de un usuario en un taller.
-  /// Si pertenece como staff ('admin', 'sastre', 'tailor', 'receptionist') devuelve ese rol;
-  /// si no tiene membresía de staff o ocurre un error, devuelve por defecto 'client'.
   Future<String> getUserPrimaryRole(String userId) async {
     try {
       final response = await _supabase
@@ -112,7 +104,6 @@ class AuthService {
     }
   }
 
-  /// Obtiene la información de membresía de staff (rol y taller_id) de un usuario.
   Future<Map<String, String>?> getUserStaffMembership(String userId) async {
     try {
       final response = await _supabase
@@ -135,7 +126,6 @@ class AuthService {
     }
   }
 
-  // Cierra la sesión activa
   Future<void> signOut() async {
     await _supabase.auth.signOut();
   }

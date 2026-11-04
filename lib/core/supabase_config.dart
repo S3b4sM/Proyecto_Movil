@@ -12,4 +12,6 @@ class SupabaseConfig {
 
   // se necesita autenticacion nativa de google para android
   static const String googleWebClientId = 'YOUR_GOOGLE_WEB_CLIENT_ID';
+
+  static const String googleApiKey = 'AIzaSyBaAtz6d96HFsIDVIarDd_UrmxyWKoA80A';
 }
