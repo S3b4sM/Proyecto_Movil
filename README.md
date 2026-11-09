@@ -68,6 +68,15 @@ flutter build apk --release
 ```
 *Ruta de salida:* `build/app/outputs/flutter-apk/app-release.apk`
 
+Si Windows bloquea `font-subset.exe` al compilar, puedes conservar las fuentes
+de iconos completas con `flutter build apk --release --no-tree-shake-icons`.
+
+La compilación release carga `android/app/proguard-rules.pro`. Esta regla conserva
+el constructor de `WorkDatabase_Impl`, que Room instancia por reflexión al
+inicializar WorkManager. Sin él, R8 puede eliminarlo y Android cierra la app antes
+de mostrar la primera pantalla. Al cambiar esta configuración, comprobar siempre
+el APK release en un teléfono físico, no solo la versión debug.
+
 **Para Android (Google Play Store):**
 Genera el paquete optimizado requerido por Google para subir la app a la consola de desarrolladores.
 ```bash
