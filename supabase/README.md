@@ -71,3 +71,14 @@ Sin sesión (`anon`) no se puede leer ninguna tabla.
 
 [`scripts/exportar_esquema.sql`](scripts/exportar_esquema.sql) devuelve en un JSON
 las tablas, restricciones, políticas, funciones y triggers reales.
+
+## Finanzas
+Aplicar también la migración `20261109121056_finanzas_ingresos_pedidos.sql`.
+La tabla `ingresos` guarda un registro por pedido terminado o entregado,
+con el precio total, el número del pedido, la prenda y las observaciones.
+Los pedidos completados existentes se incorporan al instalarla.
+Los abonos de `pagos` no se suman nuevamente a estos ingresos.
+El ingreso se conserva si se reabre un pedido; volver a terminarlo no duplica
+el registro. Corregir precio o motivo de un pedido completado actualiza su ingreso.
+Un pedido con ingreso no puede borrarse, para conservar el registro financiero.
+Administración y recepción pueden consultar ingresos y registrar gastos.

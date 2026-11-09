@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../../core/app_colors.dart';
+import '../../../core/app_error.dart';
+import '../../../core/formatos.dart';
 
 class AdminFinancesView extends StatefulWidget {
   final String tallerId;
@@ -16,14 +21,18 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
   final _supabase = Supabase.instance.client;
 
   late TabController _tabController;
+  RealtimeChannel? _canal;
+  String? _errorIngresos, _errorEgresos;
 
-  List<Map<String, dynamic>> _pagos = [];
+  List<Map<String, dynamic>> _ingresos = [];
   List<Map<String, dynamic>> _egresos = [];
-  bool _isLoadingPagos = true;
+  bool _isLoadingIngresos = true;
   bool _isLoadingEgresos = true;
 
-  double get _totalIngresos =>
-      _pagos.fold(0.0, (s, p) => s + ((p['monto'] as num?)?.toDouble() ?? 0));
+  double get _totalIngresos => _ingresos.fold(
+    0.0,
+    (s, p) => s + ((p['monto'] as num?)?.toDouble() ?? 0),
+  );
 
   double get _totalEgresos =>
       _egresos.fold(0.0, (s, e) => s + ((e['monto'] as num?)?.toDouble() ?? 0));
@@ -40,60 +49,109 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
-    _loadPagos();
+    _loadIngresos();
     _loadEgresos();
+    _canal = _supabase
+        .channel('finanzas-${widget.tallerId}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'ingresos',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'taller_id',
+            value: widget.tallerId,
+          ),
+          callback: (_) => _loadIngresos(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'egresos',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'taller_id',
+            value: widget.tallerId,
+          ),
+          callback: (_) => _loadEgresos(),
+        )
+        .subscribe();
   }
 
   @override
   void dispose() {
+    if (_canal != null) unawaited(_supabase.removeChannel(_canal!));
     _tabController.dispose();
     _conceptoCtrl.dispose();
     _montoCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _loadPagos() async {
-    setState(() => _isLoadingPagos = true);
-    try {
-      final data = await _supabase
-          .from('pagos')
-          .select('id, monto, concepto, created_at')
+  Future<List<Map<String, dynamic>>> _cargarMovimientos(String tabla) async {
+    final movimientos = <Map<String, dynamic>>[];
+    const limite = 500;
+    for (var inicio = 0; ; inicio += limite) {
+      final pagina = await _supabase
+          .from(tabla)
+          .select()
           .eq('taller_id', widget.tallerId)
-          .order('created_at', ascending: false);
+          .order('created_at', ascending: false)
+          .order('id')
+          .range(inicio, inicio + limite - 1);
+      movimientos.addAll(pagina);
+      if (pagina.length < limite) return movimientos;
+    }
+  }
+
+  Future<void> _loadIngresos() async {
+    if (!mounted) return;
+    setState(() {
+      _isLoadingIngresos = true;
+      _errorIngresos = null;
+    });
+    try {
+      final data = await _cargarMovimientos('ingresos');
       if (mounted) {
-        setState(() => _pagos = List<Map<String, dynamic>>.from(data as List));
+        setState(
+          () => _ingresos = List<Map<String, dynamic>>.from(data as List),
+        );
       }
-    } catch (_) {
-      if (mounted) setState(() => _pagos = []);
+    } catch (e) {
+      if (mounted) setState(() => _errorIngresos = mensajeDeError(e));
     } finally {
-      if (mounted) setState(() => _isLoadingPagos = false);
+      if (mounted) setState(() => _isLoadingIngresos = false);
     }
   }
 
   Future<void> _loadEgresos() async {
-    setState(() => _isLoadingEgresos = true);
+    if (!mounted) return;
+    setState(() {
+      _isLoadingEgresos = true;
+      _errorEgresos = null;
+    });
     try {
-      final data = await _supabase
-          .from('egresos')
-          .select('id, monto, concepto, created_at')
-          .eq('taller_id', widget.tallerId)
-          .order('created_at', ascending: false);
+      final data = await _cargarMovimientos('egresos');
       if (mounted) {
-        setState(() => _egresos = List<Map<String, dynamic>>.from(data as List));
+        setState(
+          () => _egresos = List<Map<String, dynamic>>.from(data as List),
+        );
       }
-    } catch (_) {
-      if (mounted) setState(() => _egresos = []);
+    } catch (e) {
+      if (mounted) setState(() => _errorEgresos = mensajeDeError(e));
     } finally {
       if (mounted) setState(() => _isLoadingEgresos = false);
     }
   }
 
   void _showAddEgresoModal() {
+    if (_savingEgreso) return;
     _conceptoCtrl.clear();
     _montoCtrl.clear();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -124,7 +182,9 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                     ),
                   ),
                   IconButton(
-                    onPressed: () => Navigator.of(ctx).pop(),
+                    onPressed: () {
+                      if (!_savingEgreso) Navigator.of(ctx).pop();
+                    },
                     icon: const Icon(Icons.close, color: AppColors.textGrey),
                   ),
                 ],
@@ -133,8 +193,9 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
               TextFormField(
                 controller: _conceptoCtrl,
                 decoration: _inputDecoration('Concepto (ej: Hilos, Agujas...)'),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Ingresa el concepto' : null,
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Ingresa el concepto'
+                    : null,
               ),
               const SizedBox(height: 14),
               TextFormField(
@@ -143,7 +204,13 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                 decoration: _inputDecoration('Monto'),
                 validator: (v) {
                   if (v == null || v.trim().isEmpty) return 'Ingresa el monto';
-                  if (double.tryParse(v.trim()) == null) return 'Monto inválido';
+                  final monto = double.tryParse(v.trim().replaceAll(',', '.'));
+                  if (monto == null ||
+                      !monto.isFinite ||
+                      monto <= 0 ||
+                      monto > 9999999999.99) {
+                    return 'Ingresa un monto positivo válido';
+                  }
                   return null;
                 },
               ),
@@ -167,30 +234,38 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                             if (!_formKey.currentState!.validate()) return;
                             setModalState(() => _savingEgreso = true);
                             final messenger = ScaffoldMessenger.of(context);
-                            final nav = Navigator.of(context);
+                            final nav = Navigator.of(ctx);
                             try {
                               await _supabase.from('egresos').insert({
                                 'taller_id': widget.tallerId,
-                                'concepto': _conceptoCtrl.text.trim(),
-                                'monto': double.parse(_montoCtrl.text.trim()),
+                                'descripcion': _conceptoCtrl.text.trim(),
+                                'monto': double.parse(
+                                  _montoCtrl.text.trim().replaceAll(',', '.'),
+                                ),
                               });
-                              nav.pop();
+                              if (!mounted) return;
+                              if (ctx.mounted) nav.pop();
                               await _loadEgresos();
+                              if (!mounted) return;
                               messenger.showSnackBar(
                                 const SnackBar(
-                                  content: Text('Gasto registrado correctamente.'),
+                                  content: Text(
+                                    'Gasto registrado correctamente.',
+                                  ),
                                   backgroundColor: AppColors.primaryGreen,
                                 ),
                               );
                             } catch (e) {
+                              if (!mounted) return;
                               messenger.showSnackBar(
                                 SnackBar(
-                                  content: Text('Error: $e'),
+                                  content: Text(mensajeDeError(e)),
                                   backgroundColor: AppColors.danger,
                                 ),
                               );
                             } finally {
-                              setModalState(() => _savingEgreso = false);
+                              _savingEgreso = false;
+                              if (ctx2.mounted) setModalState(() {});
                             }
                           },
                     child: _savingEgreso
@@ -220,26 +295,22 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
   }
 
   InputDecoration _inputDecoration(String hint) => InputDecoration(
-        hintText: hint,
-        hintStyle: const TextStyle(fontSize: 13.5, color: AppColors.textGrey),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.borderColor, width: 1),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.primaryGreen, width: 1.5),
-        ),
-      );
+    hintText: hint,
+    hintStyle: const TextStyle(fontSize: 13.5, color: AppColors.textGrey),
+    filled: true,
+    fillColor: Colors.white,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.borderColor, width: 1),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.primaryGreen, width: 1.5),
+    ),
+  );
 
-  String _formatCurrency(double amount) {
-    final integerPart = amount.toStringAsFixed(0);
-    final reg = RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))');
-    return '\$${integerPart.replaceAllMapped(reg, (m) => '${m[1]}.')}';
-  }
+  String _formatCurrency(double amount) => moneda(amount);
 
   @override
   Widget build(BuildContext context) {
@@ -269,7 +340,7 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                       ),
                       GestureDetector(
                         onTap: () {
-                          _loadPagos();
+                          _loadIngresos();
                           _loadEgresos();
                         },
                         child: Container(
@@ -325,17 +396,21 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                       children: [
                         const Text(
                           'Balance General',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 13,
-                          ),
+                          style: TextStyle(color: Colors.white70, fontSize: 13),
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          _formatCurrency(_balance),
+                          (_isLoadingIngresos || _isLoadingEgresos)
+                              ? 'Cargando…'
+                              : (_errorIngresos != null ||
+                                    _errorEgresos != null)
+                              ? 'No disponible'
+                              : _formatCurrency(_balance),
                           style: TextStyle(
                             fontFamily: 'Georgia',
-                            color: _balance >= 0 ? Colors.white : const Color(0xFFFCA5A5),
+                            color: _balance >= 0
+                                ? Colors.white
+                                : const Color(0xFFFCA5A5),
                             fontSize: 30,
                             fontWeight: FontWeight.bold,
                           ),
@@ -345,14 +420,19 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                           children: [
                             _BalancePill(
                               label: 'Ingresos',
-                              value: _formatCurrency(_totalIngresos),
+                              value:
+                                  _errorIngresos != null || _isLoadingIngresos
+                                  ? '—'
+                                  : _formatCurrency(_totalIngresos),
                               icon: Icons.arrow_upward,
                               color: const Color(0xFF4ADE80),
                             ),
                             const SizedBox(width: 12),
                             _BalancePill(
                               label: 'Gastos',
-                              value: _formatCurrency(_totalEgresos),
+                              value: _errorEgresos != null || _isLoadingEgresos
+                                  ? '—'
+                                  : _formatCurrency(_totalEgresos),
                               icon: Icons.arrow_downward,
                               color: const Color(0xFFFCA5A5),
                             ),
@@ -371,10 +451,7 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: AppColors.borderColor,
-                  width: 1,
-                ),
+                border: Border.all(color: AppColors.borderColor, width: 1),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.03),
@@ -391,7 +468,10 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                   color: AppColors.lightGreen,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                labelStyle: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13.5,
+                ),
                 unselectedLabelStyle: const TextStyle(fontSize: 13.5),
                 dividerColor: Colors.transparent,
                 tabs: const [
@@ -408,12 +488,15 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                 controller: _tabController,
                 children: [
                   // Ingresos
-                  _isLoadingPagos
+                  _isLoadingIngresos
                       ? const Center(
-                          child: CircularProgressIndicator(color: AppColors.primaryGreen),
+                          child: CircularProgressIndicator(
+                            color: AppColors.primaryGreen,
+                          ),
                         )
                       : _buildList(
-                          items: _pagos,
+                          items: _ingresos,
+                          error: _errorIngresos,
                           emptyText: 'Sin ingresos registrados',
                           icon: Icons.arrow_upward,
                           color: AppColors.primaryGreen,
@@ -423,10 +506,13 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                   // Gastos
                   _isLoadingEgresos
                       ? const Center(
-                          child: CircularProgressIndicator(color: AppColors.primaryGreen),
+                          child: CircularProgressIndicator(
+                            color: AppColors.primaryGreen,
+                          ),
                         )
                       : _buildList(
                           items: _egresos,
+                          error: _errorEgresos,
                           emptyText: 'Sin gastos registrados',
                           icon: Icons.arrow_downward,
                           color: AppColors.warning,
@@ -442,9 +528,7 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
         onPressed: _showAddEgresoModal,
         backgroundColor: AppColors.primaryGreen,
         elevation: 3,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         icon: const Icon(Icons.remove_circle_outline, color: Colors.white),
         label: const Text(
           'Registrar Gasto',
@@ -459,12 +543,33 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
   }
 
   Widget _buildList({
+    String? error,
     required List<Map<String, dynamic>> items,
     required String emptyText,
     required IconData icon,
     required Color color,
     required Color bgColor,
   }) {
+    if (error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(error, textAlign: TextAlign.center),
+              TextButton(
+                onPressed: () {
+                  _loadIngresos();
+                  _loadEgresos();
+                },
+                child: const Text('Reintentar'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     if (items.isEmpty) {
       return Center(
         child: Column(
@@ -487,18 +592,22 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
       itemBuilder: (_, i) {
         final item = items[i];
         final monto = (item['monto'] as num?)?.toDouble() ?? 0;
-        final concepto = item['concepto'] as String? ?? 'Sin concepto';
-        final fecha = (item['created_at'] as String? ?? '').substring(0, 10);
+        final concepto =
+            (item['concepto'] ?? item['descripcion']) as String? ??
+            'Sin concepto';
+        final fechaValor = DateTime.tryParse(
+          item['created_at'] as String? ?? '',
+        );
+        final fecha = fechaValor == null
+            ? ''
+            : fechaConAnio(fechaValor.toLocal());
 
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: AppColors.borderColor,
-              width: 1,
-            ),
+            border: Border.all(color: AppColors.borderColor, width: 1),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.03),
@@ -590,10 +699,7 @@ class _BalancePill extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 11,
-                    ),
+                    style: const TextStyle(color: Colors.white70, fontSize: 11),
                   ),
                   Text(
                     value,

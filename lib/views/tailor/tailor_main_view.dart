@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../controllers/chat_list_controller.dart';
 import '../../models/usuario.dart';
 import 'chat/tailor_chat_list_view.dart';
@@ -6,6 +7,7 @@ import 'tailor_home_view.dart';
 import 'tailor_orders_dashboard_view.dart';
 import 'tailor_clients_view.dart';
 import 'tailor_profile_view.dart';
+import '../admin/finances/admin_finances_view.dart';
 
 class TailorMainView extends StatefulWidget {
   final String tallerId;
@@ -58,7 +60,8 @@ class _TailorMainViewState extends State<TailorMainView> {
   Widget build(BuildContext context) {
     // Vistas asociadas a cada pestaña de la barra inferior
     final List<Widget> pages = [
-      TailorHomeView(                                       // 0: Inicio
+      TailorHomeView(
+        // 0: Inicio
         tallerId: widget.tallerId,
         rol: widget.rol,
         recarga: _recargaInicio,
@@ -67,18 +70,44 @@ class _TailorMainViewState extends State<TailorMainView> {
         onVerChat: () => _irA(_chat),
         onVerPerfil: () => _irA(_perfil),
       ),
-      TailorClientsView(tallerId: widget.tallerId),        // 1: Clientes (Módulo activo)
-      TailorOrdersDashboardView(tallerId: widget.tallerId, rol: widget.rol), // 2: Pedidos
-      TailorChatListView(controller: _chatController),     // 3: Chat
-      TailorProfileView(tallerId: widget.tallerId),        // 4: Perfil / Mi Negocio
+      TailorClientsView(
+        tallerId: widget.tallerId,
+      ), // 1: Clientes (Módulo activo)
+      TailorOrdersDashboardView(
+        tallerId: widget.tallerId,
+        rol: widget.rol,
+      ), // 2: Pedidos
+      TailorChatListView(controller: _chatController), // 3: Chat
+      Stack(
+        children: [
+          TailorProfileView(tallerId: widget.tallerId),
+          if (widget.rol == AppRole.receptionist)
+            Positioned(
+              top: MediaQuery.paddingOf(context).top,
+              left: 8,
+              child: IconButton(
+                tooltip: 'Finanzas',
+                icon: const Icon(
+                  Icons.account_balance_wallet_outlined,
+                  color: Color(0xFF1A4331),
+                ),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('Finanzas')),
+                      body: AdminFinancesView(tallerId: widget.tallerId),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ), // 4: Perfil / Mi Negocio
     ];
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      body: IndexedStack(
-        index: _currentIndex,
-        children: pages,
-      ),
+      body: IndexedStack(index: _currentIndex, children: pages),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: Colors.white,
@@ -95,9 +124,14 @@ class _TailorMainViewState extends State<TailorMainView> {
           onTap: _irA,
           type: BottomNavigationBarType.fixed,
           backgroundColor: Colors.white,
-          selectedItemColor: const Color(0xFF1A4331), // Verde Esmeralda principal
+          selectedItemColor: const Color(
+            0xFF1A4331,
+          ), // Verde Esmeralda principal
           unselectedItemColor: Colors.grey.shade400,
-          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11),
+          selectedLabelStyle: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 11,
+          ),
           unselectedLabelStyle: const TextStyle(fontSize: 11),
           elevation: 0,
           items: const [
