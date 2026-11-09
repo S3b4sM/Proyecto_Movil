@@ -209,13 +209,6 @@ class _LoginViewState extends State<LoginView> {
                     ),
                     const SizedBox(height: 12),
                     
-                    SocialButton(
-                      text: 'Continuar con Apple',
-                      icon: const Icon(Icons.apple, color: Colors.black, size: 24),
-                      onPressed: () {
-                        //TODO: Apple Sign-In
-                      },
-                    ),
                     const SizedBox(height: 32),
 
                     // Footer

@@ -6,7 +6,6 @@ class AddressService {
   static Future<List<Map<String, dynamic>>> buscarDireccionesOSM(String query) async {
     if (query.trim().length < 2) return [];
 
-    // Añadimos Valledupar explícitamente y delimitamos las coordenadas de la ciudad (viewbox)
     final searchQuery = '$query, Valledupar, Cesar, Colombia';
     final url = Uri.parse(
       'https://nominatim.openstreetmap.org/search?q=${Uri.encodeComponent(searchQuery)}&format=json&addressdetails=1&limit=8&viewbox=-73.28,10.49,-73.22,10.43',

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:modistapp/services/address_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthResponse;
+
 import '../../services/auth_service.dart';
 import '../../shared/widgets/widgets.dart';
 import 'auth_gate.dart';
@@ -19,7 +20,7 @@ class _RegisterViewState extends State<RegisterView> {
 
   bool isClientMode = true;
   bool _isLoading = false;
-  
+
   bool _acceptTerms = false;
   bool _obscurePassword = true;
   String? _selectedSpecialty;
@@ -40,7 +41,7 @@ class _RegisterViewState extends State<RegisterView> {
   final _tailorExperienceController = TextEditingController();
   final _tailorEmailController = TextEditingController();
   final _tailorPasswordController = TextEditingController();
-  
+
   // llaves para validación
   final _clientFormKey = GlobalKey<FormState>();
   final _tailorFormKey = GlobalKey<FormState>();
@@ -91,14 +92,37 @@ class _RegisterViewState extends State<RegisterView> {
           icon: const Icon(Icons.arrow_back, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
-        title: isClientMode 
-            ? const Text('PASO 1 DE 2', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2))
+        title: isClientMode
+            ? const Text(
+                'PASO 1 DE 2',
+                style: TextStyle(
+                  color: Color(0xFF94A3B8),
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                ),
+              )
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF1A4331), shape: BoxShape.circle)),
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF1A4331),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
                   const SizedBox(width: 8),
-                  const Text('CUENTA PROFESIONAL', style: TextStyle(color: Color(0xFF1A4331), fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+                  const Text(
+                    'CUENTA PROFESIONAL',
+                    style: TextStyle(
+                      color: Color(0xFF1A4331),
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
                 ],
               ),
         centerTitle: true,
@@ -111,15 +135,20 @@ class _RegisterViewState extends State<RegisterView> {
             children: [
               _buildHeaderIcon(),
               const SizedBox(height: 20),
-              
+
               Text(
                 isClientMode ? 'Crear cuenta' : 'Registra tu Taller',
-                style: const TextStyle(fontFamily: 'Georgia', fontSize: 28, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                style: const TextStyle(
+                  fontFamily: 'Georgia',
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0F172A),
+                ),
               ),
               const SizedBox(height: 12),
-              
+
               Text(
-                isClientMode 
+                isClientMode
                     ? 'Únete para descubrir los mejores sastres, pedir\nprendas a medida y seguir tus encargos.'
                     : 'Publica tus servicios, gestiona clientes, agenda\ncitas y controla pedidos a medida.',
                 textAlign: TextAlign.center,
@@ -157,7 +186,11 @@ class _RegisterViewState extends State<RegisterView> {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Icon(isClientMode ? Icons.cut : Icons.storefront, color: Colors.white, size: 32),
+          Icon(
+            isClientMode ? Icons.cut : Icons.storefront,
+            color: Colors.white,
+            size: 32,
+          ),
           Positioned(
             bottom: -2,
             right: -2,
@@ -165,7 +198,9 @@ class _RegisterViewState extends State<RegisterView> {
               width: 14,
               height: 14,
               decoration: BoxDecoration(
-                color: isClientMode ? const Color(0xFFFBBF24) : const Color(0xFF10B981),
+                color: isClientMode
+                    ? const Color(0xFFFBBF24)
+                    : const Color(0xFF10B981),
                 shape: BoxShape.circle,
                 border: Border.all(color: bgColor, width: 2),
               ),
@@ -184,17 +219,18 @@ class _RegisterViewState extends State<RegisterView> {
         children: [
           CustomTextField(
             controller: _clientNameController,
-            label: 'NOMBRE COMPLETO', 
-            hint: 'Ej. Camila Morales', 
+            label: 'NOMBRE COMPLETO',
+            hint: 'Ej. Camila Morales',
             icon: Icons.badge_outlined,
-            validator: (value) => value == null || value.trim().isEmpty ? 'Requerido' : null,
+            validator: (value) =>
+                value == null || value.trim().isEmpty ? 'Requerido' : null,
           ),
           const SizedBox(height: 20),
           CustomTextField(
             controller: _clientEmailController,
-            label: 'CORREO ELECTRÓNICO', 
-            hint: 'ejemplo@correo.com', 
-            icon: Icons.mail_outline, 
+            label: 'CORREO ELECTRÓNICO',
+            hint: 'ejemplo@correo.com',
+            icon: Icons.mail_outline,
             keyboardType: TextInputType.emailAddress,
             validator: (value) {
               if (value == null || value.trim().isEmpty) return 'Requerido';
@@ -205,29 +241,34 @@ class _RegisterViewState extends State<RegisterView> {
           const SizedBox(height: 20),
           CustomTextField(
             controller: _clientPhoneController,
-            label: 'TELÉFONO MÓVIL (WHATSAPP)', 
-            hint: '+57 300 123 4567', 
-            icon: Icons.phone_outlined, 
+            label: 'TELÉFONO MÓVIL (WHATSAPP)',
+            hint: '+57 300 123 4567',
+            icon: Icons.phone_outlined,
             keyboardType: TextInputType.phone,
-            validator: (value) => value == null || value.trim().isEmpty ? 'Requerido' : null,
+            validator: (value) =>
+                value == null || value.trim().isEmpty ? 'Requerido' : null,
           ),
           const SizedBox(height: 20),
           CustomTextField(
             controller: _clientCityController,
-            label: 'CIUDAD O DIRECCIÓN', 
-            hint: 'Ej. Valledupar, Colombia', 
+            label: 'CIUDAD O DIRECCIÓN',
+            hint: 'Ej. Valledupar, Colombia',
             icon: Icons.location_on_outlined,
-            validator: (value) => value == null || value.trim().isEmpty ? 'Requerido' : null,
+            validator: (value) =>
+                value == null || value.trim().isEmpty ? 'Requerido' : null,
           ),
           const SizedBox(height: 20),
           CustomTextField(
             controller: _clientPasswordController,
-            label: 'CREAR CONTRASEÑA', 
-            hint: 'Mínimo 8 caracteres', 
+            label: 'CREAR CONTRASEÑA',
+            hint: 'Mínimo 8 caracteres',
             icon: Icons.lock_outline,
             obscureText: _obscurePassword,
-            onToggleVisibility: () => setState(() => _obscurePassword = !_obscurePassword),
-            validator: (value) => value == null || value.length < 8 ? 'Mínimo 8 caracteres' : null,
+            onToggleVisibility: () =>
+                setState(() => _obscurePassword = !_obscurePassword),
+            validator: (value) => value == null || value.length < 8
+                ? 'Mínimo 8 caracteres'
+                : null,
           ),
           const SizedBox(height: 24),
           Row(
@@ -240,12 +281,29 @@ class _RegisterViewState extends State<RegisterView> {
               Expanded(
                 child: RichText(
                   text: TextSpan(
-                    style: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                    style: const TextStyle(
+                      color: Color(0xFF64748B),
+                      fontSize: 13,
+                    ),
                     children: [
                       const TextSpan(text: 'Acepto los '),
-                      TextSpan(text: 'Términos del Servicio', style: TextStyle(color: primaryGreen, decoration: TextDecoration.underline, fontWeight: FontWeight.bold)),
+                      TextSpan(
+                        text: 'Términos del Servicio',
+                        style: TextStyle(
+                          color: primaryGreen,
+                          decoration: TextDecoration.underline,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const TextSpan(text: ' y la '),
-                      TextSpan(text: 'Política de Privacidad', style: TextStyle(color: primaryGreen, decoration: TextDecoration.underline, fontWeight: FontWeight.bold)),
+                      TextSpan(
+                        text: 'Política de Privacidad',
+                        style: TextStyle(
+                          color: primaryGreen,
+                          decoration: TextDecoration.underline,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const TextSpan(text: '.'),
                     ],
                   ),
@@ -263,7 +321,9 @@ class _RegisterViewState extends State<RegisterView> {
                     if (!_acceptTerms) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Debes aceptar los términos y condiciones'),
+                          content: Text(
+                            'Debes aceptar los términos y condiciones',
+                          ),
                           backgroundColor: Color(0xFFEF4444),
                         ),
                       );
@@ -285,14 +345,18 @@ class _RegisterViewState extends State<RegisterView> {
 
                       messenger.showSnackBar(
                         const SnackBar(
-                          content: Text('¡Cuenta de cliente creada exitosamente!'),
+                          content: Text(
+                            '¡Cuenta de cliente creada exitosamente!',
+                          ),
                           backgroundColor: Color(0xFF10B981),
                         ),
                       );
 
                       _continuarTrasRegistro(navigator, response);
                     } catch (error) {
-                      final errorMsg = AuthService.getReadableErrorMessage(error);
+                      final errorMsg = AuthService.getReadableErrorMessage(
+                        error,
+                      );
                       messenger.showSnackBar(
                         SnackBar(
                           content: Text(errorMsg),
@@ -319,21 +383,23 @@ class _RegisterViewState extends State<RegisterView> {
         children: [
           CustomTextField(
             controller: _tailorNameController,
-            label: 'NOMBRE DEL MAESTRO / SASTRE', 
-            hint: 'Ej. Manuel Antonio Gómez', 
+            label: 'NOMBRE DEL MAESTRO / SASTRE',
+            hint: 'Ej. Manuel Antonio Gómez',
             icon: Icons.person_outline,
-            validator: (value) => value == null || value.trim().isEmpty ? 'Requerido' : null,
+            validator: (value) =>
+                value == null || value.trim().isEmpty ? 'Requerido' : null,
           ),
           const SizedBox(height: 20),
           CustomTextField(
             controller: _tailorTallerNameController,
-            label: 'NOMBRE DEL TALLER O SASTRERÍA', 
-            hint: 'Ej. El Taller de Don Manuel', 
+            label: 'NOMBRE DEL TALLER O SASTRERÍA',
+            hint: 'Ej. El Taller de Don Manuel',
             icon: Icons.storefront_outlined,
-            validator: (value) => value == null || value.trim().isEmpty ? 'Requerido' : null,
+            validator: (value) =>
+                value == null || value.trim().isEmpty ? 'Requerido' : null,
           ),
           const SizedBox(height: 20),
-          
+
           SpecialtyDropdown(
             value: _selectedSpecialty,
             onChanged: (String? val) {
@@ -341,8 +407,7 @@ class _RegisterViewState extends State<RegisterView> {
             },
           ),
           const SizedBox(height: 20),
-          
-          
+
           TypeAheadField<Map<String, dynamic>>(
             controller: _tailorAddressController,
             debounceDuration: const Duration(milliseconds: 500),
@@ -350,6 +415,10 @@ class _RegisterViewState extends State<RegisterView> {
               return TextFormField(
                 controller: controller,
                 focusNode: focusNode,
+                onChanged: (_) {
+                  _tailorLatitude = null;
+                  _tailorLongitude = null;
+                },
                 decoration: InputDecoration(
                   labelText: 'DIRECCIÓN DEL LOCAL / TALLER',
                   hintText: 'Ej. Calle 12 # 8-45, Valledupar',
@@ -361,9 +430,7 @@ class _RegisterViewState extends State<RegisterView> {
                   fillColor: Colors.white,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(
-                      color: Colors.grey.shade300,
-                    ),
+                    borderSide: BorderSide(color: Colors.grey.shade300),
                   ),
                 ),
                 validator: (value) {
@@ -371,8 +438,7 @@ class _RegisterViewState extends State<RegisterView> {
                     return 'Requerido';
                   }
 
-                  if (_tailorLatitude == null ||
-                      _tailorLongitude == null) {
+                  if (_tailorLatitude == null || _tailorLongitude == null) {
                     return 'Selecciona una dirección válida de la lista';
                   }
 
@@ -407,11 +473,9 @@ class _RegisterViewState extends State<RegisterView> {
                 _tailorAddressController.text =
                     suggestion['direccion']?.toString() ?? '';
 
-                _tailorLatitude =
-                    (suggestion['lat'] as num).toDouble();
+                _tailorLatitude = (suggestion['lat'] as num).toDouble();
 
-                _tailorLongitude =
-                    (suggestion['lng'] as num).toDouble();
+                _tailorLongitude = (suggestion['lng'] as num).toDouble();
               });
             },
 
@@ -428,22 +492,26 @@ class _RegisterViewState extends State<RegisterView> {
               Expanded(
                 child: CustomTextField(
                   controller: _tailorPhoneController,
-                  label: 'WHATSAPP TALLER', 
-                  hint: '+57 300 123 4567', 
-                  icon: Icons.phone_outlined, 
+                  label: 'WHATSAPP TALLER',
+                  hint: '+57 300 123 4567',
+                  icon: Icons.phone_outlined,
                   keyboardType: TextInputType.phone,
-                  validator: (value) => value == null || value.trim().isEmpty ? 'Requerido' : null,
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Requerido'
+                      : null,
                 ),
               ),
               const SizedBox(width: 16),
               Expanded(
                 child: CustomTextField(
                   controller: _tailorExperienceController,
-                  label: 'AÑOS EXPERIENCIA', 
-                  hint: 'Ej. 15', 
-                  icon: Icons.workspace_premium_outlined, 
+                  label: 'AÑOS EXPERIENCIA',
+                  hint: 'Ej. 15',
+                  icon: Icons.workspace_premium_outlined,
                   keyboardType: TextInputType.number,
-                  validator: (value) => value == null || value.trim().isEmpty ? 'Requerido' : null,
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Requerido'
+                      : null,
                 ),
               ),
             ],
@@ -451,9 +519,9 @@ class _RegisterViewState extends State<RegisterView> {
           const SizedBox(height: 20),
           CustomTextField(
             controller: _tailorEmailController,
-            label: 'CORREO ELECTRÓNICO', 
-            hint: 'contacto@sasteriadonmanuel.com', 
-            icon: Icons.alternate_email, 
+            label: 'CORREO ELECTRÓNICO',
+            hint: 'contacto@sasteriadonmanuel.com',
+            icon: Icons.alternate_email,
             keyboardType: TextInputType.emailAddress,
             validator: (value) {
               if (value == null || value.trim().isEmpty) return 'Requerido';
@@ -464,12 +532,15 @@ class _RegisterViewState extends State<RegisterView> {
           const SizedBox(height: 20),
           CustomTextField(
             controller: _tailorPasswordController,
-            label: 'CONTRASEÑA', 
-            hint: 'Mínimo 8 caracteres', 
+            label: 'CONTRASEÑA',
+            hint: 'Mínimo 8 caracteres',
             icon: Icons.lock_outline,
             obscureText: _obscurePassword,
-            onToggleVisibility: () => setState(() => _obscurePassword = !_obscurePassword),
-            validator: (value) => value == null || value.length < 8 ? 'Mínimo 8 caracteres' : null,
+            onToggleVisibility: () =>
+                setState(() => _obscurePassword = !_obscurePassword),
+            validator: (value) => value == null || value.length < 8
+                ? 'Mínimo 8 caracteres'
+                : null,
           ),
           const SizedBox(height: 32),
           PrimaryButton(
@@ -481,7 +552,9 @@ class _RegisterViewState extends State<RegisterView> {
                     if (_selectedSpecialty == null) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Por favor selecciona una especialidad'),
+                          content: Text(
+                            'Por favor selecciona una especialidad',
+                          ),
                           backgroundColor: Color(0xFFEF4444),
                         ),
                       );
@@ -490,7 +563,9 @@ class _RegisterViewState extends State<RegisterView> {
                     if (_tailorLatitude == null || _tailorLongitude == null) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Por favor selecciona una dirección válida de la lista sugerida por Google'),
+                          content: Text(
+                            'Por favor selecciona una dirección válida de la lista sugerida por Google',
+                          ),
                           backgroundColor: Color(0xFFEF4444),
                         ),
                       );
@@ -502,7 +577,8 @@ class _RegisterViewState extends State<RegisterView> {
                     setState(() => _isLoading = true);
 
                     try {
-                      final yearsExp = int.tryParse(
+                      final yearsExp =
+                          int.tryParse(
                             _tailorExperienceController.text.trim(),
                           ) ??
                           0;
@@ -522,14 +598,18 @@ class _RegisterViewState extends State<RegisterView> {
 
                       messenger.showSnackBar(
                         const SnackBar(
-                          content: Text('¡Taller y cuenta creados exitosamente!'),
+                          content: Text(
+                            '¡Taller y cuenta creados exitosamente!',
+                          ),
                           backgroundColor: Color(0xFF10B981),
                         ),
                       );
 
                       _continuarTrasRegistro(navigator, response);
                     } catch (error) {
-                      final errorMsg = AuthService.getReadableErrorMessage(error);
+                      final errorMsg = AuthService.getReadableErrorMessage(
+                        error,
+                      );
                       messenger.showSnackBar(
                         SnackBar(
                           content: Text(errorMsg),
@@ -555,10 +635,20 @@ class _RegisterViewState extends State<RegisterView> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Text('¿Ya tienes una cuenta registrada? ', style: TextStyle(color: Color(0xFF64748B), fontSize: 14)),
+          const Text(
+            '¿Ya tienes una cuenta registrada? ',
+            style: TextStyle(color: Color(0xFF64748B), fontSize: 14),
+          ),
           GestureDetector(
             onTap: () => Navigator.pop(context),
-            child: Text('Inicia sesión', style: TextStyle(color: Color(0xFF1A4331), fontWeight: FontWeight.bold, fontSize: 14)),
+            child: Text(
+              'Inicia sesión',
+              style: TextStyle(
+                color: Color(0xFF1A4331),
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
           ),
         ],
       ),

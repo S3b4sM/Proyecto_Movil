@@ -82,3 +82,9 @@ El ingreso se conserva si se reabre un pedido; volver a terminarlo no duplica
 el registro. Corregir precio o motivo de un pedido completado actualiza su ingreso.
 Un pedido con ingreso no puede borrarse, para conservar el registro financiero.
 Administración y recepción pueden consultar ingresos y registrar gastos.
+
+## Ubicación de los talleres
+La migración `20261109153844_ubicacion_taller_registro.sql` hace que el registro
+copie `latitude` y `longitude` desde los datos enviados por el formulario a
+`talleres`. Recupera también coordenadas numéricas válidas de registros existentes
+que no tenían ubicación, sin sobrescribir las ubicaciones ya guardadas.
