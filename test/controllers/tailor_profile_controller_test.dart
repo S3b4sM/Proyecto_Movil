@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:modistapp/controllers/tailor_profile_controller.dart';
@@ -15,16 +16,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 final _clienteFalso = SupabaseClient('http://localhost', 'test-key');
 
 Taller _taller({List<String> galeria = const []}) => Taller(
-      id: 't1',
-      ownerId: 'u1',
-      name: 'Taller Ana',
-      galeria: galeria,
-      createdAt: DateTime(2026),
-    );
+  id: 't1',
+  ownerId: 'u1',
+  name: 'Taller Ana',
+  galeria: galeria,
+  createdAt: DateTime(2026),
+);
 
 class _TallerServiceFalso extends TallerService {
   _TallerServiceFalso({this.rol = AppRole.admin, this.fallarCarga = false})
-      : super(client: _clienteFalso);
+    : super(client: _clienteFalso);
 
   final AppRole? rol;
   final bool fallarCarga;
@@ -40,15 +41,19 @@ class _TallerServiceFalso extends TallerService {
   }
 
   @override
-  Future<List<Prenda>> obtenerCatalogo(String tallerId) async =>
-      [const Prenda(id: 'p1', tallerId: 't1', nombre: 'Traje')];
+  Future<List<Prenda>> obtenerCatalogo(String tallerId) async => [
+    const Prenda(id: 'p1', tallerId: 't1', nombre: 'Traje'),
+  ];
 
   @override
   Future<AppRole?> obtenerMiRol(String tallerId) async => rol;
 
   @override
   Future<String> agregarFotoGaleria(
-      String tallerId, Uint8List bytes, String extension) async {
+    String tallerId,
+    Uint8List bytes,
+    String extension,
+  ) async {
     if (errorAlSubir != null) throw errorAlSubir!;
     return 'subida.$extension';
   }
@@ -62,6 +67,8 @@ class _TallerServiceFalso extends TallerService {
     String? address,
     String? phone,
     int yearsExperience = 0,
+    double? latitude,
+    double? longitude,
   }) async {
     ultimosDatos = {'name': name, 'years': yearsExperience};
     return Taller(
@@ -92,13 +99,12 @@ class _ServiciosFalso extends ServiciosTallerService {
     String? descripcion,
     double? precioDesde,
     String? duracion,
-  }) async =>
-      ServicioTaller(
-        id: id ?? 's${guardados.length + 1}',
-        tallerId: tallerId,
-        nombre: nombre,
-        precioDesde: precioDesde,
-      );
+  }) async => ServicioTaller(
+    id: id ?? 's${guardados.length + 1}',
+    tallerId: tallerId,
+    nombre: nombre,
+    precioDesde: precioDesde,
+  );
 
   @override
   Future<void> eliminar(String id) async {}
@@ -146,10 +152,16 @@ void main() {
     final c = _crear(_TallerServiceFalso());
     await c.cargar();
 
-    expect(await c.guardarServicio(nombre: 'Trajes', precioDesde: 350000), isNull);
+    expect(
+      await c.guardarServicio(nombre: 'Trajes', precioDesde: 350000),
+      isNull,
+    );
     expect(c.servicios.map((s) => s.nombre), ['Arreglos', 'Trajes']);
 
-    await c.guardarServicio(existente: c.servicios.first, nombre: 'Arreglos rápidos');
+    await c.guardarServicio(
+      existente: c.servicios.first,
+      nombre: 'Arreglos rápidos',
+    );
     expect(c.servicios.first.nombre, 'Arreglos rápidos');
 
     await c.eliminarServicio(c.servicios.last);
@@ -161,7 +173,10 @@ void main() {
     await c.cargar();
     // Tiene servicios, catálogo y galería; le falta lo demás
     expect(c.avancePerfil, closeTo(3 / 7, 0.001));
-    expect(c.pasosPerfil.firstWhere((p) => !p.$1).$2, 'Sube el logo del taller');
+    expect(
+      c.pasosPerfil.firstWhere((p) => !p.$1).$2,
+      'Sube el logo del taller',
+    );
   });
 
   test('el horario sabe si el taller está abierto', () {
@@ -202,7 +217,9 @@ void main() {
     final c = _crear(service);
     await c.cargar();
 
-    final error = await c.agregarFoto(XFile.fromData(Uint8List(3), name: 'a.jpg'));
+    final error = await c.agregarFoto(
+      XFile.fromData(Uint8List(3), name: 'a.jpg'),
+    );
 
     expect(error, 'No tienes permiso para subir archivos a este taller.');
     expect(c.galeria.length, 2);
@@ -213,7 +230,10 @@ void main() {
     final c = _crear(service);
     await c.cargar();
 
-    final error = await c.guardarDatos(name: 'Nuevo nombre', yearsExperience: 7);
+    final error = await c.guardarDatos(
+      name: 'Nuevo nombre',
+      yearsExperience: 7,
+    );
 
     expect(error, isNull);
     expect(c.taller?.name, 'Nuevo nombre');

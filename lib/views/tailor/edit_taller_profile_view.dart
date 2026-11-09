@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../../controllers/tailor_profile_controller.dart';
 import '../../shared/widgets/widgets.dart';
+import '../../shared/widgets/direccion_taller_field.dart';
 
 const _primaryGreen = Color(0xFF1A4331);
 
@@ -24,6 +26,7 @@ class _EditTallerProfileViewState extends State<EditTallerProfileView> {
   late final TextEditingController _telefonoCtrl;
   late final TextEditingController _experienciaCtrl;
   String? _especialidad;
+  double? _latitude, _longitude;
 
   @override
   void initState() {
@@ -33,9 +36,12 @@ class _EditTallerProfileViewState extends State<EditTallerProfileView> {
     _descripcionCtrl = TextEditingController(text: taller.description ?? '');
     _direccionCtrl = TextEditingController(text: taller.address ?? '');
     _telefonoCtrl = TextEditingController(text: taller.phone ?? '');
-    _experienciaCtrl =
-        TextEditingController(text: taller.yearsExperience.toString());
+    _experienciaCtrl = TextEditingController(
+      text: taller.yearsExperience.toString(),
+    );
     _especialidad = taller.specialty;
+    _latitude = taller.latitude;
+    _longitude = taller.longitude;
   }
 
   @override
@@ -56,6 +62,8 @@ class _EditTallerProfileViewState extends State<EditTallerProfileView> {
       specialty: _especialidad,
       description: _descripcionCtrl.text,
       address: _direccionCtrl.text,
+      latitude: _latitude,
+      longitude: _longitude,
       phone: _telefonoCtrl.text,
       yearsExperience: int.parse(_experienciaCtrl.text.trim()),
     );
@@ -125,11 +133,15 @@ class _EditTallerProfileViewState extends State<EditTallerProfileView> {
                 maxLines: 4,
               ),
               const SizedBox(height: 20),
-              CustomTextField(
-                label: 'Dirección',
-                hint: 'Ej. Calle 10 # 5-20, Bogotá',
-                icon: Icons.location_on_outlined,
+              DireccionTallerField(
                 controller: _direccionCtrl,
+                direccionInicial: widget.controller.taller!.address ?? '',
+                latitude: widget.controller.taller!.latitude,
+                longitude: widget.controller.taller!.longitude,
+                onUbicacion: (lat, lng) {
+                  _latitude = lat;
+                  _longitude = lng;
+                },
               ),
               const SizedBox(height: 20),
               CustomTextField(
@@ -157,7 +169,10 @@ class _EditTallerProfileViewState extends State<EditTallerProfileView> {
                       child: CircularProgressIndicator(color: _primaryGreen),
                     );
                   }
-                  return PrimaryButton(text: 'Guardar cambios', onPressed: _guardar);
+                  return PrimaryButton(
+                    text: 'Guardar cambios',
+                    onPressed: _guardar,
+                  );
                 },
               ),
             ],

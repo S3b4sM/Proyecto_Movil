@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../../../controllers/tailor_profile_controller.dart';
 import '../../../core/app_colors.dart';
 import '../../../models/prenda.dart';
 import '../../../models/servicio_taller.dart';
 import '../../../models/taller.dart';
 import '../../../shared/widgets/formulario_widgets.dart';
+import '../../../shared/widgets/direccion_taller_field.dart';
 
 // Hojas inferiores de "Mi Negocio": editar perfil, horario, servicios,
 // trabajos del catálogo y opciones de una foto. Todas devuelven true
@@ -23,10 +25,10 @@ Future<T?> _abrir<T>(BuildContext context, Widget hoja) {
 
 /// Elige una imagen desde los archivos del dispositivo.
 Future<XFile?> elegirImagen() => ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 80,
-      maxWidth: 1600,
-    );
+  source: ImageSource.gallery,
+  imageQuality: 80,
+  maxWidth: 1600,
+);
 
 void mostrarAviso(BuildContext context, String? error, String exito) {
   ScaffoldMessenger.of(context).showSnackBar(
@@ -37,14 +39,21 @@ void mostrarAviso(BuildContext context, String? error, String exito) {
   );
 }
 
-Future<bool> confirmarEliminar(BuildContext context, String titulo, String mensaje) async {
+Future<bool> confirmarEliminar(
+  BuildContext context,
+  String titulo,
+  String mensaje,
+) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(titulo),
       content: Text(mensaje),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Cancelar'),
+        ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, true),
           style: FilledButton.styleFrom(backgroundColor: AppColors.error),
@@ -77,14 +86,25 @@ Future<AccionFoto?> mostrarOpcionesFoto(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.folder_open_outlined, color: AppColors.verde),
-              title: Text(tieneFoto ? 'Cambiar desde archivos' : 'Subir desde archivos'),
+              leading: const Icon(
+                Icons.folder_open_outlined,
+                color: AppColors.verde,
+              ),
+              title: Text(
+                tieneFoto ? 'Cambiar desde archivos' : 'Subir desde archivos',
+              ),
               onTap: () => Navigator.pop(ctx, AccionFoto.cambiar),
             ),
             if (tieneFoto)
               ListTile(
-                leading: const Icon(Icons.delete_outline, color: AppColors.error),
-                title: const Text('Eliminar', style: TextStyle(color: AppColors.error)),
+                leading: const Icon(
+                  Icons.delete_outline,
+                  color: AppColors.error,
+                ),
+                title: const Text(
+                  'Eliminar',
+                  style: TextStyle(color: AppColors.error),
+                ),
                 onTap: () => Navigator.pop(ctx, AccionFoto.eliminar),
               ),
           ],
@@ -98,8 +118,10 @@ Future<AccionFoto?> mostrarOpcionesFoto(
 // EDITAR PERFIL DEL NEGOCIO
 // ==========================================
 
-Future<bool?> mostrarEditarNegocio(BuildContext context, TailorProfileController controller) =>
-    _abrir<bool>(context, _EditarNegocioSheet(controller: controller));
+Future<bool?> mostrarEditarNegocio(
+  BuildContext context,
+  TailorProfileController controller,
+) => _abrir<bool>(context, _EditarNegocioSheet(controller: controller));
 
 class _EditarNegocioSheet extends StatefulWidget {
   final TailorProfileController controller;
@@ -113,9 +135,15 @@ class _EditarNegocioSheetState extends State<_EditarNegocioSheet> {
   final _formKey = GlobalKey<FormState>();
   late final Taller _taller = widget.controller.taller!;
   late final _nombre = TextEditingController(text: _taller.name);
-  late final _especialidad = TextEditingController(text: _taller.specialty ?? '');
-  late final _descripcion = TextEditingController(text: _taller.description ?? '');
+  late final _especialidad = TextEditingController(
+    text: _taller.specialty ?? '',
+  );
+  late final _descripcion = TextEditingController(
+    text: _taller.description ?? '',
+  );
   late final _direccion = TextEditingController(text: _taller.address ?? '');
+  late double? _latitude = _taller.latitude;
+  late double? _longitude = _taller.longitude;
   late final _telefono = TextEditingController(text: _taller.phone ?? '');
   late final _anios = TextEditingController(
     text: _taller.yearsExperience == 0 ? '' : '${_taller.yearsExperience}',
@@ -123,7 +151,14 @@ class _EditarNegocioSheetState extends State<_EditarNegocioSheet> {
 
   @override
   void dispose() {
-    for (final c in [_nombre, _especialidad, _descripcion, _direccion, _telefono, _anios]) {
+    for (final c in [
+      _nombre,
+      _especialidad,
+      _descripcion,
+      _direccion,
+      _telefono,
+      _anios,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -136,6 +171,8 @@ class _EditarNegocioSheetState extends State<_EditarNegocioSheet> {
       specialty: _especialidad.text,
       description: _descripcion.text,
       address: _direccion.text,
+      latitude: _latitude,
+      longitude: _longitude,
       phone: _telefono.text,
       yearsExperience: int.tryParse(_anios.text.trim()) ?? 0,
     );
@@ -156,8 +193,12 @@ class _EditarNegocioSheetState extends State<_EditarNegocioSheet> {
             TextFormField(
               controller: _nombre,
               textCapitalization: TextCapitalization.words,
-              decoration: decoracionCampo('Nombre del taller', Icons.storefront_outlined),
-              validator: (v) => (v ?? '').trim().isEmpty ? 'Escribe el nombre' : null,
+              decoration: decoracionCampo(
+                'Nombre del taller',
+                Icons.storefront_outlined,
+              ),
+              validator: (v) =>
+                  (v ?? '').trim().isEmpty ? 'Escribe el nombre' : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -166,15 +207,23 @@ class _EditarNegocioSheetState extends State<_EditarNegocioSheet> {
               decoration: decoracionCampo('Especialidad', Icons.content_cut),
             ),
             const SizedBox(height: 12),
-            TextFormField(
+            DireccionTallerField(
               controller: _direccion,
-              decoration: decoracionCampo('Dirección', Icons.location_on_outlined),
+              direccionInicial: _taller.address ?? '',
+              latitude: _taller.latitude,
+              longitude: _taller.longitude,
+              onUbicacion: (lat, lng) {
+                _latitude = lat;
+                _longitude = lng;
+              },
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _telefono,
               keyboardType: TextInputType.phone,
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]'))],
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')),
+              ],
               decoration: decoracionCampo('Teléfono', Icons.phone_outlined),
             ),
             const SizedBox(height: 12),
@@ -182,7 +231,10 @@ class _EditarNegocioSheetState extends State<_EditarNegocioSheet> {
               controller: _anios,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: decoracionCampo('Años de experiencia', Icons.workspace_premium_outlined),
+              decoration: decoracionCampo(
+                'Años de experiencia',
+                Icons.workspace_premium_outlined,
+              ),
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -190,7 +242,10 @@ class _EditarNegocioSheetState extends State<_EditarNegocioSheet> {
               minLines: 2,
               maxLines: 4,
               textCapitalization: TextCapitalization.sentences,
-              decoration: decoracionCampo('Descripción del negocio', Icons.notes),
+              decoration: decoracionCampo(
+                'Descripción del negocio',
+                Icons.notes,
+              ),
             ),
             const SizedBox(height: 20),
             ListenableBuilder(
@@ -212,8 +267,10 @@ class _EditarNegocioSheetState extends State<_EditarNegocioSheet> {
 // HORARIO DE ATENCIÓN
 // ==========================================
 
-Future<bool?> mostrarEditarHorario(BuildContext context, TailorProfileController controller) =>
-    _abrir<bool>(context, _HorarioSheet(controller: controller));
+Future<bool?> mostrarEditarHorario(
+  BuildContext context,
+  TailorProfileController controller,
+) => _abrir<bool>(context, _HorarioSheet(controller: controller));
 
 class _HorarioSheet extends StatefulWidget {
   final TailorProfileController controller;
@@ -258,10 +315,16 @@ class _HorarioSheetState extends State<_HorarioSheet> {
   Future<void> _guardar() async {
     for (final f in _franjas.values) {
       if (f.cierra.compareTo(f.abre) <= 0) {
-        return mostrarAviso(context, 'La hora de cierre debe ser después de la de apertura.', '');
+        return mostrarAviso(
+          context,
+          'La hora de cierre debe ser después de la de apertura.',
+          '',
+        );
       }
     }
-    final error = await widget.controller.guardarHorario(HorarioTaller(_franjas));
+    final error = await widget.controller.guardarHorario(
+      HorarioTaller(_franjas),
+    );
     if (!mounted) return;
     if (error != null) return mostrarAviso(context, error, '');
     Navigator.pop(context, true);
@@ -272,7 +335,9 @@ class _HorarioSheetState extends State<_HorarioSheet> {
       value: _horas.contains(valor) ? valor : null,
       isDense: true,
       underline: const SizedBox.shrink(),
-      items: [for (final h in _horas) DropdownMenuItem(value: h, child: Text(h))],
+      items: [
+        for (final h in _horas) DropdownMenuItem(value: h, child: Text(h)),
+      ],
       onChanged: (v) => v == null ? null : onChanged(v),
     );
   }
@@ -292,7 +357,9 @@ class _HorarioSheetState extends State<_HorarioSheet> {
               child: TextButton.icon(
                 onPressed: _copiarLunes,
                 icon: const Icon(Icons.copy_all_outlined, size: 18),
-                label: const Text('Usar el horario del lunes de martes a sábado'),
+                label: const Text(
+                  'Usar el horario del lunes de martes a sábado',
+                ),
                 style: TextButton.styleFrom(foregroundColor: AppColors.verde),
               ),
             ),
@@ -318,7 +385,10 @@ class _HorarioSheetState extends State<_HorarioSheet> {
         children: [
           SizedBox(
             width: 92,
-            child: Text(nombre, style: const TextStyle(fontWeight: FontWeight.w600)),
+            child: Text(
+              nombre,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
           ),
           Switch(
             value: franja != null,
@@ -334,9 +404,19 @@ class _HorarioSheetState extends State<_HorarioSheet> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 4,
                 children: [
-                  _selector(franja.abre, (v) => setState(() => _franjas[dia] = FranjaHorario(v, franja.cierra))),
+                  _selector(
+                    franja.abre,
+                    (v) => setState(
+                      () => _franjas[dia] = FranjaHorario(v, franja.cierra),
+                    ),
+                  ),
                   const Text('a'),
-                  _selector(franja.cierra, (v) => setState(() => _franjas[dia] = FranjaHorario(franja.abre, v))),
+                  _selector(
+                    franja.cierra,
+                    (v) => setState(
+                      () => _franjas[dia] = FranjaHorario(franja.abre, v),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -354,8 +434,10 @@ Future<bool?> mostrarServicioSheet(
   BuildContext context,
   TailorProfileController controller, {
   ServicioTaller? existente,
-}) =>
-    _abrir<bool>(context, _ServicioSheet(controller: controller, existente: existente));
+}) => _abrir<bool>(
+  context,
+  _ServicioSheet(controller: controller, existente: existente),
+);
 
 class _ServicioSheet extends StatefulWidget {
   final TailorProfileController controller;
@@ -368,12 +450,20 @@ class _ServicioSheet extends StatefulWidget {
 
 class _ServicioSheetState extends State<_ServicioSheet> {
   final _formKey = GlobalKey<FormState>();
-  late final _nombre = TextEditingController(text: widget.existente?.nombre ?? '');
-  late final _descripcion = TextEditingController(text: widget.existente?.descripcion ?? '');
-  late final _precio = TextEditingController(
-    text: widget.existente?.precioDesde == null ? '' : widget.existente!.precioDesde!.round().toString(),
+  late final _nombre = TextEditingController(
+    text: widget.existente?.nombre ?? '',
   );
-  late final _duracion = TextEditingController(text: widget.existente?.duracion ?? '');
+  late final _descripcion = TextEditingController(
+    text: widget.existente?.descripcion ?? '',
+  );
+  late final _precio = TextEditingController(
+    text: widget.existente?.precioDesde == null
+        ? ''
+        : widget.existente!.precioDesde!.round().toString(),
+  );
+  late final _duracion = TextEditingController(
+    text: widget.existente?.duracion ?? '',
+  );
 
   @override
   void dispose() {
@@ -400,7 +490,13 @@ class _ServicioSheetState extends State<_ServicioSheet> {
 
   Future<void> _eliminar() async {
     final servicio = widget.existente!;
-    if (!await confirmarEliminar(context, 'Eliminar servicio', '¿Eliminar "${servicio.nombre}"?')) return;
+    if (!await confirmarEliminar(
+      context,
+      'Eliminar servicio',
+      '¿Eliminar "${servicio.nombre}"?',
+    )) {
+      return;
+    }
     final error = await widget.controller.eliminarServicio(servicio);
     if (!mounted) return;
     if (error != null) return mostrarAviso(context, error, '');
@@ -420,20 +516,30 @@ class _ServicioSheetState extends State<_ServicioSheet> {
               controller: _nombre,
               textCapitalization: TextCapitalization.sentences,
               maxLength: 60,
-              decoration: decoracionCampo('Servicio (ej: Trajes a medida)', Icons.checkroom_outlined),
-              validator: (v) => (v ?? '').trim().isEmpty ? 'Escribe el servicio' : null,
+              decoration: decoracionCampo(
+                'Servicio (ej: Trajes a medida)',
+                Icons.checkroom_outlined,
+              ),
+              validator: (v) =>
+                  (v ?? '').trim().isEmpty ? 'Escribe el servicio' : null,
             ),
             const SizedBox(height: 6),
             TextFormField(
               controller: _precio,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: decoracionCampo('Precio desde (opcional)', Icons.payments_outlined),
+              decoration: decoracionCampo(
+                'Precio desde (opcional)',
+                Icons.payments_outlined,
+              ),
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _duracion,
-              decoration: decoracionCampo('Tiempo aproximado (ej: 15 días)', Icons.schedule_outlined),
+              decoration: decoracionCampo(
+                'Tiempo aproximado (ej: 15 días)',
+                Icons.schedule_outlined,
+              ),
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -441,13 +547,18 @@ class _ServicioSheetState extends State<_ServicioSheet> {
               minLines: 2,
               maxLines: 3,
               textCapitalization: TextCapitalization.sentences,
-              decoration: decoracionCampo('Descripción (opcional)', Icons.notes),
+              decoration: decoracionCampo(
+                'Descripción (opcional)',
+                Icons.notes,
+              ),
             ),
             const SizedBox(height: 20),
             ListenableBuilder(
               listenable: widget.controller,
               builder: (_, _) => BotonGuardar(
-                texto: widget.existente == null ? 'Agregar servicio' : 'Guardar cambios',
+                texto: widget.existente == null
+                    ? 'Agregar servicio'
+                    : 'Guardar cambios',
                 guardando: widget.controller.guardando,
                 onPressed: _guardar,
               ),
@@ -476,8 +587,10 @@ Future<bool?> mostrarTrabajoCatalogo(
   BuildContext context,
   TailorProfileController controller, {
   Prenda? existente,
-}) =>
-    _abrir<bool>(context, _TrabajoSheet(controller: controller, existente: existente));
+}) => _abrir<bool>(
+  context,
+  _TrabajoSheet(controller: controller, existente: existente),
+);
 
 class _TrabajoSheet extends StatefulWidget {
   final TailorProfileController controller;
@@ -490,8 +603,12 @@ class _TrabajoSheet extends StatefulWidget {
 
 class _TrabajoSheetState extends State<_TrabajoSheet> {
   final _formKey = GlobalKey<FormState>();
-  late final _nombre = TextEditingController(text: widget.existente?.nombre ?? '');
-  late final _descripcion = TextEditingController(text: widget.existente?.descripcion ?? '');
+  late final _nombre = TextEditingController(
+    text: widget.existente?.nombre ?? '',
+  );
+  late final _descripcion = TextEditingController(
+    text: widget.existente?.descripcion ?? '',
+  );
   XFile? _imagen;
   Uint8List? _vistaPrevia;
 
@@ -530,7 +647,13 @@ class _TrabajoSheetState extends State<_TrabajoSheet> {
 
   Future<void> _eliminar() async {
     final trabajo = widget.existente!;
-    if (!await confirmarEliminar(context, 'Eliminar trabajo', 'Se borrará "${trabajo.nombre}" y su foto.')) return;
+    if (!await confirmarEliminar(
+      context,
+      'Eliminar trabajo',
+      'Se borrará "${trabajo.nombre}" y su foto.',
+    )) {
+      return;
+    }
     final error = await widget.controller.eliminarTrabajo(trabajo);
     if (!mounted) return;
     if (error != null) return mostrarAviso(context, error, '');
@@ -543,17 +666,24 @@ class _TrabajoSheetState extends State<_TrabajoSheet> {
     final Widget foto = _vistaPrevia != null
         ? Image.memory(_vistaPrevia!, fit: BoxFit.cover)
         : url != null
-            ? Image.network(url, fit: BoxFit.cover)
-            : const Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.add_photo_alternate_outlined, size: 40, color: AppColors.verde),
-                    SizedBox(height: 6),
-                    Text('Elegir foto desde archivos', style: TextStyle(color: AppColors.verde)),
-                  ],
+        ? Image.network(url, fit: BoxFit.cover)
+        : const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.add_photo_alternate_outlined,
+                  size: 40,
+                  color: AppColors.verde,
                 ),
-              );
+                SizedBox(height: 6),
+                Text(
+                  'Elegir foto desde archivos',
+                  style: TextStyle(color: AppColors.verde),
+                ),
+              ],
+            ),
+          );
 
     return HojaInferior(
       titulo: widget.existente == null ? 'Nuevo trabajo' : 'Editar trabajo',
@@ -579,7 +709,10 @@ class _TrabajoSheetState extends State<_TrabajoSheet> {
                           bottom: 10,
                           child: FilledButton.icon(
                             onPressed: _elegir,
-                            icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                            icon: const Icon(
+                              Icons.photo_camera_outlined,
+                              size: 18,
+                            ),
                             label: const Text('Cambiar foto'),
                             style: FilledButton.styleFrom(
                               backgroundColor: Colors.black54,
@@ -596,8 +729,12 @@ class _TrabajoSheetState extends State<_TrabajoSheet> {
             TextFormField(
               controller: _nombre,
               textCapitalization: TextCapitalization.sentences,
-              decoration: decoracionCampo('Nombre (ej: Traje de novio)', Icons.checkroom_outlined),
-              validator: (v) => (v ?? '').trim().isEmpty ? 'Escribe un nombre' : null,
+              decoration: decoracionCampo(
+                'Nombre (ej: Traje de novio)',
+                Icons.checkroom_outlined,
+              ),
+              validator: (v) =>
+                  (v ?? '').trim().isEmpty ? 'Escribe un nombre' : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -611,7 +748,9 @@ class _TrabajoSheetState extends State<_TrabajoSheet> {
             ListenableBuilder(
               listenable: widget.controller,
               builder: (_, _) => BotonGuardar(
-                texto: widget.existente == null ? 'Agregar al catálogo' : 'Guardar cambios',
+                texto: widget.existente == null
+                    ? 'Agregar al catálogo'
+                    : 'Guardar cambios',
                 guardando: widget.controller.guardando,
                 onPressed: _guardar,
               ),

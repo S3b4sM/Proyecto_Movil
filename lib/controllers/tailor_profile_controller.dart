@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../core/app_error.dart';
 import '../core/imagenes.dart';
 import '../models/prenda.dart';
@@ -23,10 +24,10 @@ class TailorProfileController extends ChangeNotifier {
     ServiciosTallerService? serviciosService,
     CatalogoService? catalogoService,
     AuthService? authService,
-  })  : _tallerService = tallerService ?? TallerService(),
-        _serviciosServiceInyectado = serviciosService,
-        _catalogoServiceInyectado = catalogoService,
-        _authService = authService ?? AuthService();
+  }) : _tallerService = tallerService ?? TallerService(),
+       _serviciosServiceInyectado = serviciosService,
+       _catalogoServiceInyectado = catalogoService,
+       _authService = authService ?? AuthService();
 
   final String tallerId;
   final TallerService _tallerService;
@@ -36,7 +37,8 @@ class TailorProfileController extends ChangeNotifier {
 
   // Se crean al usarse, para que las pruebas no necesiten Supabase
   ServiciosTallerService get _serviciosService =>
-      _serviciosServiceInyectado ?? (_serviciosCreado ??= ServiciosTallerService());
+      _serviciosServiceInyectado ??
+      (_serviciosCreado ??= ServiciosTallerService());
   CatalogoService get _catalogoService =>
       _catalogoServiceInyectado ?? (_catalogoCreado ??= CatalogoService());
   ServiciosTallerService? _serviciosCreado;
@@ -151,14 +153,14 @@ class TailorProfileController extends ChangeNotifier {
   }
 
   Future<String?> quitarFoto(String url) => _ejecutar(() async {
-        await _tallerService.quitarFotoGaleria(tallerId, url);
-        final actual = taller;
-        if (actual != null) {
-          taller = actual.copyWith(
-            galeria: actual.galeria.where((f) => f != url).toList(),
-          );
-        }
-      });
+    await _tallerService.quitarFotoGaleria(tallerId, url);
+    final actual = taller;
+    if (actual != null) {
+      taller = actual.copyWith(
+        galeria: actual.galeria.where((f) => f != url).toList(),
+      );
+    }
+  });
 
   Future<String?> cambiarBanner(XFile imagen) async {
     subiendoBanner = true;
@@ -180,8 +182,8 @@ class TailorProfileController extends ChangeNotifier {
   }
 
   Future<String?> quitarBanner() => _ejecutar(() async {
-        taller = await _tallerService.quitarBanner(taller!);
-      });
+    taller = await _tallerService.quitarBanner(taller!);
+  });
 
   Future<String?> cambiarLogo(XFile imagen) async {
     subiendoLogo = true;
@@ -202,8 +204,8 @@ class TailorProfileController extends ChangeNotifier {
   }
 
   Future<String?> quitarLogo() => _ejecutar(() async {
-        taller = await _tallerService.quitarLogo(taller!);
-      });
+    taller = await _tallerService.quitarLogo(taller!);
+  });
 
   // ==========================================
   // DATOS Y HORARIO
@@ -216,22 +218,25 @@ class TailorProfileController extends ChangeNotifier {
     String? address,
     String? phone,
     int yearsExperience = 0,
-  }) =>
-      _ejecutar(() async {
-        taller = await _tallerService.actualizarDatos(
-          tallerId,
-          name: name,
-          specialty: specialty,
-          description: description,
-          address: address,
-          phone: phone,
-          yearsExperience: yearsExperience,
-        );
-      });
+    double? latitude,
+    double? longitude,
+  }) => _ejecutar(() async {
+    taller = await _tallerService.actualizarDatos(
+      tallerId,
+      name: name,
+      specialty: specialty,
+      description: description,
+      address: address,
+      phone: phone,
+      yearsExperience: yearsExperience,
+      latitude: latitude,
+      longitude: longitude,
+    );
+  });
 
   Future<String?> guardarHorario(HorarioTaller horario) => _ejecutar(() async {
-        taller = await _tallerService.guardarHorario(tallerId, horario);
-      });
+    taller = await _tallerService.guardarHorario(tallerId, horario);
+  });
 
   // ==========================================
   // SERVICIOS
@@ -243,22 +248,22 @@ class TailorProfileController extends ChangeNotifier {
     String? descripcion,
     double? precioDesde,
     String? duracion,
-  }) =>
-      _ejecutar(() async {
-        final guardado = await _serviciosService.guardar(
-          tallerId: tallerId,
-          id: existente?.id,
-          nombre: nombre,
-          descripcion: descripcion,
-          precioDesde: precioDesde,
-          duracion: duracion,
-        );
-        servicios = existente == null
-            ? [...servicios, guardado]
-            : [for (final s in servicios) s.id == guardado.id ? guardado : s];
-      });
+  }) => _ejecutar(() async {
+    final guardado = await _serviciosService.guardar(
+      tallerId: tallerId,
+      id: existente?.id,
+      nombre: nombre,
+      descripcion: descripcion,
+      precioDesde: precioDesde,
+      duracion: duracion,
+    );
+    servicios = existente == null
+        ? [...servicios, guardado]
+        : [for (final s in servicios) s.id == guardado.id ? guardado : s];
+  });
 
-  Future<String?> eliminarServicio(ServicioTaller servicio) => _ejecutar(() async {
+  Future<String?> eliminarServicio(ServicioTaller servicio) =>
+      _ejecutar(() async {
         await _serviciosService.eliminar(servicio.id);
         servicios = servicios.where((s) => s.id != servicio.id).toList();
       });
@@ -273,45 +278,44 @@ class TailorProfileController extends ChangeNotifier {
     required String nombre,
     String? descripcion,
     XFile? imagen,
-  }) =>
-      _ejecutar(() async {
-        var url = existente?.imagenUrl;
-        if (imagen != null) {
-          url = await _catalogoService.subirImagen(
-            tallerId,
-            await imagen.readAsBytes(),
-            extensionDe(imagen.name),
+  }) => _ejecutar(() async {
+    var url = existente?.imagenUrl;
+    if (imagen != null) {
+      url = await _catalogoService.subirImagen(
+        tallerId,
+        await imagen.readAsBytes(),
+        extensionDe(imagen.name),
+      );
+    }
+    final guardado = existente == null
+        ? await _catalogoService.crear(
+            tallerId: tallerId,
+            nombre: nombre,
+            descripcion: descripcion,
+            imagenUrl: url,
+          )
+        : await _catalogoService.actualizar(
+            existente.id,
+            nombre: nombre,
+            tipo: existente.tipo,
+            descripcion: descripcion,
+            precioBase: existente.precioBase,
+            imagenUrl: url,
           );
-        }
-        final guardado = existente == null
-            ? await _catalogoService.crear(
-                tallerId: tallerId,
-                nombre: nombre,
-                descripcion: descripcion,
-                imagenUrl: url,
-              )
-            : await _catalogoService.actualizar(
-                existente.id,
-                nombre: nombre,
-                tipo: existente.tipo,
-                descripcion: descripcion,
-                precioBase: existente.precioBase,
-                imagenUrl: url,
-              );
-        // La foto reemplazada ya no se usa
-        if (imagen != null && existente?.imagenUrl != null) {
-          await _tallerService.borrarArchivo(existente!.imagenUrl);
-        }
-        catalogo = existente == null
-            ? [guardado, ...catalogo]
-            : [for (final p in catalogo) p.id == guardado.id ? guardado : p];
-      });
+    // La foto reemplazada ya no se usa
+    if (imagen != null && existente?.imagenUrl != null) {
+      await _tallerService.borrarArchivo(existente!.imagenUrl);
+    }
+    catalogo = existente == null
+        ? [guardado, ...catalogo]
+        : [for (final p in catalogo) p.id == guardado.id ? guardado : p];
+  });
 
   Future<String?> eliminarTrabajo(Prenda trabajo) => _ejecutar(() async {
-        await _catalogoService.eliminar(trabajo.id);
-        await _tallerService.borrarArchivo(trabajo.imagenUrl);
-        catalogo = catalogo.where((p) => p.id != trabajo.id).toList();
-      });
+    await _catalogoService.eliminar(trabajo.id);
+    await _tallerService.borrarArchivo(trabajo.imagenUrl);
+    catalogo = catalogo.where((p) => p.id != trabajo.id).toList();
+  });
 
   Future<void> cerrarSesion() => _authService.signOut();
 

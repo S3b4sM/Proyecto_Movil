@@ -1,3 +1,4 @@
+import '../../../services/auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/app_colors.dart';
@@ -405,6 +406,7 @@ class _AdminTeamViewState extends State<AdminTeamView> {
                                   },
                                 );
 
+                                AuthService.validarNuevoRegistro(authRes);
                                 final newUserId = authRes.user?.id;
                                 if (newUserId != null && widget.tallerId.isNotEmpty) {
                                   await _supabase.from('taller_members').upsert({

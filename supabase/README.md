@@ -88,3 +88,10 @@ La migración `20261109153844_ubicacion_taller_registro.sql` hace que el registr
 copie `latitude` y `longitude` desde los datos enviados por el formulario a
 `talleres`. Recupera también coordenadas numéricas válidas de registros existentes
 que no tenían ubicación, sin sobrescribir las ubicaciones ya guardadas.
+
+## Nombre del taller
+La migración `20261109155256_nombre_taller_unico.sql` impide nombres repetidos
+ignorando mayúsculas y espacios repetidos. El formulario consulta
+`nombre_taller_disponible` antes del registro; el índice único protege también
+contra registros simultáneos y cambios de nombre. La consulta pública devuelve
+solo disponibilidad del nombre comercial, sin datos de usuarios ni correos.

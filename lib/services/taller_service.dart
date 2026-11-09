@@ -1,6 +1,8 @@
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../models/prenda.dart';
 import '../models/taller.dart';
 import '../models/usuario.dart';
@@ -9,15 +11,18 @@ import '../models/usuario.dart';
 /// las imágenes del bucket 'talleres_media'.
 class TallerService {
   TallerService({SupabaseClient? client})
-      : _supabase = client ?? Supabase.instance.client;
+    : _supabase = client ?? Supabase.instance.client;
 
   final SupabaseClient _supabase;
 
   static const String _bucket = 'talleres_media';
 
   Future<Taller> obtenerTaller(String tallerId) async {
-    final data =
-        await _supabase.from('talleres').select().eq('id', tallerId).single();
+    final data = await _supabase
+        .from('talleres')
+        .select()
+        .eq('id', tallerId)
+        .single();
     return Taller.fromJson(data);
   }
 
@@ -57,11 +62,24 @@ class TallerService {
     String? address,
     String? phone,
     int yearsExperience = 0,
+    double? latitude,
+    double? longitude,
   }) async {
+    if ((latitude == null) != (longitude == null) ||
+        (latitude != null &&
+            (!latitude.isFinite || latitude < -90 || latitude > 90)) ||
+        (longitude != null &&
+            (!longitude.isFinite || longitude < -180 || longitude > 180))) {
+      throw ArgumentError('Selecciona una ubicación válida para el taller.');
+    }
     final data = await _supabase
         .from('talleres')
         .update({
           'name': name.trim(),
+          if (latitude != null && longitude != null) ...{
+            'latitude': latitude,
+            'longitude': longitude,
+          },
           'specialty': _textoONulo(specialty),
           'description': _textoONulo(description),
           'address': _textoONulo(address),
@@ -81,10 +99,10 @@ class TallerService {
     String extension,
   ) async {
     final url = await _subirImagen(tallerId, 'galeria', bytes, extension);
-    await _supabase.rpc('add_galeria_foto', params: {
-      'p_taller_id': tallerId,
-      'p_url': url,
-    });
+    await _supabase.rpc(
+      'add_galeria_foto',
+      params: {'p_taller_id': tallerId, 'p_url': url},
+    );
     return url;
   }
 
@@ -160,10 +178,10 @@ class TallerService {
 
   /// Quita una foto de la galería y borra su archivo.
   Future<void> quitarFotoGaleria(String tallerId, String url) async {
-    await _supabase.rpc('quitar_galeria_foto', params: {
-      'p_taller_id': tallerId,
-      'p_url': url,
-    });
+    await _supabase.rpc(
+      'quitar_galeria_foto',
+      params: {'p_taller_id': tallerId, 'p_url': url},
+    );
     await borrarArchivo(url);
   }
 
@@ -175,7 +193,6 @@ class TallerService {
     try {
       await _supabase.storage.from(_bucket).remove([ruta]);
     } catch (e) {
-
       debugPrint('No se pudo borrar $ruta: $e');
     }
   }
@@ -186,7 +203,9 @@ class TallerService {
     const marcador = '/$_bucket/';
     final i = url.indexOf(marcador);
     if (i < 0) return null;
-    return Uri.decodeComponent(url.substring(i + marcador.length).split('?').first);
+    return Uri.decodeComponent(
+      url.substring(i + marcador.length).split('?').first,
+    );
   }
 
   // Las rutas empiezan por el id del taller: la política de Storage solo
@@ -198,9 +217,12 @@ class TallerService {
     String extension,
   ) async {
     final ext = extension.toLowerCase().replaceAll('.', '');
-    final ruta = '$tallerId/$carpeta/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    final ruta =
+        '$tallerId/$carpeta/${DateTime.now().millisecondsSinceEpoch}.$ext';
 
-    await _supabase.storage.from(_bucket).uploadBinary(
+    await _supabase.storage
+        .from(_bucket)
+        .uploadBinary(
           ruta,
           bytes,
           fileOptions: FileOptions(

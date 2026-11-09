@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/supabase_config.dart';
+import '../../services/auth_service.dart';
 
 class RegisterTailorScreen extends StatefulWidget {
   final String tallerId; // ID del taller donde se vinculará el sastre
@@ -53,6 +54,7 @@ class _RegisterTailorScreenState extends State<RegisterTailorScreen> {
         data: {'full_name': _nombreController.text.trim()},
       );
 
+      AuthService.validarNuevoRegistro(response);
       final user = response.user;
       if (user == null) throw Exception('No se pudo crear el usuario.');
 

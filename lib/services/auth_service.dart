@@ -1,9 +1,10 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../models/taller_member.dart';
 
 class AuthService {
   AuthService({SupabaseClient? client})
-      : _supabase = client ?? Supabase.instance.client;
+    : _supabase = client ?? Supabase.instance.client;
 
   final SupabaseClient _supabase;
 
@@ -40,6 +41,7 @@ class AuthService {
       },
     );
 
+    validarNuevoRegistro(response);
     return response;
   }
 
@@ -55,7 +57,8 @@ class AuthService {
     double? latitude,
     double? longitude,
   }) async {
-    return await _supabase.auth.signUp(
+    await validarNombreTaller(tallerName);
+    final response = await _supabase.auth.signUp(
       email: email.trim(),
       password: password,
       data: {
@@ -65,10 +68,42 @@ class AuthService {
         'specialty': specialty.trim(),
         'address': address.trim(),
         'years_experience': yearsExperience ?? 0,
-        if (latitude != null) 'latitude': latitude,
-        if (longitude != null) 'longitude': longitude,
+        'latitude': ?latitude,
+        'longitude': ?longitude,
       },
     );
+    validarNuevoRegistro(response);
+    return response;
+  }
+
+  /// Supabase puede simular un alta para un correo confirmado ya existente.
+  /// Una respuesta sin identidades no representa una cuenta nueva.
+  static void validarNuevoRegistro(AuthResponse response) {
+    if (response.user == null) {
+      throw const AuthException(
+        'No se pudo crear la cuenta. Inténtalo nuevamente.',
+      );
+    }
+    if (response.session == null &&
+        response.user!.identities?.isEmpty == true) {
+      throw const AuthException(
+        'Ya existe una cuenta registrada con este correo electrónico.',
+        code: 'user_already_exists',
+      );
+    }
+  }
+
+  Future<void> validarNombreTaller(String nombre) async {
+    final disponible = await _supabase.rpc(
+      'nombre_taller_disponible',
+      params: {'p_nombre': nombre.trim()},
+    );
+    if (disponible != true) {
+      throw const AuthException(
+        'Ya existe un taller con este nombre. Elige otro.',
+        code: 'taller_name_taken',
+      );
+    }
   }
 
   Future<TallerMember?> obtenerMembresia() async {
@@ -133,10 +168,12 @@ class AuthService {
   static String getReadableErrorMessage(Object error) {
     if (error is AuthException) {
       final msg = error.message.toLowerCase();
-      if (msg.contains('invalid login credentials') || msg.contains('invalid credentials')) {
+      if (msg.contains('invalid login credentials') ||
+          msg.contains('invalid credentials')) {
         return 'Correo o contraseña incorrectos. Por favor verifica tus datos.';
       }
-      if (msg.contains('user already registered') || msg.contains('already exists')) {
+      if (msg.contains('user already registered') ||
+          msg.contains('already exists')) {
         return 'Ya existe una cuenta registrada con este correo electrónico.';
       }
       if (msg.contains('password should be at least')) {
