@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_places_flutter/google_places_flutter.dart';
-import 'package:google_places_flutter/model/prediction.dart';
-import 'package:modistapp/core/supabase_config.dart';
+import 'package:flutter_typeahead/flutter_typeahead.dart';
+import 'package:modistapp/services/address_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthResponse;
 import '../../services/auth_service.dart';
 import '../../shared/widgets/widgets.dart';
@@ -27,8 +26,6 @@ class _RegisterViewState extends State<RegisterView> {
 
   double? _tailorLatitude;
   double? _tailorLongitude;
-  
-  final String _googleApiKey = SupabaseConfig.googleApiKey;
 
   final _clientNameController = TextEditingController();
   final _clientEmailController = TextEditingController();
@@ -345,41 +342,83 @@ class _RegisterViewState extends State<RegisterView> {
           ),
           const SizedBox(height: 20),
           
-          GooglePlaceAutoCompleteTextField(
-            textEditingController: _tailorAddressController,
-            googleAPIKey: _googleApiKey,
-            inputDecoration: InputDecoration(
-              labelText: 'DIRECCIÓN DEL LOCAL / TALLER',
-              hintText: 'Calle 12 # 8-45, Valledupar',
-              prefixIcon: const Icon(Icons.location_on_outlined, color: Color(0xFF64748B)),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFF1A4331), width: 1.5),
-              ),
-            ),
-            debounceTime: 400,
-            countries: const ["co"],
-            isLatLngRequired: true,
-            getPlaceDetailWithLatLng: (Prediction prediction) {
+          
+          TypeAheadField<Map<String, dynamic>>(
+            controller: _tailorAddressController,
+            debounceDuration: const Duration(milliseconds: 500),
+            builder: (context, controller, focusNode) {
+              return TextFormField(
+                controller: controller,
+                focusNode: focusNode,
+                decoration: InputDecoration(
+                  labelText: 'DIRECCIÓN DEL LOCAL / TALLER',
+                  hintText: 'Ej. Calle 12 # 8-45, Valledupar',
+                  prefixIcon: const Icon(
+                    Icons.location_on_outlined,
+                    color: Color(0xFF64748B),
+                  ),
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: Colors.grey.shade300,
+                    ),
+                  ),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Requerido';
+                  }
+
+                  if (_tailorLatitude == null ||
+                      _tailorLongitude == null) {
+                    return 'Selecciona una dirección válida de la lista';
+                  }
+
+                  return null;
+                },
+              );
+            },
+
+            suggestionsCallback: (search) async {
+              if (search.trim().length < 3) return [];
+
+              return await AddressService.buscarDireccionesOSM(search);
+            },
+
+            itemBuilder: (context, suggestion) {
+              return ListTile(
+                leading: const Icon(
+                  Icons.location_on,
+                  color: Color(0xFF1A4331),
+                ),
+                title: Text(
+                  suggestion['direccion']?.toString() ?? '',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14),
+                ),
+              );
+            },
+
+            onSelected: (suggestion) {
               setState(() {
-                _tailorLatitude = double.tryParse(prediction.lat ?? '0');
-                _tailorLongitude = double.tryParse(prediction.lng ?? '0');
-                _tailorAddressController.text = prediction.description ?? '';
+                _tailorAddressController.text =
+                    suggestion['direccion']?.toString() ?? '';
+
+                _tailorLatitude =
+                    (suggestion['lat'] as num).toDouble();
+
+                _tailorLongitude =
+                    (suggestion['lng'] as num).toDouble();
               });
             },
-            itemClick: (Prediction prediction) {
-              _tailorAddressController.text = prediction.description ?? '';
-            },
+
+            emptyBuilder: (context) => const Padding(
+              padding: EdgeInsets.all(12),
+              child: Text('No se encontraron direcciones'),
+            ),
           ),
           const SizedBox(height: 20),
 
