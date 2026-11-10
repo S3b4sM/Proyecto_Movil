@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../shared/widgets/resenas_widgets.dart';
 
 class SolicitarPedidoView extends StatefulWidget {
   final String tallerId;
@@ -154,6 +155,9 @@ class _SolicitarPedidoViewState extends State<SolicitarPedidoView> {
                     ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                     : const Text('Enviar Solicitud al Sastre', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
               ),
+              const SizedBox(height: 32),
+              // Lo que opinan otros clientes antes de pedir
+              SeccionResenasTaller(tallerId: widget.tallerId),
             ],
           ),
         ),

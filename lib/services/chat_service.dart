@@ -11,6 +11,9 @@ class ChatService {
 
   final SupabaseClient _supabase;
 
+  /// Usuario actual: solo puede eliminar los mensajes que escribió.
+  String? get miId => _supabase.auth.currentUser?.id;
+
   /// Conversaciones del taller; emite de nuevo con cada cambio.
   Stream<List<Conversacion>> escucharConversaciones(String tallerId) {
     return _supabase
@@ -119,6 +122,35 @@ class ChatService {
       'contenido': texto,
       'medidas_pedidas': claves,
     });
+  }
+
+  /// El cliente le envía al taller una copia de una de sus fichas.
+  Future<void> enviarMedidas({
+    required String conversacionId,
+    required String tallerId,
+    required MedidasEnviadas medidas,
+    required String texto,
+  }) async {
+    await _supabase.from('mensajes').insert({
+      'conversacion_id': conversacionId,
+      'taller_id': tallerId,
+      'contenido': texto,
+      'medidas_enviadas': medidas.toJson(),
+    });
+  }
+
+  /// Elimina un mensaje propio para todos y borra su foto del bucket.
+  Future<void> eliminarMensaje(String mensajeId) async {
+    final url = await _supabase.rpc<String?>('eliminar_mensaje', params: {
+      'p_mensaje_id': mensajeId,
+    });
+    final ruta = url == null ? null : rutaEnBucket(url, 'chat_fotos');
+    if (ruta == null) return;
+    try {
+      await _supabase.storage.from('chat_fotos').remove([ruta]);
+    } catch (_) {
+      // El mensaje ya no muestra la foto; el archivo suelto no es crítico
+    }
   }
 
   Future<void> marcarLeida(String conversacionId) async {

@@ -165,6 +165,33 @@ class AuthService {
     await _supabase.auth.signOut();
   }
 
+  // ------------------------------------------------------------------
+  // Recuperar contraseña (sirve igual para cliente, sastre y admin)
+  // ------------------------------------------------------------------
+
+  /// Envía al correo el código (y el enlace) para crear una contraseña
+  /// nueva. En el celular el enlace vuelve a abrir la app.
+  Future<void> enviarCodigoRecuperacion(String email, {bool web = false}) async {
+    await _supabase.auth.resetPasswordForEmail(
+      email.trim(),
+      redirectTo: web ? null : 'io.supabase.modistapp://login-callback',
+    );
+  }
+
+  /// Comprueba el código del correo; si es correcto deja la sesión
+  /// iniciada para poder cambiar la contraseña.
+  Future<void> verificarCodigoRecuperacion(String email, String codigo) async {
+    await _supabase.auth.verifyOTP(
+      email: email.trim(),
+      token: codigo.trim(),
+      type: OtpType.recovery,
+    );
+  }
+
+  Future<void> cambiarContrasena(String nueva) async {
+    await _supabase.auth.updateUser(UserAttributes(password: nueva));
+  }
+
   static String getReadableErrorMessage(Object error) {
     if (error is AuthException) {
       final msg = error.message.toLowerCase();
@@ -181,6 +208,14 @@ class AuthService {
       }
       if (msg.contains('email not confirmed')) {
         return 'Por favor confirma tu correo electrónico antes de ingresar.';
+      }
+      if (msg.contains('token has expired') ||
+          (msg.contains('invalid') && msg.contains('otp')) ||
+          error.code == 'otp_expired') {
+        return 'El código no es válido o ya venció. Pide uno nuevo.';
+      }
+      if (msg.contains('should be different')) {
+        return 'La nueva contraseña debe ser distinta de la anterior.';
       }
       // 429: límite de envío de correos del servidor de Supabase
       if (error.statusCode == '429' || msg.contains('rate limit')) {

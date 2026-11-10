@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_error.dart';
+import '../../core/busqueda.dart';
+import '../../core/periodo_pedidos.dart';
+import '../../shared/widgets/filtros_lista.dart';
+import '../../models/pedido.dart';
 import '../../models/usuario.dart';
 import '../../services/pedido_service.dart';
 import 'orders/pedido_detalle_view.dart';
@@ -27,6 +31,10 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
   bool _isLoading = true;
   List<Map<String, dynamic>> _pedidos = [];
 
+  /// Por defecto solo los pedidos de los últimos 2 meses (y los activos).
+  PeriodoPedidos _periodo = const PeriodoPedidos();
+  String _busqueda = '';
+
   // Métricas
   int _activosCount = 0;
   int _pendientesCount = 0;
@@ -41,9 +49,10 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
   Future<void> _fetchPedidos() async {
     setState(() => _isLoading = true);
     try {
-      final response = await _supabase
-          .from('pedidos')
-          .select('''
+      final response = await _periodo
+          .aplicar(_supabase
+              .from('pedidos')
+              .select('''
             id,
             estado,
             fecha_entrega,
@@ -52,7 +61,7 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
             clientes (nombre_completo),
             catalogo_prendas (nombre, tipo)
           ''')
-          .eq('taller_id', widget.tallerId)
+              .eq('taller_id', widget.tallerId))
           .order('created_at', ascending: false);
 
       final data = List<Map<String, dynamic>>.from(response);
@@ -109,11 +118,23 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
     }
   }
 
+  /// Por estado y por búsqueda (cliente o lo que encargaron).
   List<Map<String, dynamic>> get _pedidosFiltrados {
-    if (_selectedFilter == 'Todos') {
-      return _pedidos;
-    }
-    return _pedidos.where((p) => p['estado'] == _selectedFilter).toList();
+    return _pedidos.where((p) {
+      if (_selectedFilter != 'Todos' && p['estado'] != _selectedFilter) return false;
+      final cliente = p['clientes'] as Map<String, dynamic>?;
+      final prenda = p['catalogo_prendas'] as Map<String, dynamic>?;
+      return coincideBusqueda(_busqueda, [
+        cliente?['nombre_completo'] as String?,
+        prenda?['nombre'] as String?,
+        p['observaciones'] as String?,
+      ]);
+    }).toList();
+  }
+
+  void _cambiarPeriodo(PeriodoPedidos periodo) {
+    setState(() => _periodo = periodo);
+    _fetchPedidos();
   }
 
   void _abrirModalCrearPedido() {
@@ -201,6 +222,25 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
                     ),
                   ),
 
+                  // Búsqueda y periodo
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: CampoBusqueda(
+                              hint: 'Buscar cliente o encargo',
+                              onChanged: (texto) => setState(() => _busqueda = texto),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          SelectorPeriodo(periodo: _periodo, onCambio: _cambiarPeriodo),
+                        ],
+                      ),
+                    ),
+                  ),
+
                   // 2. Chips de Filtros de Estado
                   SliverToBoxAdapter(
                     child: SingleChildScrollView(
@@ -252,9 +292,18 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
                   _pedidosFiltrados.isEmpty
                       ? SliverFillRemaining(
                           child: Center(
-                            child: Text(
-                              'No hay pedidos en estado "$_selectedFilter"',
-                              style: TextStyle(color: Colors.grey.shade600),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 24),
+                              child: Text(
+                                _busqueda.trim().isNotEmpty
+                                    ? 'Ningún pedido coincide con "${_busqueda.trim()}"'
+                                    : _selectedFilter == 'Todos'
+                                        ? 'No hay pedidos en "${_periodo.etiqueta()}"'
+                                        : 'No hay pedidos en estado "$_selectedFilter" '
+                                            'en "${_periodo.etiqueta()}"',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: Colors.grey.shade600),
+                              ),
                             ),
                           ),
                         )
@@ -329,7 +378,10 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
     final estado = pedido['estado'] as String? ?? 'Pendiente';
 
     final nombreCliente = cliente?['nombre_completo'] ?? 'Cliente sin nombre';
-    final nombrePrenda = prenda?['nombre'] ?? 'Servicio / Prenda';
+    final observaciones = (pedido['observaciones'] as String?)?.trim() ?? '';
+    final encargo = Pedido.tituloEncargo(prenda?['nombre'] as String?, observaciones);
+    // La nota completa solo si dice más que el título
+    final nota = observaciones.toLowerCase() == encargo.toLowerCase() ? '' : observaciones;
     final estadoColor = _getEstadoColor(estado);
 
     return Container(
@@ -356,21 +408,50 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Cabecera: Nombre de Cliente y Badge de Estado
+            // Cabecera: lo que mandaron a hacer y el estado
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFDF6EE),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFD4A373).withValues(alpha: 0.6)),
+                  ),
+                  child: const Icon(Icons.content_cut, size: 20, color: Color(0xFF8B5E34)),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    nombreCliente,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: Color(0xFF1A4331),
-                    ),
-                    overflow: TextOverflow.ellipsis,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'ENCARGO',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          letterSpacing: 1.2,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF8B5E34),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        encargo,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 17,
+                          height: 1.25,
+                          color: Color(0xFF1A4331),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
@@ -390,29 +471,31 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
                 const Icon(Icons.chevron_right, color: Colors.grey, size: 20),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
 
-            // Prenda / Servicio
+            // Cliente
             Row(
               children: [
-                const Icon(Icons.checkroom, size: 16, color: Colors.grey),
+                const Icon(Icons.person_outline, size: 16, color: Colors.grey),
                 const SizedBox(width: 6),
-                Text(
-                  nombrePrenda,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: Colors.black87,
-                    fontWeight: FontWeight.w500,
+                Expanded(
+                  child: Text(
+                    nombreCliente,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Colors.black87,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],
             ),
 
-            if (pedido['observaciones'] != null &&
-                (pedido['observaciones'] as String).isNotEmpty) ...[
+            if (nota.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(
-                'Nota: ${pedido['observaciones']}',
+                'Nota: $nota',
                 style: TextStyle(
                   fontSize: 12,
                   fontStyle: FontStyle.italic,

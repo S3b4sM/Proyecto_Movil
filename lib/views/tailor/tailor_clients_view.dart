@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/busqueda.dart';
+import '../../models/resena.dart';
+import '../../services/resenas_service.dart';
+import '../../shared/widgets/filtros_lista.dart';
+import '../../shared/widgets/resenas_widgets.dart';
 
 class TailorClientsView extends StatefulWidget {
   final String tallerId;
@@ -19,6 +24,7 @@ class _TailorClientsViewState extends State<TailorClientsView> {
   List<Map<String, dynamic>> _clientes = [];
   List<Map<String, dynamic>> _clientesFiltrados = [];
   final TextEditingController _searchController = TextEditingController();
+  Map<String, ResumenCalificacion> _reputacion = {};
 
   @override
   void initState() {
@@ -46,9 +52,11 @@ class _TailorClientsViewState extends State<TailorClientsView> {
       if (!mounted) return;
       setState(() {
         _clientes = data;
-        _clientesFiltrados = data;
         _isLoading = false;
       });
+      // Conserva lo que se estaba buscando al recargar la lista
+      _filtrarClientes(_searchController.text);
+      _cargarReputacion();
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -56,13 +64,29 @@ class _TailorClientsViewState extends State<TailorClientsView> {
     }
   }
 
+  /// Promedio que los talleres le han dado a cada cliente (sin la
+  /// migración de reseñas, la lista se ve igual que antes).
+  Future<void> _cargarReputacion() async {
+    try {
+      final reputacion = await ResenasService().resumenClientes([
+        for (final c in _clientes) c['id'] as String,
+      ]);
+      if (mounted) setState(() => _reputacion = reputacion);
+    } catch (e) {
+      debugPrint('No se pudo cargar la reputación de los clientes: $e');
+    }
+  }
+
+  /// Por nombre, correo o teléfono, sin importar tildes ni mayúsculas.
   void _filtrarClientes(String query) {
     setState(() {
-      _clientesFiltrados = _clientes.where((c) {
-        final nombre = (c['nombre_completo'] ?? '').toString().toLowerCase();
-        final email = (c['email'] ?? '').toString().toLowerCase();
-        return nombre.contains(query.toLowerCase()) || email.contains(query.toLowerCase());
-      }).toList();
+      _clientesFiltrados = _clientes
+          .where((c) => coincideBusqueda(query, [
+                c['nombre_completo'] as String?,
+                c['email'] as String?,
+                c['telefono'] as String?,
+              ]))
+          .toList();
     });
   }
 
@@ -413,20 +437,10 @@ class _TailorClientsViewState extends State<TailorClientsView> {
           // Buscador de Clientes
           Padding(
             padding: const EdgeInsets.all(16.0),
-            child: TextField(
+            child: CampoBusqueda(
               controller: _searchController,
               onChanged: _filtrarClientes,
-              decoration: InputDecoration(
-                hintText: 'Buscar cliente por nombre o correo...',
-                prefixIcon: const Icon(Icons.search, color: Color(0xFF1A4331)),
-                filled: true,
-                fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
-                ),
-              ),
+              hint: 'Buscar cliente por nombre, correo o teléfono',
             ),
           ),
 
@@ -437,7 +451,9 @@ class _TailorClientsViewState extends State<TailorClientsView> {
                 : _clientesFiltrados.isEmpty
                     ? Center(
                         child: Text(
-                          'No se encontraron clientes registrados',
+                          _searchController.text.trim().isEmpty
+                              ? 'No se encontraron clientes registrados'
+                              : 'Ningún cliente coincide con "${_searchController.text.trim()}"',
                           style: TextStyle(color: Colors.grey.shade600),
                         ),
                       )
@@ -474,9 +490,24 @@ class _TailorClientsViewState extends State<TailorClientsView> {
                                   ),
                                 ),
                               ),
-                              title: Text(
-                                nombre,
-                                style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF1A4331)),
+                              title: Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      nombre,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF1A4331)),
+                                    ),
+                                  ),
+                                  // Reputación del cliente en todos los talleres
+                                  if (_reputacion[cliente['id']] case final r?) ...[
+                                    const SizedBox(width: 6),
+                                    Tooltip(
+                                      message: 'Calificación que le han dado los talleres',
+                                      child: InsigniaCalificacion(resumen: r, tamano: 11),
+                                    ),
+                                  ],
+                                ],
                               ),
                               subtitle: Text(email, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                               trailing: Row(

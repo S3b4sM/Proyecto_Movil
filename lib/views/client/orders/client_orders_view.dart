@@ -2,6 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/busqueda.dart';
+import '../../../core/periodo_pedidos.dart';
+import '../../../models/resena.dart';
+import '../../../services/resenas_service.dart';
+import '../../../shared/widgets/resenas_widgets.dart';
+import '../../../shared/widgets/filtros_lista.dart';
 import '../widgets/order_detail_sheet.dart';
 
 class ClientOrdersView extends StatefulWidget {
@@ -23,6 +29,24 @@ class _ClientOrdersViewState extends State<ClientOrdersView> with SingleTickerPr
   bool _isLoading = true;
   List<Map<String, dynamic>> _pedidosActivos = [];
   List<Map<String, dynamic>> _pedidosHistorial = [];
+
+  /// Por defecto solo los pedidos de los últimos 2 meses (y los activos).
+  PeriodoPedidos _periodo = const PeriodoPedidos();
+
+  /// pedidoId -> estrellas que el cliente le dio al taller.
+  Map<String, int> _misCalificaciones = {};
+  String _busqueda = '';
+
+  /// Por taller o por prenda.
+  List<Map<String, dynamic>> _filtrar(List<Map<String, dynamic>> pedidos) => [
+        for (final p in pedidos)
+          if (coincideBusqueda(_busqueda, [p['taller'] as String?, p['prenda'] as String?])) p,
+      ];
+
+  void _cambiarPeriodo(PeriodoPedidos periodo) {
+    setState(() => _periodo = periodo);
+    _fetchPedidos();
+  }
   
   final Color _primaryGreen = const Color(0xFF1A4331);
 
@@ -78,9 +102,10 @@ class _ClientOrdersViewState extends State<ClientOrdersView> with SingleTickerPr
     }
 
     try {
-      final response = await _supabase
-          .from('pedidos')
-          .select('''
+      final response = await _periodo
+          .aplicar(_supabase
+              .from('pedidos')
+              .select('''
             id,
             estado,
             fecha_entrega,
@@ -91,7 +116,7 @@ class _ClientOrdersViewState extends State<ClientOrdersView> with SingleTickerPr
             catalogo_prendas (nombre, tipo),
             talleres (name)
           ''')
-          .eq('clientes.perfil_id', user.id)
+              .eq('clientes.perfil_id', user.id))
           .order('created_at', ascending: false);
 
       final List<Map<String, dynamic>> activos = [];
@@ -119,6 +144,7 @@ class _ClientOrdersViewState extends State<ClientOrdersView> with SingleTickerPr
         final bool tieneCosto = costoBruto != null && (costoBruto as num) > 0;
 
         final pedidoMap = {
+          'pedidoId': item['id'] as String,
           'id': 'PED-${item['id'].toString().substring(0, 6).toUpperCase()}',
           'estado': estado,
           'fechaEntrega': item['fecha_entrega'] != null 
@@ -144,6 +170,7 @@ class _ClientOrdersViewState extends State<ClientOrdersView> with SingleTickerPr
           _isLoading = false;
         });
       }
+      await _cargarCalificaciones();
     } catch (e) {
       debugPrint("Error fetching orders: $e");
       if (mounted) {
@@ -155,10 +182,33 @@ class _ClientOrdersViewState extends State<ClientOrdersView> with SingleTickerPr
     }
   }
 
+  /// Estrellas que el cliente ya le puso a cada pedido entregado. Sin la
+  /// migración de reseñas, simplemente no se muestran.
+  Future<void> _cargarCalificaciones() async {
+    final entregados = [
+      for (final p in _pedidosHistorial)
+        if (p['estado'] == 'Entregado') p['pedidoId'] as String,
+    ];
+    try {
+      final resenas = await ResenasService().dePedidos(entregados);
+      if (!mounted) return;
+      setState(() {
+        _misCalificaciones = {
+          for (final MapEntry(:key, :value) in resenas.entries)
+            for (final r in value)
+              if (r.autor == AutorResena.cliente) key: r.calificacion,
+        };
+      });
+    } catch (e) {
+      debugPrint('No se pudieron cargar las calificaciones: $e');
+    }
+  }
+
   void _abrirDetalle(Map<String, dynamic> pedido) {
     showOrderDetailSheet(
       context,
       pedido,
+      onCalificado: _cargarCalificaciones,
       onChat: () {
          widget.onNavigate(3); 
       },
@@ -194,12 +244,33 @@ class _ClientOrdersViewState extends State<ClientOrdersView> with SingleTickerPr
           ],
         ),
       ),
-      //TabBarView siempre está presente
-      body: TabBarView(
-        controller: _tabController,
+      body: Column(
         children: [
-          _buildList(_pedidosActivos, true),
-          _buildList(_pedidosHistorial, false),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: CampoBusqueda(
+                    hint: 'Buscar taller o prenda',
+                    onChanged: (texto) => setState(() => _busqueda = texto),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SelectorPeriodo(periodo: _periodo, onCambio: _cambiarPeriodo),
+              ],
+            ),
+          ),
+          //TabBarView siempre está presente
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildList(_filtrar(_pedidosActivos), true),
+                _buildList(_filtrar(_pedidosHistorial), false),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -219,7 +290,12 @@ class _ClientOrdersViewState extends State<ClientOrdersView> with SingleTickerPr
             Icon(Icons.receipt_long_outlined, size: 64, color: Colors.grey.shade300),
             const SizedBox(height: 16),
             Text(
-              isActivos ? 'No tienes pedidos activos' : 'No hay pedidos en el historial',
+              _busqueda.trim().isNotEmpty
+                  ? 'Ningún pedido coincide con "${_busqueda.trim()}"'
+                  : isActivos
+                      ? 'No tienes pedidos activos'
+                      : 'No hay pedidos en "${_periodo.etiqueta()}"',
+              textAlign: TextAlign.center,
               style: TextStyle(fontSize: 16, color: Colors.grey.shade500, fontWeight: FontWeight.w500),
             ),
           ],
@@ -297,9 +373,52 @@ class _ClientOrdersViewState extends State<ClientOrdersView> with SingleTickerPr
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                 ),
               ],
-            )
+            ),
+            if (pedido['estado'] == 'Entregado') ...[
+              const SizedBox(height: 10),
+              _CalificacionPedido(estrellas: _misCalificaciones[pedido['pedidoId']]),
+            ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// En los pedidos entregados: invita a calificar o muestra las estrellas
+/// que ya puso el cliente. Se califica desde el detalle del pedido.
+class _CalificacionPedido extends StatelessWidget {
+  final int? estrellas;
+
+  const _CalificacionPedido({required this.estrellas});
+
+  @override
+  Widget build(BuildContext context) {
+    final calificado = estrellas != null;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: calificado ? const Color(0xFFF8FAFC) : const Color(0xFFFFF8EA),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          if (calificado) ...[
+            const Text('Tu calificación', style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B))),
+            const Spacer(),
+            Estrellas(valor: estrellas!.toDouble(), tamano: 16),
+          ] else ...[
+            const Icon(Icons.star_rounded, size: 18, color: Color(0xFFF5A623)),
+            const SizedBox(width: 6),
+            const Expanded(
+              child: Text(
+                'Califica al taller',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF8A5A00)),
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, size: 18, color: Color(0xFF8A5A00)),
+          ],
+        ],
       ),
     );
   }

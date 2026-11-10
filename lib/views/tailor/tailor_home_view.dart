@@ -865,22 +865,20 @@ class _TailorHomeViewState extends State<TailorHomeView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Lo que mandaron a hacer, y debajo para quién
                       Text(
-                        pedido.clienteNombre ?? 'Cliente',
+                        pedido.encargo,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textDark,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primaryGreen,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        pedido.prendaNombre ??
-                            ((pedido.observaciones ?? '').trim().isEmpty
-                                ? 'Pedido'
-                                : pedido.observaciones!.trim()),
+                        pedido.clienteNombre ?? 'Cliente',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12.5, color: AppColors.textGrey),

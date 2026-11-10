@@ -12,6 +12,15 @@ class CustomTextField extends StatelessWidget {
   final String? Function(String?)? validator;
   final int maxLines;
 
+  /// Acción del enlace "¿Olvidaste tu contraseña?" (con [showForgotLink]).
+  final VoidCallback? onForgot;
+
+  /// Botón de acción del teclado y lo que pasa al presionar Enter.
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+  final Iterable<String>? autofillHints;
+  final FocusNode? focusNode;
+
   const CustomTextField({
     super.key,
     required this.label,
@@ -24,6 +33,11 @@ class CustomTextField extends StatelessWidget {
     this.controller,
     this.validator,
     this.maxLines = 1,
+    this.onForgot,
+    this.textInputAction,
+    this.onSubmitted,
+    this.autofillHints,
+    this.focusNode,
   });
 
   @override
@@ -44,7 +58,7 @@ class CustomTextField extends StatelessWidget {
             ),
             if (showForgotLink)
               GestureDetector(
-                onTap: () {},
+                onTap: onForgot,
                 child: Text(
                   '¿Olvidaste tu contraseña?',
                   style: TextStyle(fontSize: 13, color: primaryGreen, fontWeight: FontWeight.w500),
@@ -55,10 +69,14 @@ class CustomTextField extends StatelessWidget {
         const SizedBox(height: 8),
         TextFormField(
           controller: controller,
+          focusNode: focusNode,
           keyboardType: keyboardType,
           obscureText: obscureText,
           validator: validator,
           maxLines: maxLines,
+          textInputAction: textInputAction,
+          onFieldSubmitted: onSubmitted,
+          autofillHints: autofillHints,
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: TextStyle(

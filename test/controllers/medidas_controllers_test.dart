@@ -225,9 +225,38 @@ void main() {
       expect(validarMedida(''), isNull);
       expect(validarMedida(null), isNull);
       expect(validarMedida('98,5'), isNull);
-      expect(validarMedida('abc'), 'Número no válido');
+      expect(validarMedida('abc'), 'Escribe solo el número, ej: 92.5');
+      expect(validarMedida('9.2.5'), 'Escribe solo el número, ej: 92.5');
+      expect(validarMedida('92.55'), 'Máximo un decimal, ej: 92.5');
       expect(validarMedida('0'), 'Entre 1 y 260 cm');
       expect(validarMedida('300'), 'Entre 1 y 260 cm');
+    });
+
+    test('cada medida tiene su propio rango', () {
+      expect(validarMedida('72', clave: 'cintura'), isNull);
+      expect(validarMedida('720', clave: 'cintura'), 'Entre 40 y 200 cm');
+      expect(validarMedida('90', clave: 'cuello'), 'Entre 20 y 70 cm');
+      expect(validarMedida('15', clave: 'puno'), isNull);
+      // Todas las medidas del catálogo tienen un rango con sentido
+      for (final m in [
+        ...MeasuresCatalog.campos(MeasuresCatalog.dama),
+        ...MeasuresCatalog.campos(MeasuresCatalog.caballero),
+      ]) {
+        final (minimo, maximo) = MeasuresCatalog.rango(m.clave);
+        expect(minimo < maximo, isTrue, reason: m.clave);
+      }
+    });
+
+    test('las medidas deben ser coherentes entre sí', () {
+      expect(validarCoherencia('bajo_busto', {'busto': '90', 'bajo_busto': '95'}), 'Debe ser menor que el busto');
+      expect(validarCoherencia('bajo_busto', {'busto': '90', 'bajo_busto': '76'}), isNull);
+      expect(
+        validarCoherencia('entrepierna', {'entrepierna': '110', 'largo_pantalon': '100'}),
+        'Debe ser menor que el largo del pantalón',
+      );
+      expect(validarCoherencia('bajo_busto', {'bajo_busto': '76'}), isNull);
+      expect(erroresDeMedidas({'cintura': '720', 'cadera': '98'}).keys, ['cintura']);
+      expect(erroresDeMedidas({'cintura': '72', 'cadera': '98', 'estatura': '1.6'}), isEmpty);
     });
 
     test('la estatura se registra en metros', () {
@@ -235,7 +264,7 @@ void main() {
       expect(MeasuresCatalog.unidad('cintura'), 'cm');
       expect(validarMedida('1.65', unidad: 'm'), isNull);
       expect(validarMedida('1,7', unidad: 'm'), isNull);
-      expect(validarMedida('165', unidad: 'm'), 'Entre 0.5 y 2.5 m');
+      expect(validarMedida('165', unidad: 'm'), 'Escríbela en metros: 1.65');
       expect(validarMedida('0.3', unidad: 'm'), 'Entre 0.5 y 2.5 m');
       expect(
         MeasuresCatalog.valores({'genero': 'dama', 'estatura': '1.65'}),

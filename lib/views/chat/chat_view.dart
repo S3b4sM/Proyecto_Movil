@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../../core/app_colors.dart';
 import '../../core/app_error.dart';
 import '../../core/catalogo_medidas.dart';
+import '../../core/descarga/descargar_imagen.dart';
 import '../../core/formatos.dart';
 import '../../core/imagenes.dart';
 import '../../models/conversacion.dart';
@@ -15,7 +18,9 @@ import '../medidas/fichas_medidas_view.dart';
 
 /// Conversación entre un taller y un cliente, en tiempo real. La usan los
 /// dos lados: [soyTaller] decide qué mensajes son "míos". Permite enviar
-/// texto y fotos desde los archivos del dispositivo.
+/// texto y fotos, pedir medidas (taller) o enviarlas (cliente), y al
+/// mantener presionado un mensaje: descargar su foto, copiarlo o
+/// eliminarlo si lo escribió quien mira.
 class ChatView extends StatefulWidget {
   final Conversacion conversacion;
   final bool soyTaller;
@@ -41,9 +46,21 @@ class ChatView extends StatefulWidget {
 class _ChatViewState extends State<ChatView> {
   final ChatService _chatService = ChatService();
   final TextEditingController _mensajeController = TextEditingController();
-  final FocusNode _foco = FocusNode();
-  late final Stream<List<Mensaje>> _mensajes =
-      _chatService.escucharMensajes(widget.conversacion.id);
+  /// Con teclado físico (computador o web), Enter envía el mensaje y
+  /// Shift+Enter hace un salto de línea. En el celular lo envía el botón
+  /// "Enviar" del teclado.
+  late final FocusNode _foco = FocusNode(onKeyEvent: (_, evento) {
+    final esEnter =
+        evento.logicalKey == LogicalKeyboardKey.enter || evento.logicalKey == LogicalKeyboardKey.numpadEnter;
+    if (evento is! KeyDownEvent || !esEnter || HardwareKeyboard.instance.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+    // Mientras se compone una letra con tilde, Enter es del teclado
+    if (_mensajeController.value.composing.isValid) return KeyEventResult.ignored;
+    _enviarTexto();
+    return KeyEventResult.handled;
+  });
+  late final Stream<List<Mensaje>> _mensajes = _chatService.escucharMensajes(widget.conversacion.id);
 
   bool _enviando = false;
   bool _hayTexto = false;
@@ -148,14 +165,151 @@ class _ChatViewState extends State<ChatView> {
     }
   }
 
+  /// El cliente elige una de sus fichas y le envía una copia al taller.
+  Future<void> _enviarMisMedidas() async {
+    final ficha = await elegirFichaParaEnviar(context);
+    if (ficha == null || !mounted) return;
+    final total = ficha.datos.length;
+    setState(() => _enviando = true);
+    try {
+      await _chatService.enviarMedidas(
+        conversacionId: widget.conversacion.id,
+        tallerId: widget.conversacion.tallerId,
+        medidas: MedidasEnviadas(fichaId: ficha.id, nombre: ficha.nombre, genero: ficha.genero, datos: ficha.datos),
+        texto: '📏 Te envié mis medidas: ${ficha.nombre} ($total ${total == 1 ? 'medida' : 'medidas'}).',
+      );
+    } catch (e) {
+      _error(e);
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
+  }
+
+  /// Opciones de un mensaje (mantener presionado o clic derecho).
+  Future<void> _opciones(Mensaje m, List<Mensaje> mensajes) async {
+    if (m.eliminado) return;
+    final puedoEliminar = m.autorId != null && m.autorId == _chatService.miId;
+    final accion = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(color: AppColors.borde, borderRadius: BorderRadius.circular(2)),
+              ),
+              if (m.imagenUrl != null) ...[
+                ListTile(
+                  leading: const Icon(Icons.zoom_out_map_rounded, color: AppColors.verde),
+                  title: const Text('Ver foto'),
+                  onTap: () => Navigator.pop(ctx, 'ver'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.download_rounded, color: AppColors.verde),
+                  title: const Text('Descargar imagen'),
+                  onTap: () => Navigator.pop(ctx, 'descargar'),
+                ),
+              ],
+              if (m.texto.isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.copy_rounded, color: AppColors.verde),
+                  title: const Text('Copiar texto'),
+                  onTap: () => Navigator.pop(ctx, 'copiar'),
+                ),
+              if (puedoEliminar)
+                ListTile(
+                  leading: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
+                  title: const Text('Eliminar para todos', style: TextStyle(color: AppColors.error)),
+                  onTap: () => Navigator.pop(ctx, 'eliminar'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    switch (accion) {
+      case 'ver':
+        _verFoto(m, mensajes);
+      case 'descargar':
+        await _descargar(m.imagenUrl!);
+      case 'copiar':
+        await Clipboard.setData(ClipboardData(text: m.texto));
+        if (mounted) _aviso('Texto copiado');
+      case 'eliminar':
+        await _eliminar(m);
+    }
+  }
+
+  void _verFoto(Mensaje m, List<Mensaje> mensajes) {
+    final fotos = [
+      for (final x in mensajes)
+        if (x.imagenUrl != null) x.imagenUrl!,
+    ];
+    abrirVisorFotos(context, fotos, fotos.indexOf(m.imagenUrl!), onDescargar: _descargar);
+  }
+
+  Future<void> _descargar(String url) async {
+    _aviso('Descargando imagen…');
+    try {
+      final resultado = await descargarImagen(url);
+      if (mounted) _aviso(resultado);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo descargar: ${mensajeDeError(e)}'), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+  Future<void> _eliminar(Mensaje m) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Eliminar este mensaje?'),
+        content: Text(
+          m.imagenUrl != null
+              ? 'Se eliminará la foto para ti y para ${widget.soyTaller ? 'el cliente' : 'el taller'}.'
+              : 'Se eliminará para ti y para ${widget.soyTaller ? 'el cliente' : 'el taller'}.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true || !mounted) return;
+    try {
+      await _chatService.eliminarMensaje(m.id);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo eliminar: ${mensajeDeError(e)}'), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+  void _aviso(String texto) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(texto), backgroundColor: AppColors.verde));
+  }
+
   /// Elige una foto de los archivos, muestra la vista previa con una
   /// descripción opcional y la envía.
   Future<void> _enviarFoto() async {
-    final imagen = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 80,
-      maxWidth: 1600,
-    );
+    final imagen = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80, maxWidth: 1600);
     if (imagen == null || !mounted) return;
     final bytes = await imagen.readAsBytes();
     if (!mounted) return;
@@ -188,14 +342,14 @@ class _ChatViewState extends State<ChatView> {
               TextField(
                 controller: descripcion,
                 textCapitalization: TextCapitalization.sentences,
+                // Enter envía la foto
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => Navigator.pop(ctx, true),
                 decoration: InputDecoration(
                   hintText: 'Agrega una descripción (opcional)',
                   filled: true,
                   fillColor: AppColors.mutedBg,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
-                  ),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 ),
               ),
@@ -345,8 +499,7 @@ class _ChatViewState extends State<ChatView> {
                 const SizedBox(height: 2),
                 Row(
                   children: [
-                    Icon(widget.soyTaller ? Icons.person_outline : Icons.content_cut,
-                        size: 12, color: AppColors.gold),
+                    Icon(widget.soyTaller ? Icons.person_outline : Icons.content_cut, size: 12, color: AppColors.gold),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
@@ -381,7 +534,10 @@ class _ChatViewState extends State<ChatView> {
           children: [
             Icon(Icons.forum_outlined, size: 36, color: AppColors.verde),
             SizedBox(height: 10),
-            Text('Aún no hay mensajes', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textoOscuro)),
+            Text(
+              'Aún no hay mensajes',
+              style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textoOscuro),
+            ),
             SizedBox(height: 4),
             Text(
               'Escribe para coordinar medidas, pruebas y entregas.\nTambién puedes enviar fotos 📷',
@@ -402,37 +558,33 @@ class _ChatViewState extends State<ChatView> {
       final m = mensajes[i];
       final anterior = i > 0 ? mensajes[i - 1] : null;
       final siguiente = i + 1 < mensajes.length ? mensajes[i + 1] : null;
-      final ultimoDelGrupo = siguiente == null ||
-          _esMio(siguiente) != _esMio(m) ||
-          !_mismoDia(siguiente.createdAt, m.createdAt);
-      items.add(_Burbuja(
-        mensaje: m,
-        esMio: _esMio(m),
-        conCola: ultimoDelGrupo,
-        onMedir: m.medidasPedidas == null || widget.soyTaller ? null : () => _medirPedidas(m.medidasPedidas!),
-        onVerFoto: m.imagenUrl == null
-            ? null
-            : () {
-                final fotos = [for (final x in mensajes) if (x.imagenUrl != null) x.imagenUrl!];
-                abrirVisorFotos(context, fotos, fotos.indexOf(m.imagenUrl!));
-              },
-      ));
+      final ultimoDelGrupo =
+          siguiente == null || _esMio(siguiente) != _esMio(m) || !_mismoDia(siguiente.createdAt, m.createdAt);
+      items.add(
+        _Burbuja(
+          mensaje: m,
+          esMio: _esMio(m),
+          conCola: ultimoDelGrupo,
+          onMedir: m.medidasPedidas == null || widget.soyTaller ? null : () => _medirPedidas(m.medidasPedidas!),
+          onVerFoto: m.imagenUrl == null ? null : () => _verFoto(m, mensajes),
+          onVerMedidas: m.medidasEnviadas == null
+              ? null
+              : () =>
+                    _verMedidasEnviadas(context, m.medidasEnviadas!, cliente: widget.soyTaller ? widget.titulo : null),
+          onOpciones: () => _opciones(m, mensajes),
+        ),
+      );
       if (anterior == null || !_mismoDia(anterior.createdAt, m.createdAt)) {
         items.add(_SeparadorDia(texto: diaConversacion(m.createdAt, ahora)));
       }
     }
     return GestureDetector(
       onTap: () => _foco.unfocus(),
-      child: ListView(
-        reverse: true,
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-        children: items,
-      ),
+      child: ListView(reverse: true, padding: const EdgeInsets.fromLTRB(12, 12, 12, 8), children: items),
     );
   }
 
-  static bool _mismoDia(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
+  static bool _mismoDia(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
   Widget _buildEntrada() {
     return Container(
@@ -453,12 +605,11 @@ class _ChatViewState extends State<ChatView> {
               tooltip: 'Enviar foto',
               icon: const Icon(Icons.add_photo_alternate_outlined, color: AppColors.verde, size: 26),
             ),
-            if (widget.soyTaller)
-              IconButton(
-                onPressed: _enviando ? null : _pedirMedidas,
-                tooltip: 'Pedir medidas',
-                icon: const Icon(Icons.straighten_rounded, color: AppColors.verde, size: 26),
-              ),
+            IconButton(
+              onPressed: _enviando ? null : (widget.soyTaller ? _pedirMedidas : _enviarMisMedidas),
+              tooltip: widget.soyTaller ? 'Pedir medidas' : 'Enviar mis medidas',
+              icon: const Icon(Icons.straighten_rounded, color: AppColors.verde, size: 26),
+            ),
             Expanded(
               child: TextField(
                 controller: _mensajeController,
@@ -475,10 +626,7 @@ class _ChatViewState extends State<ChatView> {
                   filled: true,
                   fillColor: AppColors.mutedBg,
                   isDense: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
-                  ),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
                     borderSide: BorderSide(color: AppColors.verde.withValues(alpha: 0.5)),
@@ -549,12 +697,20 @@ class _Burbuja extends StatelessWidget {
   /// Solo para el cliente, en los mensajes que piden medidas.
   final VoidCallback? onMedir;
 
+  /// En los mensajes con medidas que envió el cliente.
+  final VoidCallback? onVerMedidas;
+
+  /// Mantener presionado (o clic derecho): descargar, copiar, eliminar.
+  final VoidCallback? onOpciones;
+
   const _Burbuja({
     required this.mensaje,
     required this.esMio,
     required this.conCola,
     this.onVerFoto,
     this.onMedir,
+    this.onVerMedidas,
+    this.onOpciones,
   });
 
   @override
@@ -565,98 +721,102 @@ class _Burbuja extends StatelessWidget {
     final colorTexto = esMio ? Colors.white : AppColors.textoOscuro;
     final colorHora = esMio ? Colors.white70 : AppColors.textoGris;
 
+    if (mensaje.eliminado) return _eliminado(colorTexto, colorHora);
+
     return Padding(
       padding: EdgeInsets.only(bottom: conCola ? 10 : 3),
       child: Row(
         mainAxisAlignment: esMio ? MainAxisAlignment.end : MainAxisAlignment.start,
         children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: math.min(MediaQuery.of(context).size.width * 0.78, 420)),
-            child: Container(
-              padding: mensaje.imagenUrl != null
-                  ? const EdgeInsets.all(4)
-                  : const EdgeInsets.fromLTRB(14, 9, 12, 7),
-              decoration: BoxDecoration(
-                color: esMio ? AppColors.verde : Colors.white,
-                gradient: esMio
-                    ? const LinearGradient(
-                        colors: [AppColors.primaryGreen, AppColors.accentGreen],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      )
-                    : null,
-                border: esMio ? null : Border.all(color: AppColors.verde.withValues(alpha: 0.12)),
-                borderRadius: BorderRadius.only(
-                  topLeft: r,
-                  topRight: r,
-                  bottomLeft: !esMio && conCola ? pico : r,
-                  bottomRight: esMio && conCola ? pico : r,
+          GestureDetector(
+            onLongPress: onOpciones,
+            onSecondaryTap: onOpciones,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: math.min(MediaQuery.of(context).size.width * 0.78, 420)),
+              child: Container(
+                padding: mensaje.imagenUrl != null ? const EdgeInsets.all(4) : const EdgeInsets.fromLTRB(14, 9, 12, 7),
+                decoration: BoxDecoration(
+                  color: esMio ? AppColors.verde : Colors.white,
+                  gradient: esMio
+                      ? const LinearGradient(
+                          colors: [AppColors.primaryGreen, AppColors.accentGreen],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        )
+                      : null,
+                  border: esMio ? null : Border.all(color: AppColors.verde.withValues(alpha: 0.12)),
+                  borderRadius: BorderRadius.only(
+                    topLeft: r,
+                    topRight: r,
+                    bottomLeft: !esMio && conCola ? pico : r,
+                    bottomRight: esMio && conCola ? pico : r,
+                  ),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 2)),
+                  ],
                 ),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 2)),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (mensaje.imagenUrl != null)
-                    GestureDetector(
-                      onTap: onVerFoto,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Image.network(
-                          mensaje.imagenUrl!,
-                          width: 240,
-                          fit: BoxFit.cover,
-                          loadingBuilder: (context, child, progreso) => progreso == null
-                              ? child
-                              : const SizedBox(
-                                  width: 240,
-                                  height: 180,
-                                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                                ),
-                          errorBuilder: (_, _, _) => Container(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (mensaje.imagenUrl != null)
+                      GestureDetector(
+                        onTap: onVerFoto,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.network(
+                            mensaje.imagenUrl!,
                             width: 240,
-                            height: 120,
-                            color: AppColors.mutedBg,
-                            child: const Icon(Icons.broken_image_outlined, color: AppColors.textoGris),
+                            fit: BoxFit.cover,
+                            loadingBuilder: (context, child, progreso) => progreso == null
+                                ? child
+                                : const SizedBox(
+                                    width: 240,
+                                    height: 180,
+                                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                                  ),
+                            errorBuilder: (_, _, _) => Container(
+                              width: 240,
+                              height: 120,
+                              color: AppColors.mutedBg,
+                              child: const Icon(Icons.broken_image_outlined, color: AppColors.textoGris),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  if (texto.isNotEmpty)
+                    if (texto.isNotEmpty)
+                      Padding(
+                        padding: mensaje.imagenUrl != null ? const EdgeInsets.fromLTRB(8, 8, 8, 0) : EdgeInsets.zero,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: 1,
+                          child: Text(texto, style: TextStyle(color: colorTexto, fontSize: 15, height: 1.35)),
+                        ),
+                      ),
+                    if (mensaje.medidasEnviadas != null)
+                      _TarjetaMedidas(medidas: mensaje.medidasEnviadas!, esMio: esMio, onVer: onVerMedidas),
+                    if (onMedir != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: FilledButton.icon(
+                          onPressed: onMedir,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.verde,
+                            visualDensity: VisualDensity.compact,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          icon: const Icon(Icons.straighten_rounded, size: 18),
+                          label: const Text('Medirme ahora'),
+                        ),
+                      ),
                     Padding(
                       padding: mensaje.imagenUrl != null
-                          ? const EdgeInsets.fromLTRB(8, 8, 8, 0)
-                          : EdgeInsets.zero,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: 1,
-                        child: Text(texto, style: TextStyle(color: colorTexto, fontSize: 15, height: 1.35)),
-                      ),
+                          ? const EdgeInsets.fromLTRB(0, 4, 8, 4)
+                          : const EdgeInsets.only(top: 3),
+                      child: Text(hora12(mensaje.createdAt), style: TextStyle(color: colorHora, fontSize: 10.5)),
                     ),
-                  if (onMedir != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: FilledButton.icon(
-                        onPressed: onMedir,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.verde,
-                          visualDensity: VisualDensity.compact,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                        icon: const Icon(Icons.straighten_rounded, size: 18),
-                        label: const Text('Medirme ahora'),
-                      ),
-                    ),
-                  Padding(
-                    padding: mensaje.imagenUrl != null
-                        ? const EdgeInsets.fromLTRB(0, 4, 8, 4)
-                        : const EdgeInsets.only(top: 3),
-                    child: Text(hora12(mensaje.createdAt), style: TextStyle(color: colorHora, fontSize: 10.5)),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -664,6 +824,186 @@ class _Burbuja extends StatelessWidget {
       ),
     );
   }
+
+  /// Burbuja tenue de un mensaje eliminado.
+  Widget _eliminado(Color colorTexto, Color colorHora) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: conCola ? 10 : 3),
+      child: Row(
+        mainAxisAlignment: esMio ? MainAxisAlignment.end : MainAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.borde),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                const Icon(Icons.block_rounded, size: 15, color: AppColors.textoGris),
+                const SizedBox(width: 6),
+                Text(
+                  esMio ? 'Eliminaste este mensaje' : 'Se eliminó este mensaje',
+                  style: const TextStyle(color: AppColors.textoGris, fontStyle: FontStyle.italic, fontSize: 14),
+                ),
+                const SizedBox(width: 8),
+                Text(hora12(mensaje.createdAt), style: const TextStyle(color: AppColors.textoGris, fontSize: 10.5)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Medidas que el cliente envió: nombre de la ficha, algunas medidas
+/// principales y el botón para verlas todas.
+class _TarjetaMedidas extends StatelessWidget {
+  final MedidasEnviadas medidas;
+  final bool esMio;
+  final VoidCallback? onVer;
+
+  const _TarjetaMedidas({required this.medidas, required this.esMio, this.onVer});
+
+  /// Las que más se usan primero.
+  static const _principales = ['busto', 'pecho', 'cintura', 'cadera', 'estatura', 'hombros', 'largo_manga'];
+
+  @override
+  Widget build(BuildContext context) {
+    final claves = [
+      for (final c in _principales)
+        if (medidas.datos.containsKey(c)) c,
+      for (final c in medidas.datos.keys)
+        if (!_principales.contains(c)) c,
+    ].take(4);
+    final total = medidas.datos.length;
+
+    return Container(
+      width: 250,
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: esMio ? Colors.white.withValues(alpha: 0.12) : AppColors.cream,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: esMio ? Colors.white24 : AppColors.gold.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                medidas.genero == MeasuresCatalog.caballero ? Icons.man : Icons.woman,
+                size: 18,
+                color: esMio ? Colors.white : AppColors.goldDark,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '${medidas.nombre} · $total ${total == 1 ? 'medida' : 'medidas'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.bold, color: esMio ? Colors.white : AppColors.goldDark),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final c in claves)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: esMio ? Colors.white.withValues(alpha: 0.15) : Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '${MeasuresCatalog.etiqueta(c) ?? c}: ${medidas.datos[c]} ${MeasuresCatalog.unidad(c)}',
+                    style: TextStyle(fontSize: 12, color: esMio ? Colors.white : AppColors.textoOscuro),
+                  ),
+                ),
+            ],
+          ),
+          if (onVer != null) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: onVer,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: esMio ? Colors.white : AppColors.verde,
+                side: BorderSide(color: esMio ? Colors.white54 : AppColors.verde),
+                visualDensity: VisualDensity.compact,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: const Icon(Icons.straighten_rounded, size: 16),
+              label: const Text('Ver todas las medidas'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Todas las medidas de un mensaje, por secciones del catálogo.
+void _verMedidasEnviadas(BuildContext context, MedidasEnviadas medidas, {String? cliente}) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (ctx) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.7,
+      maxChildSize: 0.92,
+      builder: (ctx, scroll) => ListView(
+        controller: scroll,
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        children: [
+          Text(
+            cliente == null ? medidas.nombre : 'Medidas de $cliente',
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textoOscuro),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${medidas.nombre} · ${medidas.genero == MeasuresCatalog.caballero ? 'Caballero' : 'Dama'}',
+            style: const TextStyle(color: AppColors.textoGris),
+          ),
+          for (final seccion in MeasuresCatalog.secciones(medidas.genero))
+            if (seccion.medidas.any((m) => medidas.datos.containsKey(m.clave))) ...[
+              const SizedBox(height: 16),
+              Text(
+                seccion.titulo,
+                style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.verde),
+              ),
+              const SizedBox(height: 6),
+              for (final m in seccion.medidas)
+                if (medidas.datos.containsKey(m.clave))
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(color: AppColors.fondo, borderRadius: BorderRadius.circular(12)),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(m.etiqueta)),
+                        Text(
+                          '${medidas.datos[m.clave]} ${m.unidad}',
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textoOscuro),
+                        ),
+                      ],
+                    ),
+                  ),
+            ],
+        ],
+      ),
+    ),
+  );
 }
 
 /// Fondo con íconos de sastrería tenues, al estilo de WhatsApp.
@@ -799,9 +1139,9 @@ class _HojaPedirMedidasState extends State<_HojaPedirMedidas> {
                 onPressed: _elegidas.isEmpty
                     ? null
                     : () => Navigator.pop(context, [
-                          for (final m in MeasuresCatalog.campos(_genero))
-                            if (_elegidas.contains(m.clave)) m.clave,
-                        ]),
+                        for (final m in MeasuresCatalog.campos(_genero))
+                          if (_elegidas.contains(m.clave)) m.clave,
+                      ]),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.verde,
                   minimumSize: const Size.fromHeight(50),

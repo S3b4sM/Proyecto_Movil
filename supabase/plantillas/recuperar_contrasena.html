@@ -1,0 +1,29 @@
+<!--
+  Plantilla del correo "Reset Password" de Supabase.
+  Dónde: Supabase Dashboard -> Authentication -> Emails -> Reset Password.
+  Asunto sugerido: Tu código para recuperar la contraseña de Modistapp
+  Pegar este contenido en "Message body" y guardar.
+  {{ .Token }} es el código que se escribe en la app; el botón abre la app
+  (o la web) directamente en "Crea tu contraseña nueva".
+-->
+<div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; color: #0F172A;">
+  <div style="background: #1A4331; color: #ffffff; padding: 20px 24px; border-radius: 16px 16px 0 0;">
+    <h2 style="margin: 0; font-family: Georgia, serif;">Modistapp</h2>
+  </div>
+  <div style="border: 1px solid #E2E8F0; border-top: none; padding: 24px; border-radius: 0 0 16px 16px;">
+    <p>Hola,</p>
+    <p>Recibimos una solicitud para cambiar la contraseña de tu cuenta. Escribe este código en la app:</p>
+    <p style="font-size: 32px; font-weight: bold; letter-spacing: 8px; text-align: center;
+              background: #FDF6EE; border: 1px solid #D4A373; border-radius: 12px; padding: 16px;">
+      {{ .Token }}
+    </p>
+    <p>O, desde este mismo dispositivo, toca el botón:</p>
+    <p style="text-align: center;">
+      <a href="{{ .ConfirmationURL }}"
+         style="background: #1A4331; color: #ffffff; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: bold;">
+        Crear contraseña nueva
+      </a>
+    </p>
+    <p style="font-size: 12px; color: #64748B;">El código vence en una hora. Si no pediste este cambio, ignora este correo: tu contraseña sigue siendo la misma.</p>
+  </div>
+</div>

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../core/app_error.dart';
+import '../core/busqueda.dart';
 import '../models/cliente.dart';
 import '../models/conversacion.dart';
 import '../models/usuario.dart';
@@ -47,12 +48,9 @@ class ChatListController extends ChangeNotifier {
   /// Conversaciones filtradas por nombre, la de actividad más reciente
   /// primero.
   List<Conversacion> get visibles {
-    final texto = busqueda.trim().toLowerCase();
-    final lista = conversaciones.where((c) {
-      if (texto.isEmpty) return true;
-      final nombre = clienteDe(c)?.nombreCompleto.toLowerCase() ?? '';
-      return nombre.contains(texto);
-    }).toList()
+    final lista = conversaciones
+        .where((c) => coincideBusqueda(busqueda, [clienteDe(c)?.nombreCompleto]))
+        .toList()
       ..sort((a, b) => b.actividad.compareTo(a.actividad));
     return lista;
   }

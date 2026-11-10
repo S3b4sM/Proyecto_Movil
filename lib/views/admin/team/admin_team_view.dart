@@ -2,6 +2,7 @@ import '../../../services/auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/app_colors.dart';
+import '../../../core/busqueda.dart';
 
 class AdminTeamView extends StatefulWidget {
   final String tallerId;
@@ -68,14 +69,13 @@ class _AdminTeamViewState extends State<AdminTeamView> {
   }
 
   List<Map<String, dynamic>> get _membersFiltrados {
-    if (_searchQuery.trim().isEmpty) return _members;
-    final query = _searchQuery.toLowerCase();
     return _members.where((m) {
       final profile = m['profiles'] as Map<String, dynamic>?;
-      final name = (profile?['full_name'] as String? ?? '').toLowerCase();
-      final role = (m['role'] as String? ?? '').toLowerCase();
-      final phone = (profile?['phone'] as String? ?? '').toLowerCase();
-      return name.contains(query) || role.contains(query) || phone.contains(query);
+      return coincideBusqueda(_searchQuery, [
+        profile?['full_name'] as String?,
+        m['role'] as String?,
+        profile?['phone'] as String?,
+      ]);
     }).toList();
   }
 

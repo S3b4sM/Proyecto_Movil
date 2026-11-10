@@ -132,7 +132,6 @@ class _FichaMedidasFormViewState extends State<FichaMedidasFormView> {
   /// Hoja para escribir una medida (o medirla con la cámara).
   Future<void> _editarMedida(String clave) async {
     final medida = MeasuresCatalog.campos(_genero).firstWhere((m) => m.clave == clave);
-    final campo = _campos[clave]!;
     final formulario = GlobalKey<FormState>();
     final usarCamara = await showModalBottomSheet<bool>(
       context: context,
@@ -171,8 +170,8 @@ class _FichaMedidasFormViewState extends State<FichaMedidasFormView> {
                 ),
                 const SizedBox(height: 16),
                 _CampoMedida(
-                  controller: campo,
-                  unidad: medida.unidad,
+                  clave: clave,
+                  campos: _campos,
                   onCambio: () {},
                   onListo: listo,
                 ),
@@ -445,8 +444,8 @@ class _FichaMedidasFormViewState extends State<FichaMedidasFormView> {
                         children: [
                           for (final m in MeasuresCatalog.campos(_genero))
                             _CampoMedida(
-                              controller: _campos[m.clave]!,
-                              unidad: m.unidad,
+                              clave: m.clave,
+                              campos: _campos,
                               onCambio: () {},
                             ),
                         ],
@@ -697,8 +696,8 @@ class _Seccion extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             _CampoMedida(
-                              controller: campos[m.clave]!,
-                              unidad: m.unidad,
+                              clave: m.clave,
+                              campos: campos,
                               onCambio: onCambio,
                             ),
                           ],
@@ -715,32 +714,46 @@ class _Seccion extends StatelessWidget {
   }
 }
 
+/// Campo de una medida: solo números, con el rango de esa medida como
+/// pista, y validación de rango y de coherencia con las demás ([campos]).
 class _CampoMedida extends StatelessWidget {
-  final TextEditingController controller;
-  final String unidad;
+  final String clave;
+  final Map<String, TextEditingController> campos;
   final VoidCallback onCambio;
   final VoidCallback? onListo;
 
   const _CampoMedida({
-    required this.controller,
-    required this.unidad,
+    required this.clave,
+    required this.campos,
     required this.onCambio,
     this.onListo,
   });
 
+  String? _validar(String? valor) {
+    final unidad = MeasuresCatalog.unidad(clave);
+    return validarMedida(valor, unidad: unidad, clave: clave) ??
+        validarCoherencia(clave, {for (final e in campos.entries) e.key: e.value.text});
+  }
+
   @override
   Widget build(BuildContext context) {
+    final unidad = MeasuresCatalog.unidad(clave);
+    final (minimo, maximo) = MeasuresCatalog.rango(clave);
+    String texto(double n) => n == n.roundToDouble() ? '${n.toInt()}' : '$n';
     return TextFormField(
-      controller: controller,
+      controller: campos[clave],
       onFieldSubmitted: onListo == null ? null : (_) => onListo!(),
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [
         FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+        LengthLimitingTextInputFormatter(6),
       ],
       onChanged: (_) => onCambio(),
-      validator: (v) => validarMedida(v, unidad: unidad),
+      validator: _validar,
       decoration: InputDecoration(
-        hintText: unidad == 'm' ? '1.65' : '—',
+        hintText: unidad == 'm' ? 'Ej: 1.65' : '${texto(minimo)} – ${texto(maximo)}',
+        errorMaxLines: 2,
         suffixText: unidad,
         isDense: true,
         filled: true,

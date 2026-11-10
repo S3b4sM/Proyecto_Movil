@@ -281,6 +281,50 @@ class MeasuresCatalog {
     return 'cm';
   }
 
+  /// Valores aceptados de cada medida (en su unidad). Son amplios para
+  /// cubrir tallas grandes y pequeñas, pero atrapan errores de digitación
+  /// como escribir 900 en lugar de 90 o la estatura en centímetros.
+  static const Map<String, (double, double)> _rangos = {
+    'estatura': (0.5, 2.5),
+    'cuello': (20, 70),
+    'hombros': (25, 70),
+    'largo_hombro': (6, 25),
+    'espalda': (20, 65),
+    'pecho': (50, 200),
+    'busto': (50, 200),
+    'bajo_busto': (45, 180),
+    'altura_busto': (10, 45),
+    'separacion_busto': (8, 35),
+    'talle_delantero': (25, 75),
+    'talle_espalda': (25, 70),
+    'cintura': (40, 200),
+    'abdomen': (45, 210),
+    'cintura_pantalon': (40, 200),
+    'altura_cadera': (10, 40),
+    'cadera': (50, 220),
+    'tiro': (15, 50),
+    'muslo': (30, 110),
+    'rodilla': (25, 70),
+    'tobillo': (15, 45),
+    'bota': (20, 80),
+    'entrepierna': (40, 110),
+    'largo_pantalon': (60, 130),
+    'sisa': (25, 75),
+    'largo_manga': (30, 90),
+    'contorno_brazo': (15, 60),
+    'puno': (12, 35),
+    'largo_camisa': (50, 110),
+    'largo_saco': (50, 120),
+    'largo_chaleco': (35, 90),
+    'largo_blusa': (35, 100),
+    'largo_falda': (25, 130),
+    'largo_vestido': (50, 170),
+  };
+
+  /// Mínimo y máximo aceptados de una medida.
+  static (double, double) rango(String clave) =>
+      _rangos[clave] ?? (unidad(clave) == 'm' ? (0.5, 2.5) : (1, 260));
+
   /// Medidas registradas de una ficha en el orden del catálogo, con su etiqueta
   static Map<String, String> valores(Map<String, dynamic> datos) {
     final resultado = <String, String>{};

@@ -8,6 +8,7 @@ import '../../core/formatos.dart';
 import '../../models/prenda.dart';
 import '../../models/servicio_taller.dart';
 import '../../models/taller.dart';
+import '../../shared/widgets/resenas_widgets.dart';
 import '../../shared/widgets/visor_fotos.dart';
 import '../auth/auth_gate.dart';
 import 'negocio/catalogo_view.dart';
@@ -270,6 +271,8 @@ class _TailorProfileViewState extends State<TailorProfileView> {
                     _buildCatalogo(editar),
                     const SizedBox(height: 26),
                     _buildFotosNegocio(editar),
+                    const SizedBox(height: 26),
+                    SeccionResenasTaller(tallerId: widget.tallerId, titulo: 'Tus reseñas'),
                   ],
                 ),
               ),

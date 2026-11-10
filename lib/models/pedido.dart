@@ -77,6 +77,28 @@ class Pedido {
 
   bool get activo => estado != EstadoPedido.entregado;
 
+  /// Lo que le mandaron a hacer al taller, para usarlo como título.
+  String get encargo => tituloEncargo(prendaNombre, observaciones);
+
+  /// Título del encargo: la prenda del catálogo o, en las solicitudes del
+  /// cliente (sin prenda), la primera frase de su descripción.
+  static String tituloEncargo(String? prenda, String? descripcion) {
+    final nombre = prenda?.trim() ?? '';
+    if (nombre.isNotEmpty) return nombre;
+    final texto = descripcion?.trim() ?? '';
+    if (texto.isEmpty) return 'Pedido personalizado';
+    final primera = texto.split(RegExp(r'[\n.!?]')).firstWhere((f) => f.trim().isNotEmpty, orElse: () => texto).trim();
+    final corta = primera.length > 60 ? '${primera.substring(0, 57).trimRight()}…' : primera;
+    return corta[0].toUpperCase() + corta.substring(1);
+  }
+
+  /// La descripción completa vale la pena mostrarla aparte cuando dice más
+  /// que el título.
+  bool get tieneDetalleEncargo {
+    final texto = observaciones?.trim() ?? '';
+    return texto.isNotEmpty && texto.toLowerCase() != encargo.toLowerCase();
+  }
+
   /// Días que faltan para la entrega respecto a [hoy] (negativo si está
   /// atrasado), o null si no tiene fecha.
   int? diasParaEntrega(DateTime hoy) {

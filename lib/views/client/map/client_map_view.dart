@@ -5,6 +5,10 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/app_error.dart';
+import '../../../core/busqueda.dart';
+import '../../../models/resena.dart';
+import '../../../services/resenas_service.dart';
+import '../../../shared/widgets/resenas_widgets.dart';
 import '../widgets/mapa.dart';
 import '../orders/solicitar_pedido_view.dart';
 
@@ -28,7 +32,35 @@ class _ClientMapViewState extends State<ClientMapView> {
 
   List<Map<String, dynamic>> _sastres = [];
   Set<Marker> _markers = {};
+  String _busqueda = '';
   bool _isLoading = true;
+
+  /// Calificación de cada taller (id -> resumen).
+  Map<String, ResumenCalificacion> _calificaciones = {};
+
+  /// Talleres que coinciden con la búsqueda (nombre, especialidad o
+  /// dirección, sin importar tildes).
+  List<Map<String, dynamic>> get _visibles => [
+        for (final s in _sastres)
+          if (coincideBusqueda(_busqueda, [
+            s['name'] as String?,
+            s['specialty'] as String?,
+            s['description'] as String?,
+            s['address'] as String?,
+          ]))
+            s,
+      ];
+
+  Set<Marker> get _marcadoresVisibles {
+    final ids = {for (final s in _visibles) s['id'].toString()};
+    return {for (final m in _markers) if (ids.contains(m.markerId.value)) m};
+  }
+
+  void _buscar(String texto) {
+    setState(() => _busqueda = texto);
+    // Con pocos resultados, el mapa se acerca a ellos
+    if (texto.trim().isNotEmpty && _marcadoresVisibles.isNotEmpty) _centrarTalleres();
+  }
   String? _error;
   RealtimeChannel? _canal;
 
@@ -66,8 +98,9 @@ class _ClientMapViewState extends State<ClientMapView> {
 
   Future<void> _centrarTalleres() async {
     final mapa = _mapController;
-    if (mapa == null || _markers.isEmpty) return;
-    final puntos = _markers.map((m) => m.position).toList();
+    final marcadores = _marcadoresVisibles;
+    if (mapa == null || marcadores.isEmpty) return;
+    final puntos = marcadores.map((m) => m.position).toList();
     if (puntos.length == 1) {
       await mapa.animateCamera(CameraUpdate.newLatLngZoom(puntos.first, 15));
       return;
@@ -109,6 +142,16 @@ class _ClientMapViewState extends State<ClientMapView> {
           List<Map<String, dynamic>>.from(response);
       final Set<Marker> nuevosMarcadores = {};
 
+      // Sin la migración de reseñas el mapa sigue funcionando sin estrellas
+      var calificaciones = <String, ResumenCalificacion>{};
+      try {
+        calificaciones = await ResenasService().resumenTalleres([
+          for (final t in listaTalleres) t['id'].toString(),
+        ]);
+      } catch (e) {
+        debugPrint('No se pudieron cargar las calificaciones: $e');
+      }
+
       for (var sastre in listaTalleres) {
         final double? lat = sastre['latitude']?.toDouble();
         final double? lng = sastre['longitude']?.toDouble();
@@ -121,7 +164,11 @@ class _ClientMapViewState extends State<ClientMapView> {
               position: LatLng(lat!, lng!),
               infoWindow: InfoWindow(
                 title: sastre['name'] ?? 'Taller',
-                snippet: sastre['specialty'] ?? sastre['description'] ?? '',
+                snippet: [
+                  if (calificaciones[sastre['id'].toString()] case final c? when !c.vacia)
+                    '★ ${c.texto} (${c.total})',
+                  sastre['specialty'] ?? sastre['description'] ?? '',
+                ].where((t) => t.toString().isNotEmpty).join(' · '),
                 onTap: () => _abrirSastreria(sastre),
               ),
               icon: BitmapDescriptor.defaultMarkerWithHue(
@@ -136,6 +183,7 @@ class _ClientMapViewState extends State<ClientMapView> {
         setState(() {
           _sastres = listaTalleres;
           _markers = nuevosMarcadores;
+          _calificaciones = calificaciones;
           _error = null;
           _isLoading = false;
         });
@@ -174,7 +222,7 @@ class _ClientMapViewState extends State<ClientMapView> {
                 )
               : GoogleMap(
                   initialCameraPosition: _initialPosition,
-                  markers: _markers,
+                  markers: _marcadoresVisibles,
                   onMapCreated: (GoogleMapController controller) {
                     _mapController = controller;
                     _centrarTalleres();
@@ -195,6 +243,7 @@ class _ClientMapViewState extends State<ClientMapView> {
                 primaryGreen: primaryGreen,
                 textGrey: const Color(0xFF64748B),
                 textDark: const Color(0xFF0F172A),
+                onChanged: _buscar,
               ),
             ),
           ),
@@ -255,7 +304,9 @@ class _ClientMapViewState extends State<ClientMapView> {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
-                                  '${_sastres.length} disponibles',
+                                  _busqueda.trim().isEmpty
+                                      ? '${_sastres.length} disponibles'
+                                      : '${_visibles.length} de ${_sastres.length}',
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: Color(0xFF475569),
@@ -277,18 +328,21 @@ class _ClientMapViewState extends State<ClientMapView> {
                               child: const Text('Reintentar'),
                             ),
                           ],
-                          if (_sastres.isEmpty && _error == null)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 40),
+                          if (_visibles.isEmpty && _error == null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 40),
                               child: Center(
                                 child: Text(
-                                  'No hay talleres disponibles.',
-                                  style: TextStyle(color: Colors.grey),
+                                  _sastres.isEmpty
+                                      ? 'No hay talleres disponibles.'
+                                      : 'Ningún taller coincide con "${_busqueda.trim()}".',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: Colors.grey),
                                 ),
                               ),
                             )
                           else
-                            ..._sastres.map(
+                            ..._visibles.map(
                               (sastre) => _buildSastreCard(sastre),
                             ),
                         ],
@@ -341,15 +395,26 @@ class _ClientMapViewState extends State<ClientMapView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    sastre['name'] ?? 'Taller',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                      color: Color(0xFF0F172A),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          sastre['name'] ?? 'Taller',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: Color(0xFF0F172A),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      InsigniaCalificacion(
+                        resumen: _calificaciones[sastre['id'].toString()] ?? ResumenCalificacion.vacio,
+                        tamano: 11.5,
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 4),
                   Text(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/app_colors.dart';
+import '../../../shared/widgets/resenas_widgets.dart';
 
 /// Utilidades compartidas para mostrar pedidos (fechas, etapas y progreso).
 class OrderUtils {
@@ -75,11 +76,14 @@ class EstadoChip extends StatelessWidget {
 
 /// Muestra el detalle de un pedido con su seguimiento por etapas.
 /// [onChat] abre el chat con el taller; [onVerPedidos] (opcional) lleva a Mis pedidos.
+/// [onCalificado] se llama cuando el cliente califica el pedido (si está
+/// entregado y trae 'pedidoId').
 void showOrderDetailSheet(
   BuildContext context,
   Map<String, dynamic> pedido, {
   VoidCallback? onChat,
   VoidCallback? onVerPedidos,
+  VoidCallback? onCalificado,
 }) {
   final estado = pedido['estado'] as String;
   final entregado = estado == 'Entregado';
@@ -232,6 +236,24 @@ void showOrderDetailSheet(
                   ),
                 );
               }),
+              if (entregado && pedido['pedidoId'] != null) ...[
+                const SizedBox(height: 22),
+                const Text(
+                  'Calificación',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textDark,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ResenasDelPedido(
+                  pedidoId: pedido['pedidoId'] as String,
+                  soyTaller: false,
+                  nombreOtro: pedido['taller'] as String,
+                  onCambio: onCalificado,
+                ),
+              ],
               const SizedBox(height: 22),
               Row(
                 children: [

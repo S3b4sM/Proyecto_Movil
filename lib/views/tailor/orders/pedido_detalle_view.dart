@@ -6,6 +6,7 @@ import '../../../models/pago.dart';
 import '../../../models/pedido.dart';
 import '../../../models/usuario.dart';
 import '../../../shared/widgets/estado_pedido_chip.dart';
+import '../../../shared/widgets/resenas_widgets.dart';
 import 'editar_pedido_sheet.dart';
 import 'registrar_pago_sheet.dart';
 
@@ -51,9 +52,19 @@ class _PedidoDetalleViewState extends State<PedidoDetalleView> {
     super.dispose();
   }
 
+  /// Al marcar el pedido como entregado se abre la hoja para calificar al
+  /// cliente.
+  bool _pedirCalificacion = false;
+  late EstadoPedido _estadoAnterior = widget.pedido.estado;
+
   void _resultado(String? error, String exito) {
     if (!mounted) return;
     if (error == null) widget.onCambio?.call(_controller.pedido);
+    final estado = _controller.pedido.estado;
+    if (error == null && estado == EstadoPedido.entregado && _estadoAnterior != EstadoPedido.entregado) {
+      setState(() => _pedirCalificacion = true);
+    }
+    _estadoAnterior = estado;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(error ?? exito),
@@ -240,6 +251,8 @@ class _PedidoDetalleViewState extends State<PedidoDetalleView> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                     children: [
+                      _TarjetaEncargo(pedido: pedido),
+                      const SizedBox(height: 12),
                       _TarjetaCliente(
                         pedido: pedido,
                         onEscribir: widget.onEscribirCliente == null
@@ -254,6 +267,25 @@ class _PedidoDetalleViewState extends State<PedidoDetalleView> {
                       ),
                       const SizedBox(height: 12),
                       _TarjetaDatos(pedido: pedido, onEditar: _editar),
+                      if (pedido.estado == EstadoPedido.entregado) ...[
+                        const SizedBox(height: 12),
+                        _Tarjeta(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const _Titulo('Calificaciones'),
+                              const SizedBox(height: 10),
+                              ResenasDelPedido(
+                                key: ValueKey('resenas-${pedido.id}-$_pedirCalificacion'),
+                                pedidoId: pedido.id,
+                                soyTaller: true,
+                                nombreOtro: pedido.clienteNombre ?? 'el cliente',
+                                pedirAlCargar: _pedirCalificacion,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       if (_controller.puedeVerFinanzas) ...[
                         const SizedBox(height: 12),
                         _TarjetaPagos(
@@ -328,6 +360,90 @@ class _Titulo extends StatelessWidget {
   }
 }
 
+/// Lo que le mandaron a hacer al taller, bien visible arriba del todo.
+class _TarjetaEncargo extends StatelessWidget {
+  final Pedido pedido;
+
+  const _TarjetaEncargo({required this.pedido});
+
+  @override
+  Widget build(BuildContext context) {
+    final fecha = pedido.fechaEntrega;
+    final dias = pedido.activo ? pedido.diasParaEntrega(DateTime.now()) : null;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppColors.primaryGreen, AppColors.accentGreen],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.content_cut, size: 16, color: AppColors.gold),
+              SizedBox(width: 6),
+              Text(
+                'LO QUE TE ENCARGARON',
+                style: TextStyle(
+                  fontSize: 11,
+                  letterSpacing: 1.3,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.gold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            pedido.encargo,
+            style: const TextStyle(
+              fontSize: 24,
+              height: 1.2,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+          if (pedido.tieneDetalleEncargo) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                pedido.observaciones!.trim(),
+                style: const TextStyle(color: Colors.white, height: 1.4),
+              ),
+            ),
+          ],
+          if (fecha != null) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Icon(Icons.event_outlined, size: 16, color: Colors.white70),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Entrega: ${fechaLarga(fecha)}${dias == null ? '' : ' · ${textoEntrega(dias)}'}',
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _TarjetaCliente extends StatelessWidget {
   final Pedido pedido;
   final VoidCallback? onEscribir;
@@ -370,11 +486,6 @@ class _TarjetaCliente extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                     color: AppColors.textoOscuro,
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  pedido.prendaNombre ?? 'Pedido personalizado',
-                  style: const TextStyle(color: AppColors.textoGris),
                 ),
                 const SizedBox(height: 2),
                 Text(

@@ -15,6 +15,11 @@ Proyecto: `xjnmqopvditzsyrihcyn`
    6. [`20261031090000_mi_negocio.sql`](migrations/20261031090000_mi_negocio.sql): "Mi Negocio": logo, horario, servicios del taller y edición por todo el equipo, en tiempo real.
    7. [`20261101090000_solicitudes_y_fotos_chat.sql`](migrations/20261101090000_solicitudes_y_fotos_chat.sql): rechazar solicitudes avisando al cliente por el chat, y fotos en el chat.
    8. [`20261102090000_medicion_camara.sql`](migrations/20261102090000_medicion_camara.sql): medidas con la cámara (sello en la ficha), historial de cada medida y pedir medidas por el chat.
+   9. [`20261109121056_finanzas_ingresos_pedidos.sql`](migrations/20261109121056_finanzas_ingresos_pedidos.sql): ingresos de los pedidos para las finanzas del taller.
+   10. [`20261109153844_ubicacion_taller_registro.sql`](migrations/20261109153844_ubicacion_taller_registro.sql): dirección y ubicación del taller desde el registro.
+   11. [`20261109155256_nombre_taller_unico.sql`](migrations/20261109155256_nombre_taller_unico.sql): el nombre del taller no se repite.
+   12. [`20261110090000_chat_eliminar_y_enviar_medidas.sql`](migrations/20261110090000_chat_eliminar_y_enviar_medidas.sql): eliminar mensajes del chat, enviar medidas del cliente al taller y validar los valores de las medidas.
+   13. [`20261111090000_resenas.sql`](migrations/20261111090000_resenas.sql): reseñas mutuas cliente–taller de los pedidos entregados (`resenas`, vista `resumen_talleres`, RPC `calificar_pedido` y `resumen_clientes`).
    Si la base ya tiene la 1 y faltan las demás, basta con ejecutar
    [`scripts/aplicar_migraciones_pendientes.sql`](scripts/aplicar_migraciones_pendientes.sql)
    (2, 3 y 4 juntas; se puede ejecutar más de una vez).
@@ -53,6 +58,21 @@ el resto de tablas, en español.
 - **Dueño de taller:** `auth.signUp(data: {full_name, phone, taller_name, specialty, address, years_experience})`.
   El trigger crea perfil + taller + membresía `admin` en una sola transacción.
 - **Personal:** el admin lo registra y lo agrega a `taller_members`.
+
+## Recuperar contraseña
+
+Sirve igual para clientes, sastres y administradores (pantalla
+`lib/views/auth/recuperar_contrasena_view.dart`): la app pide el correo,
+Supabase envía un **código** y un enlace, la persona escribe el código y
+crea su contraseña nueva.
+
+Para que el correo traiga el código hay que configurar una vez la plantilla:
+**Authentication -> Emails -> Reset Password**, pegar
+[`plantillas/recuperar_contrasena.html`](plantillas/recuperar_contrasena.html)
+(usa `{{ .Token }}` para el código y `{{ .ConfirmationURL }}` para el enlace).
+En **Authentication -> URL Configuration -> Redirect URLs** debe estar
+`io.supabase.modistapp://login-callback` para que el enlace abra la app en
+el celular.
 
 ## Permisos (RLS)
 

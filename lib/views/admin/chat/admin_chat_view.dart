@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/busqueda.dart';
+import '../../../shared/widgets/filtros_lista.dart';
 import '../../chat/chat_view.dart';
 import '../../../models/conversacion.dart';
 
@@ -22,6 +24,13 @@ class _AdminChatViewState extends State<AdminChatView> {
 
   bool _isLoading = true;
   List<Map<String, dynamic>> _chats = [];
+  String _busqueda = '';
+
+  /// Chats filtrados por nombre o teléfono del cliente.
+  List<Map<String, dynamic>> get _visibles => [
+        for (final c in _chats)
+          if (coincideBusqueda(_busqueda, [c['nombre'] as String?, c['telefono'] as String?])) c,
+      ];
 
   @override
   void initState() {
@@ -149,11 +158,20 @@ class _AdminChatViewState extends State<AdminChatView> {
               ),
             ),
 
+            if (_chats.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: CampoBusqueda(
+                  hint: 'Buscar cliente',
+                  onChanged: (texto) => setState(() => _busqueda = texto),
+                ),
+              ),
+
             // Lista de Chats
             Expanded(
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator(color: _primary))
-                  : _chats.isEmpty
+                  : _visibles.isEmpty
                       ? Center(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -161,9 +179,11 @@ class _AdminChatViewState extends State<AdminChatView> {
                               Icon(Icons.chat_bubble_outline,
                                   size: 64, color: Colors.grey.shade300),
                               const SizedBox(height: 12),
-                              const Text(
-                                'No hay mensajes recibidos aún',
-                                style: TextStyle(fontSize: 15, color: _textGrey),
+                              Text(
+                                _chats.isEmpty
+                                    ? 'No hay mensajes recibidos aún'
+                                    : 'Ningún chat coincide con "${_busqueda.trim()}"',
+                                style: const TextStyle(fontSize: 15, color: _textGrey),
                               ),
                             ],
                           ),
@@ -173,10 +193,10 @@ class _AdminChatViewState extends State<AdminChatView> {
                           onRefresh: _loadChats,
                           child: ListView.separated(
                             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                            itemCount: _chats.length,
+                            itemCount: _visibles.length,
                             separatorBuilder: (_, _) => const SizedBox(height: 10),
                             itemBuilder: (context, index) {
-                              final chat = _chats[index];
+                              final chat = _visibles[index];
                               final noLeidos = (chat['noLeidos'] as int?) ?? 0;
 
                               return InkWell(

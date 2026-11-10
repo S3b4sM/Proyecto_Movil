@@ -19,3 +19,12 @@ String extensionDe(String nombre) {
   final punto = nombre.lastIndexOf('.');
   return punto == -1 ? 'jpg' : nombre.substring(punto + 1);
 }
+
+/// Ruta dentro de [bucket] a partir de su URL pública, o null si la URL
+/// no es de ese bucket.
+String? rutaEnBucket(String url, String bucket) {
+  final marcador = '/$bucket/';
+  final i = url.indexOf(marcador);
+  if (i < 0) return null;
+  return Uri.decodeComponent(url.substring(i + marcador.length).split('?').first);
+}

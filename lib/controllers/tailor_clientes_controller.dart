@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../core/app_error.dart';
+import '../core/busqueda.dart';
 import '../models/cliente.dart';
 import '../models/usuario.dart';
 import '../services/cliente_service.dart';
@@ -52,14 +53,10 @@ class TailorClientesController extends ChangeNotifier {
 
   /// Clientes filtrados por búsqueda (nombre, correo o teléfono) y medidas.
   List<Cliente> get visibles {
-    final texto = busqueda.trim().toLowerCase();
     return clientes.where((c) {
       if (filtro == FiltroClientes.conMedidas && fichasDe(c) == 0) return false;
       if (filtro == FiltroClientes.sinMedidas && fichasDe(c) > 0) return false;
-      if (texto.isEmpty) return true;
-      return c.nombreCompleto.toLowerCase().contains(texto) ||
-          (c.email ?? '').toLowerCase().contains(texto) ||
-          (c.telefono ?? '').contains(texto);
+      return coincideBusqueda(busqueda, [c.nombreCompleto, c.email, c.telefono]);
     }).toList();
   }
 

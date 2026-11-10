@@ -108,6 +108,87 @@ Future<bool> abrirMedidasPedidas(BuildContext context, List<String> pedidas) asy
   }
 }
 
+/// El cliente elige cuál de sus fichas enviar por el chat (o crea una si
+/// no tiene). Devuelve la ficha elegida, o null si canceló.
+Future<FichaMedidas?> elegirFichaParaEnviar(BuildContext context) async {
+  final navigator = Navigator.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final controller = MedidasController.miCuenta();
+  try {
+    await controller.cargar();
+    if (controller.errorCarga != null) {
+      messenger.showSnackBar(SnackBar(content: Text(controller.errorCarga!), backgroundColor: AppColors.error));
+      return null;
+    }
+    List<FichaMedidas> conMedidas() =>
+        [for (final f in controller.fichas) if (f.perfilId != null && f.datos.isNotEmpty) f];
+
+    if (conMedidas().isEmpty) {
+      if (!navigator.mounted) return null;
+      final guardada = await navigator.push<bool>(
+        MaterialPageRoute(builder: (_) => FichaMedidasFormView(controller: controller)),
+      );
+      if (guardada != true) return null;
+      return conMedidas().firstOrNull;
+    }
+    if (!navigator.mounted) return null;
+    return await showModalBottomSheet<FichaMedidas>(
+      context: navigator.context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            children: [
+              const Text(
+                'Enviar mis medidas',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textoOscuro),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Tu taller recibe una copia de la ficha que elijas.',
+                style: TextStyle(color: AppColors.textoGris),
+              ),
+              const SizedBox(height: 14),
+              for (final f in conMedidas())
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Material(
+                    color: AppColors.fondo,
+                    borderRadius: BorderRadius.circular(14),
+                    child: ListTile(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      leading: CircleAvatar(
+                        backgroundColor: AppColors.verdeSuave,
+                        child: Icon(
+                          f.genero == MeasuresCatalog.caballero ? Icons.man : Icons.woman,
+                          color: AppColors.verde,
+                        ),
+                      ),
+                      title: Text(f.nombre, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: Text(
+                        '${f.datos.length} ${f.datos.length == 1 ? 'medida' : 'medidas'} · '
+                        'actualizada ${fechaCorta(f.updatedAt)}',
+                      ),
+                      trailing: const Icon(Icons.send_rounded, color: AppColors.verde),
+                      onTap: () => Navigator.pop(ctx, f),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  } finally {
+    controller.dispose();
+  }
+}
+
 /// Lista de fichas (sin Scaffold), reutilizable dentro de otras pantallas.
 class FichasMedidasLista extends StatelessWidget {
   final MedidasController controller;

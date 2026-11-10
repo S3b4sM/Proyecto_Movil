@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../core/app_error.dart';
+import '../core/catalogo_medidas.dart';
 import '../models/cliente.dart';
 import '../models/ficha_medidas.dart';
 import '../models/historial_medida.dart';
@@ -95,6 +96,10 @@ class MedidasController extends ChangeNotifier {
   }) =>
       _ejecutar(() async {
         final limpios = limpiarMedidas(datos);
+        final error = erroresDeMedidas(limpios).entries.firstOrNull;
+        if (error != null) {
+          throw Exception('${MeasuresCatalog.etiqueta(error.key) ?? error.key}: ${error.value}');
+        }
         final sellos = {
           for (final MapEntry(:key, :value) in camara.entries)
             if (limpios.containsKey(key)) key: value,
@@ -185,16 +190,67 @@ Map<String, String> limpiarMedidas(Map<String, String> datos) {
 }
 
 /// Valida un valor de medida en cm, o en metros si [unidad] es 'm'
-/// (la estatura). Vacío es válido (no es obligatorio).
-String? validarMedida(String? valor, {String unidad = 'cm'}) {
+/// (la estatura). Con [clave] se usa el rango de esa medida del catálogo.
+/// Vacío es válido (no es obligatorio).
+String? validarMedida(String? valor, {String unidad = 'cm', String? clave}) {
   final t = valor?.trim().replaceAll(',', '.') ?? '';
   if (t.isEmpty) return null;
-  final n = double.tryParse(t);
-  if (n == null) return 'Número no válido';
+  if (!RegExp(r'^\d+(\.\d+)?$').hasMatch(t)) return 'Escribe solo el número, ej: ${unidad == 'm' ? '1.65' : '92.5'}';
+  final n = double.parse(t);
+  final decimales = t.contains('.') ? t.split('.').last.length : 0;
+
   if (unidad == 'm') {
-    if (n < 0.5 || n > 2.5) return 'Entre 0.5 y 2.5 m';
-    return null;
+    if (n >= 50 && n <= 250) return 'Escríbela en metros: ${_texto(n / 100)}';
+    if (decimales > 2) return 'Máximo dos decimales';
+  } else if (decimales > 1) {
+    return 'Máximo un decimal, ej: 92.5';
   }
-  if (n <= 0 || n > 260) return 'Entre 1 y 260 cm';
+  final (minimo, maximo) = clave == null
+      ? (unidad == 'm' ? (0.5, 2.5) : (1.0, 260.0))
+      : MeasuresCatalog.rango(clave);
+  if (n < minimo || n > maximo) return 'Entre ${_texto(minimo)} y ${_texto(maximo)} $unidad';
   return null;
+}
+
+/// Revisa que una medida sea coherente con las demás de la ficha
+/// ([valores]: clave -> texto). Devuelve el error o null.
+String? validarCoherencia(String clave, Map<String, String> valores) {
+  double? v(String c) => double.tryParse((valores[c] ?? '').trim().replaceAll(',', '.'));
+  final propio = v(clave);
+  if (propio == null) return null;
+  // (medida, debe ser menor que, mensaje)
+  const reglas = [
+    ('bajo_busto', 'busto', 'Debe ser menor que el busto'),
+    ('entrepierna', 'largo_pantalon', 'Debe ser menor que el largo del pantalón'),
+    ('tiro', 'largo_pantalon', 'Debe ser menor que el largo del pantalón'),
+    ('largo_hombro', 'hombros', 'Debe ser menor que el ancho de hombros'),
+    ('altura_busto', 'talle_delantero', 'Debe ser menor que el talle delantero'),
+  ];
+  for (final (menor, mayor, mensaje) in reglas) {
+    if (clave == menor) {
+      final otro = v(mayor);
+      if (otro != null && propio >= otro) return mensaje;
+    }
+  }
+  // Una cintura mucho mayor que la cadera suele ser un error de digitación
+  if (clave == 'cintura') {
+    final cadera = v('cadera');
+    if (cadera != null && propio > cadera * 1.6) return 'Revisa: es mucho mayor que la cadera';
+  }
+  return null;
+}
+
+/// Número sin ".0" al final: 2.0 -> "2", 1.5 -> "1.5".
+String _texto(double n) => n == n.roundToDouble() ? n.toInt().toString() : n.toString();
+
+/// Errores de una ficha ya limpia (clave -> mensaje): rango de cada medida
+/// y coherencia entre ellas. Vacío si todo está bien.
+Map<String, String> erroresDeMedidas(Map<String, String> datos) {
+  final errores = <String, String>{};
+  for (final MapEntry(key: clave, value: valor) in datos.entries) {
+    final error = validarMedida(valor, unidad: MeasuresCatalog.unidad(clave), clave: clave) ??
+        validarCoherencia(clave, datos);
+    if (error != null) errores[clave] = error;
+  }
+  return errores;
 }

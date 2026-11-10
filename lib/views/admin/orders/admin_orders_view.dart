@@ -5,6 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/app_colors.dart';
 import '../../../core/app_error.dart';
+import '../../../core/busqueda.dart';
+import '../../../core/periodo_pedidos.dart';
+import '../../../shared/widgets/filtros_lista.dart';
 import '../../../core/formatos.dart';
 import '../../../models/pedido.dart';
 import '../../../models/usuario.dart';
@@ -26,6 +29,10 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
   List<Map<String, dynamic>> _pedidos = [];
   bool _isLoading = true;
   String _filtroEstado = 'todos';
+  String _busqueda = '';
+
+  /// Por defecto solo los pedidos de los últimos 2 meses (y los activos).
+  PeriodoPedidos _periodo = const PeriodoPedidos();
   String? _error;
   RealtimeChannel? _canal;
   Timer? _recarga;
@@ -98,10 +105,11 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
     try {
       final pedidos = <Map<String, dynamic>>[];
       for (var inicio = 0; ; inicio += 500) {
-        final pagina = await _supabase
-            .from('pedidos')
-            .select('*, clientes(nombre_completo), catalogo_prendas(nombre)')
-            .eq('taller_id', widget.tallerId)
+        final pagina = await _periodo
+            .aplicar(_supabase
+                .from('pedidos')
+                .select('*, clientes(nombre_completo), catalogo_prendas(nombre)')
+                .eq('taller_id', widget.tallerId))
             .order('created_at', ascending: false)
             .order('id')
             .range(inicio, inicio + 499);
@@ -119,18 +127,29 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
   }
 
   List<Map<String, dynamic>> get _pedidosFiltrados {
-    if (_filtroEstado == 'todos') return _pedidos;
-    if (_filtroEstado == 'activos') {
-      return _pedidos
-          .where((p) => p['estado'] != EstadoPedido.entregado.valor)
-          .toList();
-    }
-    if (_filtroEstado == 'historial') {
-      return _pedidos
-          .where((p) => p['estado'] == EstadoPedido.entregado.valor)
-          .toList();
-    }
-    return _pedidos.where((p) => p['estado'] == _filtroEstado).toList();
+    final entregado = EstadoPedido.entregado.valor;
+    return _pedidos.where((p) {
+      final estado = p['estado'];
+      final pasaEstado = switch (_filtroEstado) {
+        'todos' => true,
+        'activos' => estado != entregado,
+        'historial' => estado == entregado,
+        _ => estado == _filtroEstado,
+      };
+      if (!pasaEstado) return false;
+      final cliente = p['clientes'] as Map<String, dynamic>?;
+      final prenda = p['catalogo_prendas'] as Map<String, dynamic>?;
+      return coincideBusqueda(_busqueda, [
+        cliente?['nombre_completo'] as String?,
+        prenda?['nombre'] as String?,
+        p['observaciones'] as String?,
+      ]);
+    }).toList();
+  }
+
+  void _cambiarPeriodo(PeriodoPedidos periodo) {
+    setState(() => _periodo = periodo);
+    _loadPedidos();
   }
 
   @override
@@ -195,6 +214,23 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
               ),
             ),
             const SizedBox(height: 16),
+
+            // Búsqueda y periodo
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: CampoBusqueda(
+                      hint: 'Buscar cliente o encargo',
+                      onChanged: (texto) => setState(() => _busqueda = texto),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SelectorPeriodo(periodo: _periodo, onCambio: _cambiarPeriodo),
+                ],
+              ),
+            ),
 
             // Filtros por estado
             SizedBox(
@@ -295,11 +331,17 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                             color: AppColors.borderColor,
                           ),
                           const SizedBox(height: 12),
-                          const Text(
-                            'No hay pedidos en este estado',
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              color: AppColors.textGrey,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: Text(
+                              _busqueda.trim().isNotEmpty
+                                  ? 'Ningún pedido coincide con "${_busqueda.trim()}"'
+                                  : 'No hay pedidos en este estado en "${_periodo.etiqueta()}"',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                color: AppColors.textGrey,
+                              ),
                             ),
                           ),
                         ],

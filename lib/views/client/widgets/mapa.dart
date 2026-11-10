@@ -7,12 +7,18 @@ class BarradeBusqueda extends StatelessWidget {
     required this.primaryGreen,
     required this.textGrey,
     required this.textDark,
+    this.onChanged,
+    this.controller,
   });
 
   final BuildContext context;
   final Color primaryGreen;
   final Color textGrey;
   final Color textDark;
+
+  /// Se llama con cada letra que se escribe en la búsqueda.
+  final ValueChanged<String>? onChanged;
+  final TextEditingController? controller;
 
   @override
   Widget build(BuildContext context) {
@@ -34,9 +40,12 @@ class BarradeBusqueda extends StatelessWidget {
         children: [
           Icon(Icons.search, color: primaryGreen, size: 22),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: TextField(
-              decoration: InputDecoration(
+              controller: controller,
+              onChanged: onChanged,
+              textInputAction: TextInputAction.search,
+              decoration: const InputDecoration(
                 hintText: 'Buscar sastre o servicio...',
                 hintStyle: TextStyle(
                   color: Color(0xFF94A3B8),

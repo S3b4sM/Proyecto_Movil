@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/auth_service.dart';
 import '../../shared/widgets/widgets.dart';
 import 'widgets/auth_logo.dart';
+import 'recuperar_contrasena_view.dart';
 import 'register_view.dart';
 
 class LoginView extends StatefulWidget {
@@ -23,14 +24,50 @@ class _LoginViewState extends State<LoginView> {
   bool _isLoading = false;
   bool _isLoadingGoogle = false;
 
-  final _formKey = GlobalKey<FormState>(); 
+  final _formKey = GlobalKey<FormState>();
+  final _focoClave = FocusNode();
   final Color primaryGreen = const Color(0xFF1A4331);
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _focoClave.dispose();
     super.dispose();
+  }
+
+  /// Con el botón o con Enter en la contraseña.
+  Future<void> _iniciarSesion() async {
+    if (_isLoading || !_formKey.currentState!.validate()) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _isLoading = true);
+
+    try {
+      await _authService.signInWithEmail(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+      // La navegación es manejada automáticamente por AuthGate
+      // al escuchar el cambio de sesión en onAuthStateChange.
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(AuthService.getReadableErrorMessage(error)),
+          backgroundColor: const Color(0xFFEF4444),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _recuperarContrasena() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RecuperarContrasenaView(correoInicial: _emailController.text),
+      ),
+    );
   }
 
   Future<void> _signInWithGoogle() async {
@@ -108,15 +145,11 @@ class _LoginViewState extends State<LoginView> {
                       hint: 'ejemplo@correo.com',
                       icon: Icons.mail_outline,
                       keyboardType: TextInputType.emailAddress,
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'El correo es obligatorio';
-                        }
-                        if (!value.contains('@')) {
-                          return 'Por favor ingresa un correo válido';
-                        }
-                        return null;
-                      },
+                      // Enter en el correo pasa a la contraseña
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.email],
+                      onSubmitted: (_) => _focoClave.requestFocus(),
+                      validator: validarCorreo,
                     ),
                     const SizedBox(height: 20),
 
@@ -128,6 +161,12 @@ class _LoginViewState extends State<LoginView> {
                       icon: Icons.lock_outline,
                       obscureText: _obscurePassword,
                       showForgotLink: true,
+                      onForgot: _recuperarContrasena,
+                      focusNode: _focoClave,
+                      // Enter en la contraseña inicia sesión
+                      textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.password],
+                      onSubmitted: (_) => _iniciarSesion(),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
                           return 'La contraseña es obligatoria';
@@ -145,37 +184,7 @@ class _LoginViewState extends State<LoginView> {
                     // Botón login
                     PrimaryButton(
                       text: _isLoading ? 'Iniciando sesión...' : 'Iniciar Sesión',
-                      onPressed: _isLoading
-                          ? () {}
-                          : () async {
-                              if (!_formKey.currentState!.validate()) return;
-
-                              final messenger = ScaffoldMessenger.of(context);
-                              setState(() => _isLoading = true);
-
-                              try {
-                                await _authService.signInWithEmail(
-                                  email: _emailController.text,
-                                  password: _passwordController.text,
-                                );
-                                // La navegación es manejada automáticamente por AuthGate
-                                // al escuchar el cambio de sesión en onAuthStateChange.
-                              } catch (error) {
-                                final errorMessage =
-                                    AuthService.getReadableErrorMessage(error);
-
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(errorMessage),
-                                    backgroundColor: const Color(0xFFEF4444),
-                                  ),
-                                );
-                              } finally {
-                                if (mounted) {
-                                  setState(() => _isLoading = false);
-                                }
-                              }
-                            },
+                      onPressed: _iniciarSesion,
                     ),
                     const SizedBox(height: 24),
 

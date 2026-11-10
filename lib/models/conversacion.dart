@@ -58,6 +58,12 @@ class Mensaje {
 
   /// Claves de medidas que el taller le pide al cliente, o null.
   final List<String>? medidasPedidas;
+
+  /// Copia de una ficha que el cliente le envió al taller, o null.
+  final MedidasEnviadas? medidasEnviadas;
+
+  /// Su autor lo eliminó para todos: ya no tiene texto, foto ni medidas.
+  final bool eliminado;
   final DateTime createdAt;
 
   /// Texto que acompaña a las fotos enviadas sin descripción.
@@ -71,6 +77,8 @@ class Mensaje {
     required this.contenido,
     this.imagenUrl,
     this.medidasPedidas,
+    this.medidasEnviadas,
+    this.eliminado = false,
     required this.createdAt,
   });
 
@@ -84,10 +92,49 @@ class Mensaje {
       contenido: json['contenido'] as String,
       imagenUrl: json['imagen_url'] as String?,
       medidasPedidas: (json['medidas_pedidas'] as List?)?.map((e) => e.toString()).toList(),
+      medidasEnviadas: json['medidas_enviadas'] is Map<String, dynamic>
+          ? MedidasEnviadas.fromJson(json['medidas_enviadas'] as Map<String, dynamic>)
+          : null,
+      eliminado: json['eliminado'] as bool? ?? false,
       createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
     );
   }
 
   /// Texto visible: vacío si es una foto sin descripción.
   String get texto => imagenUrl != null && contenido == textoFoto ? '' : contenido;
+}
+
+/// Medidas que el cliente envía por el chat: una copia de su ficha en el
+/// momento de enviarla (si después la cambia, el mensaje no cambia).
+class MedidasEnviadas {
+  final String? fichaId;
+  final String nombre;
+  final String genero;
+
+  /// {clave: valor} solo con las medidas que tienen valor.
+  final Map<String, String> datos;
+
+  const MedidasEnviadas({
+    this.fichaId,
+    required this.nombre,
+    required this.genero,
+    required this.datos,
+  });
+
+  factory MedidasEnviadas.fromJson(Map<String, dynamic> json) {
+    final datos = json['datos'] as Map<String, dynamic>? ?? const {};
+    return MedidasEnviadas(
+      fichaId: json['ficha_id'] as String?,
+      nombre: json['nombre'] as String? ?? 'Medidas',
+      genero: json['genero'] as String? ?? 'dama',
+      datos: {for (final e in datos.entries) e.key: '${e.value}'},
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'ficha_id': ?fichaId,
+        'nombre': nombre,
+        'genero': genero,
+        'datos': datos,
+      };
 }

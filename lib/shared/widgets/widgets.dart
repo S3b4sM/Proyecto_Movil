@@ -8,3 +8,4 @@ export 'estado_pedido_chip.dart';
 
 export 'formulario_widgets.dart';
 export 'visor_fotos.dart';
+export 'filtros_lista.dart';

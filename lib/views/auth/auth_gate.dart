@@ -6,6 +6,7 @@ import '../admin/admin_main_view.dart';
 import '../client/client_main_view.dart';
 import '../tailor/tailor_main_view.dart';
 import 'login_view.dart';
+import 'recuperar_contrasena_view.dart';
 import 'register_view.dart'; 
 
 const Color _primaryGreen = Color(0xFF1A4331);
@@ -33,6 +34,13 @@ class AuthGate extends StatelessWidget {
 
         if (session == null) {
           return const LoginView();
+        }
+
+        // Entró con el enlace de "recuperar contraseña" del correo: primero
+        // la contraseña nueva. Al guardarla llega userUpdated y sigue a su
+        // inicio según su rol.
+        if (snapshot.data?.event == AuthChangeEvent.passwordRecovery) {
+          return NuevaContrasenaView(onListo: () {});
         }
 
         // 3. Si la sesión existe, verifica el perfil y el rol
