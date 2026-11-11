@@ -159,7 +159,7 @@ class _HojaCalificarState extends State<_HojaCalificar> {
               widget.alTaller ? '¿Cómo te fue con ${widget.nombre}?' : '¿Cómo fue trabajar con ${widget.nombre}?',
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontFamily: 'Georgia',
+                fontFamily: 'Cormorant',
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: AppColors.textoOscuro,
@@ -519,7 +519,7 @@ class _SeccionResenasTallerState extends State<SeccionResenasTaller> {
         final titulo = Text(
           widget.titulo,
           style: const TextStyle(
-            fontFamily: 'Georgia',
+            fontFamily: 'Cormorant',
             fontSize: 18,
             fontWeight: FontWeight.bold,
             color: AppColors.textoOscuro,

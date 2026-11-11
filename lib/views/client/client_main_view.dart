@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../controllers/client_chat_list_controller.dart';
-import '../../core/app_colors.dart';
+import '../../shared/widgets/marca.dart';
 import 'home/client_home_view.dart';
 import 'map/client_map_view.dart';
 import 'orders/client_orders_view.dart';
@@ -28,7 +28,6 @@ class ClientMainView extends StatefulWidget {
 
 class _ClientMainViewState extends State<ClientMainView> {
   static const _chat = 3;
-  static const Color inactiveGrey = Color(0xFF94A3B8);
 
   late int _currentIndex;
 
@@ -78,84 +77,25 @@ class _ClientMainViewState extends State<ClientMainView> {
           const ClientProfileView(),
         ],
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 16,
-              offset: const Offset(0, -2),
+      bottomNavigationBar: ListenableBuilder(
+        listenable: _chatList,
+        builder: (context, _) => BarraInferiorMarca(
+          indice: _currentIndex,
+          onTap: _irA,
+          items: [
+            const ItemBarra(Icons.home_outlined, Icons.home_rounded, 'Inicio'),
+            const ItemBarra(Icons.map_outlined, Icons.map_rounded, 'Mapa'),
+            const ItemBarra(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Pedidos'),
+            ItemBarra(
+              Icons.chat_bubble_outline_rounded,
+              Icons.chat_bubble_rounded,
+              'Chat',
+              insignia: _chatList.totalNoLeidos,
             ),
+            const ItemBarra(Icons.person_outline_rounded, Icons.person_rounded, 'Perfil'),
           ],
         ),
-        child: ListenableBuilder(
-          listenable: _chatList,
-          builder: (context, _) => BottomNavigationBar(
-            currentIndex: _currentIndex,
-            onTap: _irA,
-            type: BottomNavigationBarType.fixed,
-            backgroundColor: Colors.white,
-            selectedItemColor: AppColors.verde,
-            unselectedItemColor: inactiveGrey,
-            selectedFontSize: 12,
-            unselectedFontSize: 12,
-            selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
-            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.normal),
-            elevation: 0,
-            items: [
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.home_outlined),
-                activeIcon: Icon(Icons.home),
-                label: 'Inicio',
-              ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.map_outlined),
-                activeIcon: Icon(Icons.map),
-                label: 'Mapa',
-              ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.receipt_long_outlined),
-                activeIcon: Icon(Icons.receipt_long),
-                label: 'Pedidos',
-              ),
-              BottomNavigationBarItem(
-                icon: _ConInsignia(
-                  cantidad: _chatList.totalNoLeidos,
-                  child: const Icon(Icons.chat_bubble_outline),
-                ),
-                activeIcon: _ConInsignia(
-                  cantidad: _chatList.totalNoLeidos,
-                  child: const Icon(Icons.chat_bubble),
-                ),
-                label: 'Chat',
-              ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.person_outline),
-                activeIcon: Icon(Icons.person),
-                label: 'Perfil',
-              ),
-            ],
-          ),
-        ),
       ),
-    );
-  }
-}
-
-/// Icono con el número de mensajes sin leer.
-class _ConInsignia extends StatelessWidget {
-  final int cantidad;
-  final Widget child;
-
-  const _ConInsignia({required this.cantidad, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Badge(
-      isLabelVisible: cantidad > 0,
-      backgroundColor: AppColors.error,
-      label: Text(cantidad > 99 ? '99+' : '$cantidad'),
-      child: child,
     );
   }
 }

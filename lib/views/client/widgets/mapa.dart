@@ -48,7 +48,7 @@ class BarradeBusqueda extends StatelessWidget {
               decoration: const InputDecoration(
                 hintText: 'Buscar sastre o servicio...',
                 hintStyle: TextStyle(
-                  color: Color(0xFF94A3B8),
+                  color: Color(0xFF9AA096),
                   fontSize: 14,
                 ),
                 border: InputBorder.none,
@@ -60,7 +60,7 @@ class BarradeBusqueda extends StatelessWidget {
           Container(
             height: 24,
             width: 1,
-            color: const Color(0xFFE2E8F0),
+            color: const Color(0xFFE2DED2),
             margin: const EdgeInsets.symmetric(horizontal: 8),
           ),
           IconButton(

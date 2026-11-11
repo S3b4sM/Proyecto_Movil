@@ -596,7 +596,7 @@ class _PintorEsqueleto extends CustomPainter {
           size.height * 0.96),
       Radius.circular(size.width * 0.12),
     );
-    final colorGuia = listo ? const Color(0xFF4ADE80) : Colors.white;
+    final colorGuia = listo ? const Color(0xFFA8D5A2) : Colors.white;
     final pincelGuia = Paint()
       ..color = colorGuia.withValues(alpha: 0.8)
       ..style = PaintingStyle.stroke
@@ -619,7 +619,7 @@ class _PintorEsqueleto extends CustomPainter {
     }
 
     final hueso = Paint()
-      ..color = (listo ? const Color(0xFF4ADE80) : AppColors.gold).withValues(alpha: 0.9)
+      ..color = (listo ? const Color(0xFFA8D5A2) : AppColors.gold).withValues(alpha: 0.9)
       ..strokeWidth = size.width * 0.012
       ..strokeCap = StrokeCap.round;
     for (final (a, b) in _huesos) {

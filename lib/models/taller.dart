@@ -15,6 +15,9 @@ class Taller {
 
   /// Horario de atención por día (ver [HorarioTaller]).
   final HorarioTaller horario;
+
+  /// Días mínimos de anticipación para pedir una prenda (0 = desde hoy).
+  final int diasAnticipacion;
   final DateTime createdAt;
 
   const Taller({
@@ -32,6 +35,7 @@ class Taller {
     this.logoUrl,
     this.galeria = const [],
     this.horario = const HorarioTaller(),
+    this.diasAnticipacion = 0,
     required this.createdAt,
   });
 
@@ -52,6 +56,7 @@ class Taller {
       logoUrl: json['logo_url'] as String?,
       galeria: List<String>.from(json['galeria'] as List? ?? const []),
       horario: HorarioTaller.fromJson(json['horario']),
+      diasAnticipacion: (json['dias_anticipacion'] as num?)?.toInt() ?? 0,
       createdAt: DateTime.parse(json['created_at'] as String),
     );
   }
@@ -72,6 +77,7 @@ class Taller {
       logoUrl: logoUrl,
       galeria: galeria ?? this.galeria,
       horario: horario,
+      diasAnticipacion: diasAnticipacion,
       createdAt: createdAt,
     );
   }

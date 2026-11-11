@@ -106,13 +106,13 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
   Color _getEstadoColor(String estado) {
     switch (estado) {
       case 'Pendiente':
-        return const Color(0xFFF59E0B); // Ámbar
+        return const Color(0xFFC08A2E); // Ámbar
       case 'En proceso':
-        return const Color(0xFF2563EB); // Azul
+        return const Color(0xFF4A6378); // Azul
       case 'Terminado':
-        return const Color(0xFF10B981); // Verde
+        return const Color(0xFF3F7A50); // Verde
       case 'Entregado':
-        return const Color(0xFF64748B); // Gris
+        return const Color(0xFF6E776C); // Gris
       default:
         return Colors.grey;
     }
@@ -152,10 +152,10 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF7F3EA),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _abrirModalCrearPedido,
-        backgroundColor: const Color(0xFF1A4331),
+        backgroundColor: const Color(0xFF314C3B),
         icon: const Icon(Icons.add, color: Colors.white),
         label: const Text(
           'Nuevo Pedido',
@@ -168,14 +168,14 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
         title: const Text(
           'Panel del Sastre',
           style: TextStyle(
-            color: Color(0xFF1A4331),
+            color: Color(0xFF314C3B),
             fontWeight: FontWeight.bold,
             fontSize: 20,
           ),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: Color(0xFF1A4331)),
+            icon: const Icon(Icons.refresh, color: Color(0xFF314C3B)),
             onPressed: _fetchPedidos,
           ),
         ],
@@ -183,12 +183,12 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
       body: _isLoading
           ? const Center(
               child: CircularProgressIndicator(
-                color: Color(0xFF1A4331),
+                color: Color(0xFF314C3B),
               ),
             )
           : RefreshIndicator(
               onRefresh: _fetchPedidos,
-              color: const Color(0xFF1A4331),
+              color: const Color(0xFF314C3B),
               child: CustomScrollView(
                 slivers: [
                   // 1. Tarjetas de Métricas Rápidas
@@ -201,21 +201,21 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
                             title: 'Activos',
                             value: '$_activosCount',
                             icon: Icons.pending_actions,
-                            color: const Color(0xFF2563EB),
+                            color: const Color(0xFF4A6378),
                           ),
                           const SizedBox(width: 12),
                           _buildMetricCard(
                             title: 'Pendientes',
                             value: '$_pendientesCount',
                             icon: Icons.hourglass_empty,
-                            color: const Color(0xFFF59E0B),
+                            color: const Color(0xFFC08A2E),
                           ),
                           const SizedBox(width: 12),
                           _buildMetricCard(
                             title: 'Terminados',
                             value: '$_terminadosCount',
                             icon: Icons.check_circle_outline,
-                            color: const Color(0xFF10B981),
+                            color: const Color(0xFF3F7A50),
                           ),
                         ],
                       ),
@@ -265,7 +265,7 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
                                   _selectedFilter = filter;
                                 });
                               },
-                              selectedColor: const Color(0xFF1A4331),
+                              selectedColor: const Color(0xFF314C3B),
                               backgroundColor: Colors.white,
                               labelStyle: TextStyle(
                                 color: isSelected ? Colors.white : Colors.black87,
@@ -275,7 +275,7 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
                                 borderRadius: BorderRadius.circular(20),
                                 side: BorderSide(
                                   color: isSelected
-                                      ? const Color(0xFF1A4331)
+                                      ? const Color(0xFF314C3B)
                                       : Colors.grey.shade300,
                                 ),
                               ),
@@ -355,7 +355,7 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF1A4331),
+                color: Color(0xFF314C3B),
               ),
             ),
             const SizedBox(height: 2),
@@ -416,11 +416,11 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFDF6EE),
+                    color: const Color(0xFFF7F3EA),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: const Color(0xFFD4A373).withValues(alpha: 0.6)),
                   ),
-                  child: const Icon(Icons.content_cut, size: 20, color: Color(0xFF8B5E34)),
+                  child: const Icon(Icons.content_cut, size: 20, color: Color(0xFF4C6B55)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -433,7 +433,7 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
                           fontSize: 10.5,
                           letterSpacing: 1.2,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF8B5E34),
+                          color: Color(0xFF4C6B55),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -445,7 +445,7 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
                           fontWeight: FontWeight.w800,
                           fontSize: 17,
                           height: 1.25,
-                          color: Color(0xFF1A4331),
+                          color: Color(0xFF314C3B),
                         ),
                       ),
                     ],

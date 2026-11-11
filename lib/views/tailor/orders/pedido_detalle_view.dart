@@ -783,7 +783,7 @@ class _TarjetaPagos extends StatelessWidget {
                   child: _Cifra(
                     etiqueta: 'Saldo',
                     valor: moneda(saldo),
-                    color: saldo > 0 ? const Color(0xFFB45309) : AppColors.verde,
+                    color: saldo > 0 ? const Color(0xFFA8762A) : AppColors.verde,
                   ),
                 ),
               ],

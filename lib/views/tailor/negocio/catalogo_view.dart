@@ -31,7 +31,7 @@ class CatalogoView extends StatelessWidget {
             title: const Text(
               'Catálogo',
               style: TextStyle(
-                fontFamily: 'Georgia',
+                fontFamily: 'Cormorant',
                 fontWeight: FontWeight.bold,
                 color: AppColors.textoOscuro,
               ),

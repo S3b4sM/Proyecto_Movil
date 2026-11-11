@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/app_colors.dart';
+import '../../core/app_tema.dart';
 import '../../services/auth_service.dart';
 import '../../shared/widgets/widgets.dart';
 import 'widgets/auth_logo.dart';
@@ -26,7 +28,7 @@ class _LoginViewState extends State<LoginView> {
 
   final _formKey = GlobalKey<FormState>();
   final _focoClave = FocusNode();
-  final Color primaryGreen = const Color(0xFF1A4331);
+  final Color primaryGreen = const Color(0xFF314C3B);
 
   @override
   void dispose() {
@@ -54,7 +56,7 @@ class _LoginViewState extends State<LoginView> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(AuthService.getReadableErrorMessage(error)),
-          backgroundColor: const Color(0xFFEF4444),
+          backgroundColor: const Color(0xFFB4483C),
         ),
       );
     } finally {
@@ -93,24 +95,15 @@ class _LoginViewState extends State<LoginView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF7F3EA),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),
-            child: Container(
-              padding: const EdgeInsets.all(24.0),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24.0),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 25,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 36.0),
+            // Sin tarjeta ni sombra: el formulario va sobre el marfil,
+            // como una página de revista
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -118,23 +111,19 @@ class _LoginViewState extends State<LoginView> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     const AuthLogo(),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 34),
 
                     // Encabezado
                     const Text(
-                      'Bienvenido',
-                      style: TextStyle(
-                        fontFamily: 'Georgia',
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
-                      ),
+                      'Bienvenido de nuevo',
+                      textAlign: TextAlign.center,
+                      style: AppTextos.titulo,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     const Text(
                       'Ingresa a tu cuenta para gestionar tus prendas\ny pedidos a medida.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, color: Color(0xFF64748B), height: 1.5),
+                      style: TextStyle(fontSize: 14, color: AppColors.textGrey, height: 1.5),
                     ),
                     const SizedBox(height: 32),
 
@@ -191,19 +180,19 @@ class _LoginViewState extends State<LoginView> {
                     // Separador
                     Row(
                       children: const [
-                        Expanded(child: Divider(color: Color(0xFFE2E8F0), thickness: 1)),
+                        Expanded(child: Divider(color: Color(0xFFE2DED2), thickness: 1)),
                         Padding(
                           padding: EdgeInsets.symmetric(horizontal: 16.0),
                           child: Text(
                             'O continuar con',
                             style: TextStyle(
-                              color: Color(0xFF64748B),
+                              color: Color(0xFF6E776C),
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
                         ),
-                        Expanded(child: Divider(color: Color(0xFFE2E8F0), thickness: 1)),
+                        Expanded(child: Divider(color: Color(0xFFE2DED2), thickness: 1)),
                       ],
                     ),
                     const SizedBox(height: 24),
@@ -224,7 +213,7 @@ class _LoginViewState extends State<LoginView> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Text('¿No tienes una cuenta? ', style: TextStyle(color: Color(0xFF64748B), fontSize: 14)),
+                        const Text('¿No tienes una cuenta? ', style: TextStyle(color: Color(0xFF6E776C), fontSize: 14)),
                         GestureDetector(
                           onTap: () {
                             Navigator.push(

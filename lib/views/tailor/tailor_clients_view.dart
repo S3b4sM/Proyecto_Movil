@@ -120,7 +120,7 @@ class _TailorClientsViewState extends State<TailorClientsView> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Cliente eliminado correctamente'),
-            backgroundColor: Color(0xFF1A4331),
+            backgroundColor: Color(0xFF314C3B),
           ),
         );
       }
@@ -171,7 +171,7 @@ class _TailorClientsViewState extends State<TailorClientsView> {
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF1A4331),
+                  color: Color(0xFF314C3B),
                 ),
               ),
               const SizedBox(height: 16),
@@ -196,7 +196,7 @@ class _TailorClientsViewState extends State<TailorClientsView> {
                 width: double.infinity,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1A4331),
+                    backgroundColor: const Color(0xFF314C3B),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
@@ -295,7 +295,7 @@ class _TailorClientsViewState extends State<TailorClientsView> {
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF1A4331),
+                  color: Color(0xFF314C3B),
                 ),
               ),
               const SizedBox(height: 4),
@@ -332,7 +332,7 @@ class _TailorClientsViewState extends State<TailorClientsView> {
                 width: double.infinity,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1A4331),
+                    backgroundColor: const Color(0xFF314C3B),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
@@ -359,7 +359,7 @@ class _TailorClientsViewState extends State<TailorClientsView> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text('Medidas actualizadas correctamente'),
-                            backgroundColor: Color(0xFF1A4331),
+                            backgroundColor: Color(0xFF314C3B),
                           ),
                         );
                       }
@@ -404,7 +404,7 @@ class _TailorClientsViewState extends State<TailorClientsView> {
   InputDecoration _inputDecoration(String label, IconData icon) {
     return InputDecoration(
       labelText: label,
-      prefixIcon: Icon(icon, color: const Color(0xFF1A4331)),
+      prefixIcon: Icon(icon, color: const Color(0xFF314C3B)),
       filled: true,
       fillColor: Colors.white,
       border: OutlineInputBorder(
@@ -417,18 +417,18 @@ class _TailorClientsViewState extends State<TailorClientsView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF7F3EA),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         title: const Text(
           'Clientes del Taller',
-          style: TextStyle(color: Color(0xFF1A4331), fontWeight: FontWeight.bold),
+          style: TextStyle(color: Color(0xFF314C3B), fontWeight: FontWeight.bold),
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _mostrarFormularioCliente(),
-        backgroundColor: const Color(0xFF1A4331),
+        backgroundColor: const Color(0xFF314C3B),
         icon: const Icon(Icons.person_add, color: Colors.white),
         label: const Text('Nuevo Cliente', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
@@ -447,7 +447,7 @@ class _TailorClientsViewState extends State<TailorClientsView> {
           // Lista de Clientes
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: Color(0xFF1A4331)))
+                ? const Center(child: CircularProgressIndicator(color: Color(0xFF314C3B)))
                 : _clientesFiltrados.isEmpty
                     ? Center(
                         child: Text(
@@ -481,11 +481,11 @@ class _TailorClientsViewState extends State<TailorClientsView> {
                             child: ListTile(
                               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                               leading: CircleAvatar(
-                                backgroundColor: const Color(0xFF1A4331).withValues(alpha: 0.1),
+                                backgroundColor: const Color(0xFF314C3B).withValues(alpha: 0.1),
                                 child: Text(
                                   nombre.isNotEmpty ? nombre[0].toUpperCase() : 'C',
                                   style: const TextStyle(
-                                    color: Color(0xFF1A4331),
+                                    color: Color(0xFF314C3B),
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -496,7 +496,7 @@ class _TailorClientsViewState extends State<TailorClientsView> {
                                     child: Text(
                                       nombre,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF1A4331)),
+                                      style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF314C3B)),
                                     ),
                                   ),
                                   // Reputación del cliente en todos los talleres
@@ -515,7 +515,7 @@ class _TailorClientsViewState extends State<TailorClientsView> {
                                 children: [
                                   // Botón Ficha de Medidas
                                   IconButton(
-                                    icon: const Icon(Icons.straighten, color: Color(0xFF1A4331)),
+                                    icon: const Icon(Icons.straighten, color: Color(0xFF314C3B)),
                                     tooltip: 'Medidas',
                                     onPressed: () => _mostrarGestionMedidas(cliente['id'], nombre),
                                   ),

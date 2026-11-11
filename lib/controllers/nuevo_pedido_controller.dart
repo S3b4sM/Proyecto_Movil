@@ -25,6 +25,9 @@ class NuevoPedidoController extends ChangeNotifier {
 
   List<Cliente> clientes = [];
   List<Prenda> prendas = [];
+
+  /// Días mínimos de anticipación del taller para la fecha de entrega.
+  int diasAnticipacion = 0;
   bool cargando = false;
   bool guardando = false;
   String? errorCarga;
@@ -39,9 +42,11 @@ class NuevoPedidoController extends ChangeNotifier {
       final resultados = await Future.wait([
         _clienteService.obtenerClientes(tallerId),
         _tallerService.obtenerCatalogo(tallerId),
+        _tallerService.diasAnticipacion(tallerId),
       ]);
       clientes = resultados[0] as List<Cliente>;
       prendas = resultados[1] as List<Prenda>;
+      diasAnticipacion = resultados[2] as int;
     } catch (e) {
       errorCarga = mensajeDeError(e);
     } finally {

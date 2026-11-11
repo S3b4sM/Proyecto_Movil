@@ -101,3 +101,16 @@ String diaConversacion(DateTime fecha, DateTime ahora) {
   final nombre = _dias[fecha.weekday - 1];
   return '${nombre[0].toUpperCase()}${nombre.substring(1)} ${fechaCorta(fecha)}';
 }
+
+/// Primer día que se puede elegir como entrega con [dias] de anticipación.
+DateTime primeraFechaEntrega(int dias, {DateTime? hoy}) {
+  final ahora = hoy ?? DateTime.now();
+  return DateTime(ahora.year, ahora.month, ahora.day + dias);
+}
+
+/// "Desde hoy", "1 día de anticipación", "5 días de anticipación".
+String textoAnticipacion(int dias) => switch (dias) {
+      0 => 'Recibe pedidos para entrega desde hoy',
+      1 => 'Mínimo 1 día de anticipación',
+      _ => 'Mínimo $dias días de anticipación',
+    };

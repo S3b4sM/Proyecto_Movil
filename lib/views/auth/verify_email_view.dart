@@ -7,10 +7,10 @@ class VerifyEmailView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const Color primaryGreen = Color(0xFF1A4331);
-    const Color textGrey = Color(0xFF64748B);
-    const Color textDark = Color(0xFF0F172A);
-    const Color bgColor = Color(0xFFF8FAFC);
+    const Color primaryGreen = Color(0xFF314C3B);
+    const Color textGrey = Color(0xFF6E776C);
+    const Color textDark = Color(0xFF1E2A22);
+    const Color bgColor = Color(0xFFF7F3EA);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -22,7 +22,7 @@ class VerifyEmailView extends StatelessWidget {
         title: const Text(
           'PASO 2 DE 2',
           style: TextStyle(
-            color: Color(0xFF94A3B8),
+            color: Color(0xFF9AA096),
             fontSize: 12,
             fontWeight: FontWeight.bold,
             letterSpacing: 1.2,
@@ -71,7 +71,7 @@ class VerifyEmailView extends StatelessWidget {
                     '¡Verifica tu correo electrónico!',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontFamily: 'Georgia',
+                      fontFamily: 'Cormorant',
                       fontSize: 26,
                       fontWeight: FontWeight.bold,
                       color: textDark,

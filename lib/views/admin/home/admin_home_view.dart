@@ -4,10 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/app_colors.dart';
+import '../../../core/app_tema.dart';
 import '../../../core/app_error.dart';
 import '../../../core/formatos.dart';
 import '../../../models/resumen_financiero.dart';
+import '../../../models/notificacion.dart';
+import '../../../models/usuario.dart';
+import '../../../services/pedido_service.dart';
+import '../../../shared/widgets/campana_notificaciones.dart';
+import '../../tailor/agenda/agenda_view.dart';
+import '../../tailor/orders/pedido_detalle_view.dart';
 import '../../tailor/tailor_profile_view.dart';
+import '../../../shared/widgets/marca.dart';
 
 class AdminHomeView extends StatefulWidget {
   final String tallerId;
@@ -73,6 +81,30 @@ class _AdminHomeViewState extends State<AdminHomeView> {
     if (hora < 12) return 'Buenos días';
     if (hora < 18) return 'Buenas tardes';
     return 'Buenas noches';
+  }
+
+  /// Lleva a lo que avisa la notificación: chats, agenda o el pedido.
+  Future<void> _abrirNotificacion(Notificacion n) async {
+    if (n.tipo == 'mensaje') {
+      widget.onNavigate?.call(4);
+      return;
+    }
+    if (n.tipo == 'cita') {
+      Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => AgendaView(tallerId: widget.tallerId, rol: AppRole.admin),
+      ));
+      return;
+    }
+    final pedidoId = n.pedidoId;
+    if (pedidoId == null) return;
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final pedido = await PedidoService().obtenerPedido(pedidoId);
+      navigator.push(MaterialPageRoute(builder: (_) => PedidoDetalleView(pedido: pedido, rol: AppRole.admin)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(mensajeDeError(e))));
+    }
   }
 
   Future<void> _loadDashboard() async {
@@ -267,6 +299,19 @@ class _AdminHomeViewState extends State<AdminHomeView> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bgColor,
+      appBar: BarraMarca(
+        izquierda: IconButton(
+          tooltip: 'Mi negocio',
+          icon: const Icon(Icons.storefront_outlined, color: AppColors.musgo),
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => TailorProfileView(tallerId: widget.tallerId)),
+          ),
+        ),
+        acciones: [
+          CampanaNotificaciones(onAbrir: _abrirNotificacion),
+        ],
+      ),
       body: SafeArea(
         child: _isLoading
             ? const Center(
@@ -289,130 +334,27 @@ class _AdminHomeViewState extends State<AdminHomeView> {
                           style: const TextStyle(color: AppColors.danger),
                         ),
                       ),
-                    // Saludo / Header alineado con el estilo del Cliente
-                    Row(
-                      children: [
-                        // Avatar circular con degradado corporativo
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => TailorProfileView(
-                                  tallerId: widget.tallerId,
-                                ),
-                              ),
-                            );
-                          },
-                          child: Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: const LinearGradient(
-                                colors: [
-                                  AppColors.primaryGreen,
-                                  AppColors.accentGreen,
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              border: Border.all(
-                                color: AppColors.gold,
-                                width: 2,
-                              ),
-                            ),
-                            child: Center(
-                              child: Text(
-                                _nombreAdmin.isNotEmpty
-                                    ? _nombreAdmin[0].toUpperCase()
-                                    : 'A',
-                                style: const TextStyle(
-                                  fontFamily: 'Georgia',
-                                  color: Colors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${_saludo()}, $_nombreAdmin',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textGrey,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                _nombreTaller.isNotEmpty
-                                    ? _nombreTaller
-                                    : 'Panel de Taller',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontFamily: 'Georgia',
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textDark,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // Botón de Perfil / Ajustes
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => TailorProfileView(
-                                  tallerId: widget.tallerId,
-                                ),
-                              ),
-                            );
-                          },
-                          child: Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: AppColors.borderColor,
-                                width: 1,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.03),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.storefront_outlined,
-                              color: AppColors.primaryGreen,
-                              size: 22,
-                            ),
-                          ),
-                        ),
-                      ],
+                    // Saludo editorial: serif grande y el taller en
+                    // mayúsculas espaciadas
+                    Text(
+                      _nombreAdmin.isEmpty ? '${_saludo()}.' : '${_saludo()}, $_nombreAdmin.',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextos.titulo,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      (_nombreTaller.isNotEmpty ? _nombreTaller : 'Panel del taller').toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextos.etiquetaSuave,
                     ),
                     const SizedBox(height: 24),
 
                     const Text(
                       'Resumen del mes',
                       style: TextStyle(
-                        fontFamily: 'Georgia',
+                        fontFamily: 'Cormorant',
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                         color: AppColors.textDark,
@@ -469,7 +411,7 @@ class _AdminHomeViewState extends State<AdminHomeView> {
                     const Text(
                       'Acciones rápidas',
                       style: TextStyle(
-                        fontFamily: 'Georgia',
+                        fontFamily: 'Cormorant',
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                         color: AppColors.textDark,
@@ -587,7 +529,7 @@ class _KpiCard extends StatelessWidget {
             child: Text(
               value,
               style: const TextStyle(
-                fontFamily: 'Georgia',
+                fontFamily: 'Cormorant',
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
                 color: AppColors.textDark,

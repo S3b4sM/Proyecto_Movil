@@ -20,7 +20,7 @@ class SpecialtyDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const primaryGreen = Color(0xFF1A4331);
+    const primaryGreen = Color(0xFF314C3B);
     // Un valor guardado que ya no está en la lista debe seguir siendo una
     // opción, o el DropdownButtonFormField falla.
     final specialties = [
@@ -36,19 +36,19 @@ class SpecialtyDropdown extends StatelessWidget {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.bold,
-            color: Color(0xFF1E293B),
+            color: Color(0xFF1E2A22),
           ),
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
           initialValue: value,
-          icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF64748B)),
+          icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF6E776C)),
           decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.checkroom_outlined, color: Color(0xFF64748B), size: 20),
+            prefixIcon: const Icon(Icons.checkroom_outlined, color: Color(0xFF6E776C), size: 20),
             contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              borderSide: const BorderSide(color: Color(0xFFE2DED2)),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
@@ -57,7 +57,7 @@ class SpecialtyDropdown extends StatelessWidget {
             filled: true,
             fillColor: Colors.white,
           ),
-          hint: const Text('Selecciona una especialidad', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 15)),
+          hint: const Text('Selecciona una especialidad', style: TextStyle(color: Color(0xFF9AA096), fontSize: 15)),
           items: specialties.map((String val) {
             return DropdownMenuItem<String>(
               value: val,

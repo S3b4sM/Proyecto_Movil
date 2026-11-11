@@ -1,13 +1,26 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../controllers/medidas_controller.dart';
 import '../../../core/app_colors.dart';
-import '../widgets/order_detail_sheet.dart';
+import '../../../core/app_tema.dart';
+import '../../../core/formatos.dart';
+import '../../../models/cita.dart';
+import '../../../models/notificacion.dart';
+import '../../../models/pedido.dart';
+import '../../../services/citas_service.dart';
+import '../../../services/inicio_cliente_service.dart';
+import '../../../shared/widgets/campana_notificaciones.dart';
+import '../../../shared/widgets/marca.dart';
+import '../../../shared/widgets/resenas_widgets.dart';
+import '../../medidas/fichas_medidas_view.dart';
+import '../../tailor/agenda/cita_sheets.dart';
+import '../taller/perfil_taller_view.dart';
 
-/// Vista de Inicio del Cliente: Panel de control con la próxima entrega,
-/// accesos rápidos, pedidos en curso y sastrerías asociadas.
+/// Inicio del cliente, al estilo de una revista de moda: la marca arriba,
+/// un saludo, la portada para explorar talleres, su próximo encargo,
+/// accesos rápidos, talleres destacados y sus pedidos en curso.
 class ClientHomeView extends StatefulWidget {
-  /// Callback para cambiar de pestaña en [ClientMainView]
-  /// (0 Inicio, 1 Mapa, 2 Pedidos, 3 Chat, 4 Perfil).
+  /// Cambia de pestaña en ClientMainView (0 Inicio, 1 Mapa, 2 Pedidos,
+  /// 3 Chat, 4 Perfil).
   final ValueChanged<int>? onNavigate;
 
   const ClientHomeView({super.key, this.onNavigate});
@@ -17,146 +30,58 @@ class ClientHomeView extends StatefulWidget {
 }
 
 class _ClientHomeViewState extends State<ClientHomeView> {
-  static const Color primaryGreen = AppColors.primaryGreen;
-  static const Color accentGreen = AppColors.accentGreen;
-  static const Color lightGreen = AppColors.lightGreen;
-  static const Color gold = AppColors.gold;
-  static const Color textDark = AppColors.textDark;
-  static const Color textGrey = AppColors.textGrey;
-  static const Color bgColor = AppColors.bgColor;
-  static const Color borderColor = AppColors.borderColor;
+  static const _tabMapa = 1, _tabPedidos = 2, _tabChat = 3, _tabPerfil = 4;
 
-  // Índices de las pestañas en ClientMainView
-  static const int _tabMapa = 1;
-  static const int _tabPedidos = 2;
-  static const int _tabChat = 3;
-  static const int _tabPerfil = 4;
+  final _servicio = InicioClienteService();
+  late Future<List<PedidoCliente>> _pedidos = _servicio.pedidosActivos();
+  late Future<List<TallerDestacado>> _talleres = _servicio.talleresDestacados();
+  late Future<List<Cita>> _citas = _cargarCitas();
 
-  // Mock data: Pedidos en curso del cliente
-  final List<Map<String, dynamic>> _pedidosEnCurso = [
-    {
-      'id': 'PED-1024',
-      'prenda': 'Traje Azul Marino',
-      'tipo': 'Alta Sastrería (2 piezas)',
-      'taller': 'Sastrería La Elegancia',
-      'estado': 'En Confección',
-      'fechaEntrega': DateTime(2026, 10, 28),
-      'costo': '\$ 420.000',
-      'icono': Icons.checkroom_outlined,
-    },
-    {
-      'id': 'PED-1029',
-      'prenda': 'Camisa de Lino Blanco',
-      'tipo': 'Camisería a Medida',
-      'taller': 'El Taller de Don Manuel',
-      'estado': 'En Proceso',
-      'fechaEntrega': DateTime(2026, 11, 2),
-      'costo': '\$ 130.000',
-      'icono': Icons.dry_cleaning_outlined,
-    },
-    {
-      'id': 'PED-1033',
-      'prenda': 'Ajuste de Vestido de Gala',
-      'tipo': 'Entalle y Bastas',
-      'taller': 'Sastrería & Modas Camila',
-      'estado': 'Pendiente',
-      'fechaEntrega': DateTime(2026, 11, 5),
-      'costo': '\$ 65.000',
-      'icono': Icons.straighten_outlined,
-    },
-  ];
-
-  // Mock data: Talleres asociados con el cliente (por pedidos previos o activos)
-  final List<Map<String, dynamic>> _misTalleres = [
-    {
-      'nombre': 'El Taller de Don Manuel',
-      'especialidad': 'Alta Sastrería',
-      'rating': 4.9,
-      'pedidos': 3,
-    },
-    {
-      'nombre': 'Sastrería La Elegancia',
-      'especialidad': 'Trajes a Medida',
-      'rating': 4.8,
-      'pedidos': 2,
-    },
-    {
-      'nombre': 'Sastrería & Modas Camila',
-      'especialidad': 'Vestidos y Entalles',
-      'rating': 4.7,
-      'pedidos': 1,
-    },
-    {
-      'nombre': 'Confecciones París',
-      'especialidad': 'Camisería Fina',
-      'rating': 4.6,
-      'pedidos': 1,
-    },
-    {
-      'nombre': 'Arreglos El Diamante',
-      'especialidad': 'Ajustes Rápidos',
-      'rating': 4.5,
-      'pedidos': 1,
-    },
-  ];
-
-  // Mock data: Notificaciones recientes
-  final List<Map<String, dynamic>> _notificaciones = [
-    {
-      'titulo': 'Tu traje está casi listo',
-      'detalle': 'Sastrería La Elegancia terminó el saco de tu Traje Azul Marino.',
-      'hace': 'Hace 2 h',
-      'icono': Icons.checkroom_outlined,
-      'leida': false,
-    },
-    {
-      'titulo': 'Nuevo mensaje',
-      'detalle': 'El Taller de Don Manuel: "¿Prefiere botones nacarados?"',
-      'hace': 'Hace 5 h',
-      'icono': Icons.chat_bubble_outline,
-      'leida': false,
-    },
-    {
-      'titulo': 'Pedido confirmado',
-      'detalle': 'Sastrería & Modas Camila aceptó tu pedido PED-1033.',
-      'hace': 'Ayer',
-      'icono': Icons.verified_outlined,
-      'leida': true,
-    },
-  ];
-
-  static const List<String> _consejos = [
+  static const _consejos = [
     'Cuelga tus sacos en perchas anchas para conservar la forma de los hombros.',
     'Lava las camisas de lino en agua fría y plánchalas aún húmedas.',
     'Deja descansar tus trajes 24 horas entre usos para que la tela recupere su forma.',
-    'Guarda las prendas de lana con bolsitas de cedro para protegerlas de polillas.',
+    'Guarda las prendas de lana con bolsitas de cedro para protegerlas de las polillas.',
+    'Tómate las medidas con ropa ligera y sin apretar la cinta.',
   ];
-
-  int get _completados => 6;
-
-  int get _notificacionesSinLeer =>
-      _notificaciones.where((n) => n['leida'] == false).length;
-
-  /// Pedidos ordenados por fecha de entrega más cercana
-  List<Map<String, dynamic>> get _pedidosOrdenados {
-    final lista = List<Map<String, dynamic>>.from(_pedidosEnCurso);
-    lista.sort((a, b) =>
-        (a['fechaEntrega'] as DateTime).compareTo(b['fechaEntrega'] as DateTime));
-    return lista;
-  }
 
   void _navegar(int tab) => widget.onNavigate?.call(tab);
 
   Future<void> _refrescar() async {
-    // Punto de integración para recargar pedidos desde Supabase
-    await Future.delayed(const Duration(milliseconds: 800));
-    if (!mounted) return;
-    setState(() {});
+    setState(() {
+      _pedidos = _servicio.pedidosActivos();
+      _talleres = _servicio.talleresDestacados();
+      _citas = _cargarCitas();
+    });
+    await Future.wait([_pedidos, _talleres, _citas]);
   }
 
-  // ==========================================
-  // HELPERS DE FORMATO
-  // ==========================================
+  /// Sin la migración de la agenda, simplemente no se muestran citas.
+  Future<List<Cita>> _cargarCitas() => CitasService().misProximas().catchError((_) => <Cita>[]);
+
+  /// Lleva a lo que avisa la notificación.
+  void _abrirNotificacion(Notificacion n) {
+    switch (n.tipo) {
+      case 'mensaje':
+        _navegar(_tabChat);
+      case 'cita':
+        setState(() => _citas = _cargarCitas());
+      default:
+        if (n.pedidoId != null) _navegar(_tabPedidos);
+    }
+  }
+
+  Future<void> _abrirCita(Cita cita) async {
+    final cancelada = await mostrarCitaCliente(context, cita);
+    if (cancelada == true) setState(() => _citas = _cargarCitas());
+  }
+
+  void _misMedidas() {
+    final controller = MedidasController.miCuenta();
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => FichasMedidasView(controller: controller)))
+        .whenComplete(controller.dispose);
+  }
 
   String _saludo() {
     final hora = DateTime.now().hour;
@@ -165,465 +90,264 @@ class _ClientHomeViewState extends State<ClientHomeView> {
     return 'Buenas noches';
   }
 
-  String _iniciales(String nombre) {
-    final palabras = nombre
-        .split(' ')
-        .where((p) => p.isNotEmpty && p[0].toUpperCase() != p[0].toLowerCase())
-        .where((p) => !['el', 'la', 'de', 'del', 'los', 'las'].contains(p.toLowerCase()))
-        .toList();
-    if (palabras.isEmpty) return nombre.isNotEmpty ? nombre[0].toUpperCase() : '?';
-    if (palabras.length == 1) return palabras.first[0].toUpperCase();
-    return (palabras[0][0] + palabras[1][0]).toUpperCase();
+  @override
+  Widget build(BuildContext context) {
+    final nombre = _servicio.nombre;
+    return Scaffold(
+      appBar: BarraMarca(
+        izquierda: IconButton(
+          tooltip: 'Mi perfil',
+          onPressed: () => _navegar(_tabPerfil),
+          icon: const Icon(Icons.person_outline_rounded, color: AppColors.musgo),
+        ),
+        acciones: [
+          // Pedidos, citas, mensajes y reseñas en tiempo real
+          CampanaNotificaciones(onAbrir: _abrirNotificacion),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _refrescar,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 32),
+          children: [
+            Text(nombre.isEmpty ? '${_saludo()}.' : '${_saludo()}, $nombre.', style: AppTextos.titulo),
+            const SizedBox(height: 4),
+            const Text(
+              '¿Qué prenda soñamos hoy?',
+              style: TextStyle(fontSize: 14, color: AppColors.textGrey),
+            ),
+            const SizedBox(height: 20),
+            _Portada(onExplorar: () => _navegar(_tabMapa)),
+            const SizedBox(height: 26),
+            FutureBuilder<List<PedidoCliente>>(
+              future: _pedidos,
+              builder: (context, snapshot) {
+                final pedidos = snapshot.data ?? const [];
+                if (pedidos.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 26),
+                  child: _ProximoEncargo(pedido: pedidos.first, onTap: () => _navegar(_tabPedidos)),
+                );
+              },
+            ),
+            FutureBuilder<List<Cita>>(
+              future: _citas,
+              builder: (context, snapshot) {
+                final citas = snapshot.data ?? const [];
+                if (citas.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const TituloSeccion('Tus próximas citas'),
+                      const SizedBox(height: 12),
+                      for (final c in citas.take(3)) _FilaCita(cita: c, onTap: () => _abrirCita(c)),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const TituloSeccion('Tu armario a medida'),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _Acceso(icono: Icons.straighten_rounded, texto: 'Mis medidas', onTap: _misMedidas),
+                _Acceso(icono: Icons.receipt_long_outlined, texto: 'Pedidos', onTap: () => _navegar(_tabPedidos)),
+                _Acceso(icono: Icons.chat_bubble_outline_rounded, texto: 'Mensajes', onTap: () => _navegar(_tabChat)),
+                _Acceso(icono: Icons.storefront_outlined, texto: 'Talleres', onTap: () => _navegar(_tabMapa)),
+              ],
+            ),
+            const SizedBox(height: 30),
+            TituloSeccion('Talleres destacados', accion: 'Ver todos', onAccion: () => _navegar(_tabMapa)),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 214,
+              child: FutureBuilder<List<TallerDestacado>>(
+                future: _talleres,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+                  }
+                  final talleres = snapshot.data ?? const [];
+                  if (talleres.isEmpty) {
+                    return const Center(
+                      child: Text('Pronto verás aquí los talleres de tu ciudad.',
+                          style: TextStyle(color: AppColors.textGrey)),
+                    );
+                  }
+                  return ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    clipBehavior: Clip.none,
+                    itemCount: talleres.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 14),
+                    itemBuilder: (context, i) => _TarjetaTaller(
+                      taller: talleres[i],
+                      onTap: () => abrirPerfilTaller(context, tallerId: talleres[i].id, nombre: talleres[i].nombre),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 30),
+            TituloSeccion('Pedidos en curso', accion: 'Ver todos', onAccion: () => _navegar(_tabPedidos)),
+            const SizedBox(height: 12),
+            FutureBuilder<List<PedidoCliente>>(
+              future: _pedidos,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  );
+                }
+                final pedidos = snapshot.data ?? const [];
+                if (pedidos.isEmpty) return _SinPedidos(onExplorar: () => _navegar(_tabMapa));
+                return Column(
+                  children: [
+                    for (final p in pedidos.take(3))
+                      _FilaPedido(pedido: p, onTap: () => _navegar(_tabPedidos)),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 20),
+            _Frase(consejo: _consejos[DateTime.now().day % _consejos.length]),
+          ],
+        ),
+      ),
+    );
   }
+}
 
-  // ==========================================
-  // BUILD
-  // ==========================================
+/// Portada tipo revista: título serif, etiqueta y botón, con el logo de
+/// gran tamaño a la derecha.
+class _Portada extends StatelessWidget {
+  final VoidCallback onExplorar;
+
+  const _Portada({required this.onExplorar});
 
   @override
   Widget build(BuildContext context) {
-    final user = Supabase.instance.client.auth.currentUser;
-    final rawName = user?.userMetadata?['full_name'] as String?;
-    final firstName = (rawName != null && rawName.trim().isNotEmpty)
-        ? rawName.trim().split(' ').first
-        : 'Cliente';
-    final nombreCapitalizado =
-        firstName[0].toUpperCase() + firstName.substring(1).toLowerCase();
-    final pedidos = _pedidosOrdenados;
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      body: SafeArea(
-        child: RefreshIndicator(
-          color: primaryGreen,
-          onRefresh: _refrescar,
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildHeader(nombreCapitalizado),
-                const SizedBox(height: 22),
-
-                if (pedidos.isNotEmpty) ...[
-                  _buildProximaEntrega(pedidos.first),
-                  const SizedBox(height: 18),
-                ],
-
-                _buildResumen(),
-                const SizedBox(height: 26),
-
-                _buildSectionTitle('Accesos rápidos'),
-                const SizedBox(height: 12),
-                _buildAccesosRapidos(),
-                const SizedBox(height: 28),
-
-                _buildSectionTitle(
-                  'Pedidos en curso',
-                  actionLabel: 'Ver todos',
-                  onAction: () => _navegar(_tabPedidos),
-                ),
-                const SizedBox(height: 12),
-                if (pedidos.isEmpty)
-                  _buildEmptyOrders()
-                else
-                  ...pedidos.map(_buildOrderTile),
-                const SizedBox(height: 18),
-
-                _buildSectionTitle(
-                  'Tus sastres',
-                  actionLabel: 'Explorar',
-                  onAction: () => _navegar(_tabMapa),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 150,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    clipBehavior: Clip.none,
-                    itemCount: _misTalleres.length,
-                    itemBuilder: (context, index) =>
-                        _buildTailorCard(_misTalleres[index]),
-                  ),
-                ),
-                const SizedBox(height: 28),
-
-                _buildBannerMapa(),
-                const SizedBox(height: 18),
-
-                _buildConsejo(),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ==========================================
-  // ENCABEZADO: AVATAR, SALUDO Y NOTIFICACIONES
-  // ==========================================
-  Widget _buildHeader(String nombre) {
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: () => _navegar(_tabPerfil),
-          child: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                colors: [primaryGreen, accentGreen],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              border: Border.all(color: gold, width: 2),
-            ),
-            child: Center(
-              child: Text(
-                nombre[0],
-                style: const TextStyle(
-                  fontFamily: 'Georgia',
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Material(
+      color: AppColors.lino,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onExplorar,
+        child: SizedBox(
+          height: 196,
+          child: Stack(
             children: [
-              Text(
-                _saludo(),
-                style: const TextStyle(fontSize: 13, color: textGrey),
+              Positioned(
+                right: -26,
+                bottom: -18,
+                child: Opacity(
+                  opacity: 0.9,
+                  child: Image.asset(LogoModistapp.verde, height: 190, filterQuality: FilterQuality.high),
+                ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                nombre,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: 'Georgia',
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: textDark,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'TU PRENDA,\nA TU MEDIDA',
+                      style: TextStyle(
+                        fontFamily: AppFuentes.titulos,
+                        fontSize: 25,
+                        height: 1.05,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 1,
+                        color: AppColors.musgo,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text('SASTRES Y MODISTAS CERCA DE TI', style: AppTextos.etiquetaSuave.copyWith(fontSize: 9.5)),
+                    const Spacer(),
+                    FilledButton(
+                      onPressed: onExplorar,
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        minimumSize: Size.zero,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                      ),
+                      child: const Text('EXPLORAR TALLERES', style: TextStyle(fontSize: 11, letterSpacing: 1.4)),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
-        _buildIconCircle(
-          icon: Icons.notifications_none_outlined,
-          badge: _notificacionesSinLeer,
-          onTap: _mostrarNotificaciones,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildIconCircle({
-    required IconData icon,
-    required VoidCallback onTap,
-    int badge = 0,
-  }) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Material(
-          color: Colors.white,
-          shape: const CircleBorder(side: BorderSide(color: borderColor)),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(11),
-              child: Icon(icon, color: textDark, size: 22),
-            ),
-          ),
-        ),
-        if (badge > 0)
-          Positioned(
-            right: -2,
-            top: -2,
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-              decoration: BoxDecoration(
-                color: AppColors.danger,
-                shape: BoxShape.circle,
-                border: Border.all(color: bgColor, width: 2),
-              ),
-              child: Text(
-                '$badge',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 9,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  // ==========================================
-  // TARJETA DESTACADA: PRÓXIMA ENTREGA
-  // ==========================================
-  Widget _buildProximaEntrega(Map<String, dynamic> pedido) {
-    final fecha = pedido['fechaEntrega'] as DateTime;
-    final estado = pedido['estado'] as String;
-    final progreso = OrderUtils.progreso(estado);
-
-    return GestureDetector(
-      onTap: () => _mostrarDetallePedido(pedido),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [primaryGreen, accentGreen],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: [
-            BoxShadow(
-              color: primaryGreen.withValues(alpha: 0.28),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // Ícono decorativo de fondo
-            Positioned(
-              right: -18,
-              top: -18,
-              child: Icon(
-                Icons.content_cut,
-                size: 110,
-                color: Colors.white.withValues(alpha: 0.06),
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: gold.withValues(alpha: 0.9),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        'PRÓXIMA ENTREGA',
-                        style: TextStyle(
-                          color: primaryGreen,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      OrderUtils.textoDias(fecha),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(
-                        pedido['icono'] as IconData,
-                        color: Colors.white,
-                        size: 26,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            pedido['prenda'] as String,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: 'Georgia',
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            pedido['taller'] as String,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white70, fontSize: 12.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Text(
-                      estado,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '${(progreso * 100).round()}%',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: LinearProgressIndicator(
-                    value: progreso,
-                    minHeight: 7,
-                    backgroundColor: Colors.white.withValues(alpha: 0.18),
-                    valueColor: const AlwaysStoppedAnimation(gold),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    const Icon(Icons.event_outlined, color: Colors.white70, size: 15),
-                    const SizedBox(width: 6),
-                    Text(
-                      OrderUtils.formatearFecha(fecha),
-                      style: const TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                    const Spacer(),
-                    const Text(
-                      'Ver detalle',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(width: 2),
-                    const Icon(Icons.chevron_right, color: Colors.white, size: 18),
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
       ),
     );
   }
+}
 
-  // ==========================================
-  // RESUMEN: MÉTRICAS DEL CLIENTE
-  // ==========================================
-  Widget _buildResumen() {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildStatTile(
-            valor: '${_pedidosEnCurso.length}',
-            etiqueta: 'Activos',
-            icono: Icons.pending_actions_outlined,
-            onTap: () => _navegar(_tabPedidos),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _buildStatTile(
-            valor: '$_completados',
-            etiqueta: 'Entregados',
-            icono: Icons.task_alt_outlined,
-            onTap: () => _navegar(_tabPedidos),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _buildStatTile(
-            valor: '${_misTalleres.length}',
-            etiqueta: 'Talleres',
-            icono: Icons.storefront_outlined,
-            onTap: () => _navegar(_tabMapa),
-          ),
-        ),
-      ],
-    );
-  }
+/// El encargo con la entrega más cercana, en verde musgo.
+class _ProximoEncargo extends StatelessWidget {
+  final PedidoCliente pedido;
+  final VoidCallback onTap;
 
-  Widget _buildStatTile({
-    required String valor,
-    required String etiqueta,
-    required IconData icono,
-    required VoidCallback onTap,
-  }) {
+  const _ProximoEncargo({required this.pedido, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final fecha = pedido.fechaEntrega;
+    final dias = fecha == null ? null : DateTime(fecha.year, fecha.month, fecha.day).difference(primeraFechaEntrega(0)).inDays;
     return Material(
-      color: Colors.white,
+      color: AppColors.musgo,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: borderColor),
-          ),
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icono, color: accentGreen, size: 20),
-              const SizedBox(height: 10),
-              Text(
-                valor,
-                style: const TextStyle(
-                  fontFamily: 'Georgia',
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: textDark,
-                ),
+              Row(
+                children: [
+                  Text('TU PRÓXIMO ENCARGO', style: AppTextos.etiquetaSuave.copyWith(color: AppColors.eucalipto)),
+                  const Spacer(),
+                  if (dias != null)
+                    Text(
+                      textoEntrega(dias).toUpperCase(),
+                      style: AppTextos.etiquetaSuave.copyWith(color: AppColors.marfil),
+                    ),
+                ],
               ),
+              const SizedBox(height: 12),
               Text(
-                etiqueta,
-                style: const TextStyle(fontSize: 11.5, color: textGrey),
+                pedido.encargo,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextos.subtitulo.copyWith(color: AppColors.marfil, fontSize: 23),
+              ),
+              const SizedBox(height: 4),
+              Text(pedido.taller, style: const TextStyle(color: AppColors.eucalipto, fontSize: 13)),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Text(pedido.estado.valor.toUpperCase(),
+                      style: AppTextos.etiquetaSuave.copyWith(color: AppColors.marfil)),
+                  const Spacer(),
+                  Text('${(pedido.avance * 100).round()}%',
+                      style: AppTextos.etiquetaSuave.copyWith(color: AppColors.marfil)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: LinearProgressIndicator(
+                  value: pedido.avance,
+                  minHeight: 3,
+                  color: AppColors.marfil,
+                  backgroundColor: AppColors.marfil.withValues(alpha: 0.18),
+                ),
               ),
             ],
           ),
@@ -631,198 +355,160 @@ class _ClientHomeViewState extends State<ClientHomeView> {
       ),
     );
   }
+}
 
-  // ==========================================
-  // ACCESOS RÁPIDOS
-  // ==========================================
-  Widget _buildAccesosRapidos() {
-    final accesos = [
-      (Icons.receipt_long_outlined, 'Mis\npedidos', _tabPedidos),
-      (Icons.chat_bubble_outline, 'Mensajes', _tabChat),
-      (Icons.straighten, 'Mis\nmedidas', _tabPerfil),
-    ];
+/// Acceso en círculo con su nombre debajo (como las colecciones de MOYA).
+class _Acceso extends StatelessWidget {
+  final IconData icono;
+  final String texto;
+  final VoidCallback onTap;
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: accesos
-          .map((a) => _buildAccesoItem(icono: a.$1, etiqueta: a.$2, tab: a.$3))
-          .toList(),
-    );
-  }
+  const _Acceso({required this.icono, required this.texto, required this.onTap});
 
-  Widget _buildAccesoItem({
-    required IconData icono,
-    required String etiqueta,
-    required int tab,
-  }) {
+  @override
+  Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: () => _navegar(tab),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(40),
       child: SizedBox(
         width: 74,
         child: Column(
           children: [
             Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: lightGreen,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Icon(icono, color: primaryGreen, size: 26),
+              width: 62,
+              height: 62,
+              decoration: const BoxDecoration(color: AppColors.lino, shape: BoxShape.circle),
+              child: Icon(icono, color: AppColors.musgo, size: 24),
             ),
             const SizedBox(height: 8),
             Text(
-              etiqueta,
+              texto.toUpperCase(),
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 11.5,
-                height: 1.2,
-                fontWeight: FontWeight.w600,
-                color: textDark,
-              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextos.etiquetaSuave.copyWith(fontSize: 9, color: AppColors.textDark, letterSpacing: 1),
             ),
           ],
         ),
       ),
     );
   }
+}
 
-  // ==========================================
-  // TÍTULO DE SECCIÓN
-  // ==========================================
-  Widget _buildSectionTitle(String titulo, {String? actionLabel, VoidCallback? onAction}) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            titulo,
-            style: const TextStyle(
-              fontFamily: 'Georgia',
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: textDark,
+/// Taller destacado: portada o logo, nombre y calificación.
+class _TarjetaTaller extends StatelessWidget {
+  final TallerDestacado taller;
+  final VoidCallback onTap;
+
+  const _TarjetaTaller({required this.taller, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final imagen = taller.portadaUrl ?? taller.logoUrl;
+    return SizedBox(
+      width: 152,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                height: 132,
+                width: double.infinity,
+                color: AppColors.lino,
+                child: imagen == null
+                    ? Padding(
+                        padding: const EdgeInsets.all(30),
+                        child: Image.asset(LogoModistapp.verde, opacity: const AlwaysStoppedAnimation(0.55)),
+                      )
+                    : Image.network(
+                        imagen,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const Icon(Icons.storefront_outlined, color: AppColors.salvia),
+                      ),
+              ),
             ),
-          ),
+            const SizedBox(height: 10),
+            Text(
+              taller.nombre.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextos.etiqueta.copyWith(fontSize: 11, letterSpacing: 1.2),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              taller.especialidad ?? 'Sastrería',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: AppColors.textGrey),
+            ),
+            const SizedBox(height: 5),
+            InsigniaCalificacion(resumen: taller.calificacion, tamano: 11),
+          ],
         ),
-        if (actionLabel != null)
-          TextButton(
-            onPressed: onAction,
-            style: TextButton.styleFrom(
-              foregroundColor: primaryGreen,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: const Size(0, 32),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  actionLabel,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-                const Icon(Icons.chevron_right, size: 18),
-              ],
-            ),
-          ),
-      ],
+      ),
     );
   }
+}
 
-  // ==========================================
-  // PEDIDOS EN CURSO
-  // ==========================================
-  Widget _buildOrderTile(Map<String, dynamic> pedido) {
-    final estado = pedido['estado'] as String;
-    final fecha = pedido['fechaEntrega'] as DateTime;
-    final color = AppColors.estado(estado);
+/// Pedido en curso en forma de fila de catálogo.
+class _FilaPedido extends StatelessWidget {
+  final PedidoCliente pedido;
+  final VoidCallback onTap;
 
+  const _FilaPedido({required this.pedido, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final fecha = pedido.fechaEntrega;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        color: AppColors.lino.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: () => _mostrarDetallePedido(pedido),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: borderColor),
-            ),
-            child: Column(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: AppColors.estadoFondo(estado),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(pedido['icono'] as IconData, color: color, size: 24),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            pedido['prenda'] as String,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.bold,
-                              color: textDark,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            pedido['taller'] as String,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: textGrey),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    EstadoChip(estado),
-                  ],
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(color: AppColors.marfil, borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.checkroom_outlined, color: AppColors.musgo),
                 ),
-                const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: LinearProgressIndicator(
-                    value: OrderUtils.progreso(estado),
-                    minHeight: 5,
-                    backgroundColor: AppColors.mutedBg,
-                    valueColor: AlwaysStoppedAnimation(color),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        pedido.encargo.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextos.etiqueta.copyWith(fontSize: 11.5, letterSpacing: 1.1),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(pedido.taller,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5, color: AppColors.textGrey)),
+                      const SizedBox(height: 6),
+                      Text(
+                        fecha == null
+                            ? pedido.estado.valor.toUpperCase()
+                            : '${pedido.estado.valor.toUpperCase()}  ·  ${fechaCorta(fecha).toUpperCase()}',
+                        style: AppTextos.etiquetaSuave.copyWith(fontSize: 9.5, color: colorEstadoPedido(pedido.estado)),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    const Icon(Icons.event_outlined, size: 14, color: textGrey),
-                    const SizedBox(width: 5),
-                    Text(
-                      OrderUtils.formatearFecha(fecha),
-                      style: const TextStyle(fontSize: 11.5, color: textGrey),
-                    ),
-                    const Spacer(),
-                    Text(
-                      OrderUtils.textoDias(fecha),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: OrderUtils.diasRestantes(fecha) <= 2 ? AppColors.warning : textDark,
-                      ),
-                    ),
-                  ],
-                ),
+                const Icon(Icons.chevron_right_rounded, color: AppColors.salvia),
               ],
             ),
           ),
@@ -830,223 +516,79 @@ class _ClientHomeViewState extends State<ClientHomeView> {
       ),
     );
   }
+}
 
-  Widget _buildEmptyOrders() {
+Color colorEstadoPedido(EstadoPedido estado) => switch (estado) {
+      EstadoPedido.pendiente => AppColors.warning,
+      EstadoPedido.enProceso => AppColors.info,
+      EstadoPedido.terminado => AppColors.success,
+      EstadoPedido.entregado => AppColors.textGrey,
+    };
+
+class _SinPedidos extends StatelessWidget {
+  final VoidCallback onExplorar;
+
+  const _SinPedidos({required this.onExplorar});
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor),
+        border: Border.all(color: AppColors.lino),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         children: [
-          const Icon(Icons.checkroom_outlined, size: 40, color: textGrey),
-          const SizedBox(height: 10),
-          const Text(
-            'Aún no tienes pedidos en curso',
-            style: TextStyle(fontWeight: FontWeight.bold, color: textDark),
-          ),
+          const Icon(Icons.checkroom_outlined, color: AppColors.salvia, size: 30),
+          const SizedBox(height: 8),
+          const Text('Aún no tienes encargos en curso', style: AppTextos.subtitulo),
           const SizedBox(height: 4),
           const Text(
-            'Encuentra un sastre y crea tu primera prenda a medida.',
+            'Encuentra un taller y pide tu primera prenda a medida.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: textGrey),
+            style: TextStyle(color: AppColors.textGrey),
           ),
           const SizedBox(height: 12),
-          FilledButton(
-            onPressed: () => _navegar(_tabMapa),
-            style: FilledButton.styleFrom(backgroundColor: primaryGreen),
-            child: const Text('Buscar taller'),
-          ),
+          OutlinedButton(onPressed: onExplorar, child: const Text('EXPLORAR TALLERES')),
         ],
       ),
     );
   }
+}
 
-  // ==========================================
-  // TUS SASTRES
-  // ==========================================
-  Widget _buildTailorCard(Map<String, dynamic> taller) {
-    final nombre = taller['nombre'] as String;
+/// Franja final con la frase de la marca y el consejo del día.
+class _Frase extends StatelessWidget {
+  final String consejo;
 
+  const _Frase({required this.consejo});
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      width: 140,
-      margin: const EdgeInsets.only(right: 12),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: () => _mostrarOpcionesTaller(taller),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: borderColor),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    _buildTallerAvatar(nombre, 40),
-                    const Spacer(),
-                    const Icon(Icons.star_rounded, color: gold, size: 16),
-                    const SizedBox(width: 2),
-                    Text(
-                      '${taller['rating']}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: textDark,
-                      ),
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                Text(
-                  nombre,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    height: 1.2,
-                    fontWeight: FontWeight.bold,
-                    color: textDark,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  taller['especialidad'] as String,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: textGrey),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTallerAvatar(String nombre, double size) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: lightGreen,
-        shape: BoxShape.circle,
-        border: Border.all(color: primaryGreen.withValues(alpha: 0.15), width: 1.5),
-      ),
-      child: Center(
-        child: Text(
-          _iniciales(nombre),
-          style: TextStyle(
-            fontFamily: 'Georgia',
-            color: primaryGreen,
-            fontWeight: FontWeight.bold,
-            fontSize: size * 0.36,
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ==========================================
-  // BANNER: EXPLORAR MAPA
-  // ==========================================
-  Widget _buildBannerMapa() {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: () => _navegar(_tabMapa),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: AppColors.cream,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: gold.withValues(alpha: 0.35)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: gold.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.map_outlined, color: AppColors.goldDark, size: 24),
-              ),
-              const SizedBox(width: 14),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '¿Buscas un nuevo taller?',
-                      style: TextStyle(
-                        color: textDark,
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Explora el mapa y encuentra sastres expertos cerca de ti.',
-                      style: TextStyle(color: textGrey, fontSize: 12, height: 1.3),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.goldDark),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ==========================================
-  // CONSEJO DEL DÍA
-  // ==========================================
-  Widget _buildConsejo() {
-    final consejo = _consejos[DateTime.now().day % _consejos.length];
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor),
-      ),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: AppColors.lino, borderRadius: BorderRadius.circular(14)),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.lightbulb_outline, color: accentGreen, size: 22),
-          const SizedBox(width: 12),
+          const Icon(Icons.content_cut_rounded, color: AppColors.salvia, size: 26),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Consejo del día',
+                  'VÍSTETE A TU MEDIDA.\nVIVE CON ESTILO.',
                   style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: textDark,
+                    fontFamily: AppFuentes.titulos,
+                    fontSize: 16,
+                    height: 1.15,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.8,
+                    color: AppColors.musgo,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  consejo,
-                  style: const TextStyle(fontSize: 12.5, color: textGrey, height: 1.4),
-                ),
+                const SizedBox(height: 6),
+                Text(consejo, style: const TextStyle(fontSize: 12.5, color: AppColors.textGrey, height: 1.4)),
               ],
             ),
           ),
@@ -1054,226 +596,69 @@ class _ClientHomeViewState extends State<ClientHomeView> {
       ),
     );
   }
+}
 
-  // ==========================================
-  // HOJAS INFERIORES (BOTTOM SHEETS)
-  // ==========================================
+/// Cita próxima del cliente: el día en grande, qué es y en qué taller.
+class _FilaCita extends StatelessWidget {
+  final Cita cita;
+  final VoidCallback onTap;
 
-  void _mostrarNotificaciones() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SheetHandle(),
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Notificaciones',
-                        style: TextStyle(
-                          fontFamily: 'Georgia',
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: textDark,
-                        ),
-                      ),
-                    ),
-                    if (_notificacionesSinLeer > 0)
-                      TextButton(
-                        onPressed: () {
-                          setState(() {
-                            for (final n in _notificaciones) {
-                              n['leida'] = true;
-                            }
-                          });
-                          Navigator.pop(sheetContext);
-                        },
-                        style: TextButton.styleFrom(foregroundColor: primaryGreen),
-                        child: const Text('Marcar todas como leídas'),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                ..._notificaciones.map((n) {
-                  final leida = n['leida'] as bool;
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: leida ? Colors.white : lightGreen.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: leida ? borderColor : Colors.transparent),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(n['icono'] as IconData, color: primaryGreen, size: 22),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                n['titulo'] as String,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: leida ? FontWeight.w600 : FontWeight.bold,
-                                  color: textDark,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                n['detalle'] as String,
-                                style: const TextStyle(fontSize: 12, color: textGrey, height: 1.3),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          n['hace'] as String,
-                          style: const TextStyle(fontSize: 10.5, color: textGrey),
-                        ),
-                      ],
-                    ),
-                  );
-                }),
-              ],
+  const _FilaCita({required this.cita, required this.onTap});
+
+  static const _meses = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.lino),
             ),
-          ),
-        );
-      },
-    );
-  }
-
-  void _mostrarDetallePedido(Map<String, dynamic> pedido) {
-    showOrderDetailSheet(
-      context,
-      pedido,
-      onChat: () => _navegar(_tabChat),
-      onVerPedidos: () => _navegar(_tabPedidos),
-    );
-  }
-
-  void _mostrarOpcionesTaller(Map<String, dynamic> taller) {
-    final nombre = taller['nombre'] as String;
-    final pedidosConTaller = taller['pedidos'] as int;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            child: Row(
               children: [
-                const SheetHandle(),
-                _buildTallerAvatar(nombre, 64),
-                const SizedBox(height: 12),
-                Text(
-                  nombre,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontFamily: 'Georgia',
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                    color: textDark,
+                Container(
+                  width: 54,
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  decoration: BoxDecoration(color: AppColors.musgo, borderRadius: BorderRadius.circular(10)),
+                  child: Column(
+                    children: [
+                      Text('${cita.inicio.day}',
+                          style: AppTextos.subtitulo.copyWith(color: AppColors.marfil, fontSize: 22, height: 1)),
+                      Text(_meses[cita.inicio.month - 1],
+                          style: AppTextos.etiquetaSuave.copyWith(color: AppColors.eucalipto, fontSize: 9)),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  taller['especialidad'] as String,
-                  style: const TextStyle(fontSize: 13, color: textGrey),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(cita.tipo.etiqueta.toUpperCase(),
+                          style: AppTextos.etiqueta.copyWith(fontSize: 11, letterSpacing: 1.1)),
+                      const SizedBox(height: 3),
+                      Text('${cita.tallerNombre ?? 'Taller'} · ${textoHora(cita.inicio)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5, color: AppColors.textGrey)),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.star_rounded, color: gold, size: 18),
-                    const SizedBox(width: 3),
-                    Text(
-                      '${taller['rating']}',
-                      style: const TextStyle(fontWeight: FontWeight.bold, color: textDark),
-                    ),
-                    const SizedBox(width: 16),
-                    const Icon(Icons.receipt_long_outlined, color: textGrey, size: 16),
-                    const SizedBox(width: 4),
-                    Text(
-                      '$pedidosConTaller ${pedidosConTaller == 1 ? 'pedido' : 'pedidos'} contigo',
-                      style: const TextStyle(fontSize: 12.5, color: textGrey),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                _opcionSheet(
-                  icono: Icons.chat_bubble_outline,
-                  texto: 'Enviar mensaje',
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _navegar(_tabChat);
-                  },
-                ),
-                _opcionSheet(
-                  icono: Icons.location_on_outlined,
-                  texto: 'Ver en el mapa',
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _navegar(_tabMapa);
-                  },
-                ),
-                _opcionSheet(
-                  icono: Icons.history,
-                  texto: 'Ver pedidos con este taller',
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _navegar(_tabPedidos);
-                  },
-                ),
+                ChipEstadoCita(estado: cita.estado),
               ],
             ),
           ),
-        );
-      },
-    );
-  }
-
-  Widget _opcionSheet({
-    required IconData icono,
-    required String texto,
-    required VoidCallback onTap,
-  }) {
-    return ListTile(
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: lightGreen,
-          borderRadius: BorderRadius.circular(10),
         ),
-        child: Icon(icono, color: primaryGreen, size: 20),
       ),
-      title: Text(
-        texto,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: textDark),
-      ),
-      trailing: const Icon(Icons.chevron_right, color: textGrey),
     );
   }
 }

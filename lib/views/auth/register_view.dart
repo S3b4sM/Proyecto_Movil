@@ -46,9 +46,9 @@ class _RegisterViewState extends State<RegisterView> {
   final _clientFormKey = GlobalKey<FormState>();
   final _tailorFormKey = GlobalKey<FormState>();
 
-  final Color primaryGreen = const Color(0xFF1A4331);
-  final Color textGrey = const Color(0xFF64748B);
-  final Color bgColor = const Color(0xFFF8FAFC);
+  final Color primaryGreen = const Color(0xFF314C3B);
+  final Color textGrey = const Color(0xFF6E776C);
+  final Color bgColor = const Color(0xFFF7F3EA);
 
   @override
   void dispose() {
@@ -96,7 +96,7 @@ class _RegisterViewState extends State<RegisterView> {
             ? const Text(
                 'PASO 1 DE 2',
                 style: TextStyle(
-                  color: Color(0xFF94A3B8),
+                  color: Color(0xFF9AA096),
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 1.2,
@@ -109,7 +109,7 @@ class _RegisterViewState extends State<RegisterView> {
                     width: 8,
                     height: 8,
                     decoration: const BoxDecoration(
-                      color: Color(0xFF1A4331),
+                      color: Color(0xFF314C3B),
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -117,7 +117,7 @@ class _RegisterViewState extends State<RegisterView> {
                   const Text(
                     'CUENTA PROFESIONAL',
                     style: TextStyle(
-                      color: Color(0xFF1A4331),
+                      color: Color(0xFF314C3B),
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 1.2,
@@ -139,10 +139,10 @@ class _RegisterViewState extends State<RegisterView> {
               Text(
                 isClientMode ? 'Crear cuenta' : 'Registra tu Taller',
                 style: const TextStyle(
-                  fontFamily: 'Georgia',
+                  fontFamily: 'Cormorant',
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
+                  color: Color(0xFF1E2A22),
                 ),
               ),
               const SizedBox(height: 12),
@@ -199,8 +199,8 @@ class _RegisterViewState extends State<RegisterView> {
               height: 14,
               decoration: BoxDecoration(
                 color: isClientMode
-                    ? const Color(0xFFFBBF24)
-                    : const Color(0xFF10B981),
+                    ? const Color(0xFF92AA97)
+                    : const Color(0xFF3F7A50),
                 shape: BoxShape.circle,
                 border: Border.all(color: bgColor, width: 2),
               ),
@@ -282,7 +282,7 @@ class _RegisterViewState extends State<RegisterView> {
                 child: RichText(
                   text: TextSpan(
                     style: const TextStyle(
-                      color: Color(0xFF64748B),
+                      color: Color(0xFF6E776C),
                       fontSize: 13,
                     ),
                     children: [
@@ -324,7 +324,7 @@ class _RegisterViewState extends State<RegisterView> {
                           content: Text(
                             'Debes aceptar los términos y condiciones',
                           ),
-                          backgroundColor: Color(0xFFEF4444),
+                          backgroundColor: Color(0xFFB4483C),
                         ),
                       );
                       return;
@@ -348,7 +348,7 @@ class _RegisterViewState extends State<RegisterView> {
                           content: Text(
                             '¡Cuenta de cliente creada exitosamente!',
                           ),
-                          backgroundColor: Color(0xFF10B981),
+                          backgroundColor: Color(0xFF3F7A50),
                         ),
                       );
 
@@ -360,7 +360,7 @@ class _RegisterViewState extends State<RegisterView> {
                       messenger.showSnackBar(
                         SnackBar(
                           content: Text(errorMsg),
-                          backgroundColor: const Color(0xFFEF4444),
+                          backgroundColor: const Color(0xFFB4483C),
                         ),
                       );
                     } finally {
@@ -424,7 +424,7 @@ class _RegisterViewState extends State<RegisterView> {
                   hintText: 'Ej. Calle 12 # 8-45, Valledupar',
                   prefixIcon: const Icon(
                     Icons.location_on_outlined,
-                    color: Color(0xFF64748B),
+                    color: Color(0xFF6E776C),
                   ),
                   filled: true,
                   fillColor: Colors.white,
@@ -457,7 +457,7 @@ class _RegisterViewState extends State<RegisterView> {
               return ListTile(
                 leading: const Icon(
                   Icons.location_on,
-                  color: Color(0xFF1A4331),
+                  color: Color(0xFF314C3B),
                 ),
                 title: Text(
                   suggestion['direccion']?.toString() ?? '',
@@ -555,7 +555,7 @@ class _RegisterViewState extends State<RegisterView> {
                           content: Text(
                             'Por favor selecciona una especialidad',
                           ),
-                          backgroundColor: Color(0xFFEF4444),
+                          backgroundColor: Color(0xFFB4483C),
                         ),
                       );
                       return;
@@ -566,7 +566,7 @@ class _RegisterViewState extends State<RegisterView> {
                           content: Text(
                             'Por favor selecciona una dirección válida de la lista sugerida por Google',
                           ),
-                          backgroundColor: Color(0xFFEF4444),
+                          backgroundColor: Color(0xFFB4483C),
                         ),
                       );
                       return;
@@ -601,7 +601,7 @@ class _RegisterViewState extends State<RegisterView> {
                           content: Text(
                             '¡Taller y cuenta creados exitosamente!',
                           ),
-                          backgroundColor: Color(0xFF10B981),
+                          backgroundColor: Color(0xFF3F7A50),
                         ),
                       );
 
@@ -613,7 +613,7 @@ class _RegisterViewState extends State<RegisterView> {
                       messenger.showSnackBar(
                         SnackBar(
                           content: Text(errorMsg),
-                          backgroundColor: const Color(0xFFEF4444),
+                          backgroundColor: const Color(0xFFB4483C),
                         ),
                       );
                     } finally {
@@ -637,14 +637,14 @@ class _RegisterViewState extends State<RegisterView> {
         children: [
           const Text(
             '¿Ya tienes una cuenta registrada? ',
-            style: TextStyle(color: Color(0xFF64748B), fontSize: 14),
+            style: TextStyle(color: Color(0xFF6E776C), fontSize: 14),
           ),
           GestureDetector(
             onTap: () => Navigator.pop(context),
             child: Text(
               'Inicia sesión',
               style: TextStyle(
-                color: Color(0xFF1A4331),
+                color: Color(0xFF314C3B),
                 fontWeight: FontWeight.bold,
                 fontSize: 14,
               ),

@@ -590,7 +590,7 @@ class _Resumen extends StatelessWidget {
           valor: controller.contar(EstadoPedido.enProceso),
           etiqueta: 'En proceso',
           icono: Icons.content_cut,
-          color: const Color(0xFF2563EB),
+          color: const Color(0xFF4A6378),
           onTap: ver == null ? null : () => ver(EstadoPedido.enProceso),
         ),
         const SizedBox(width: 10),
@@ -598,7 +598,7 @@ class _Resumen extends StatelessWidget {
           valor: controller.contar(EstadoPedido.terminado),
           etiqueta: 'Listos',
           icono: Icons.check_circle_outline,
-          color: const Color(0xFF059669),
+          color: const Color(0xFF3F7A50),
           onTap: ver == null ? null : () => ver(EstadoPedido.terminado),
         ),
       ],
@@ -1151,7 +1151,7 @@ class _Opcion extends StatelessWidget {
         height: 36,
         decoration: BoxDecoration(
           color: color == AppColors.error
-              ? const Color(0xFFFEE2E2)
+              ? const Color(0xFFF6E3DE)
               : AppColors.verdeSuave,
           borderRadius: BorderRadius.circular(10),
         ),

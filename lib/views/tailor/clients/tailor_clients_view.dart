@@ -359,7 +359,7 @@ class _EtiquetaMedidas extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: tiene ? AppColors.verdeSuave : const Color(0xFFFEF3C7),
+        color: tiene ? AppColors.verdeSuave : const Color(0xFFF5EBD6),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -368,7 +368,7 @@ class _EtiquetaMedidas extends StatelessWidget {
           Icon(
             Icons.straighten,
             size: 14,
-            color: tiene ? AppColors.verde : const Color(0xFFB45309),
+            color: tiene ? AppColors.verde : const Color(0xFFA8762A),
           ),
           const SizedBox(width: 4),
           Text(
@@ -376,7 +376,7 @@ class _EtiquetaMedidas extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: tiene ? AppColors.verde : const Color(0xFFB45309),
+              color: tiene ? AppColors.verde : const Color(0xFFA8762A),
             ),
           ),
         ],

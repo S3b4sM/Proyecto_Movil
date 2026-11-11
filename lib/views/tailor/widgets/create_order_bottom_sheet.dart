@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/formatos.dart';
+import '../../../services/taller_service.dart';
+import '../../../shared/widgets/formulario_widgets.dart';
 
 class CreateOrderBottomSheet extends StatefulWidget {
   final String tallerId;
@@ -29,10 +32,16 @@ class _CreateOrderBottomSheetState extends State<CreateOrderBottomSheet> {
   bool _isLoadingData = true;
   bool _isSaving = false;
 
+  /// Días mínimos de anticipación del taller (bloquean el calendario).
+  int _diasAnticipacion = 0;
+
   @override
   void initState() {
     super.initState();
     _loadClientesYPrendas();
+    TallerService().diasAnticipacion(widget.tallerId).then((dias) {
+      if (mounted) setState(() => _diasAnticipacion = dias);
+    });
   }
 
   @override
@@ -105,7 +114,7 @@ class _CreateOrderBottomSheetState extends State<CreateOrderBottomSheet> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('¡Pedido creado exitosamente!'),
-            backgroundColor: Color(0xFF1A4331),
+            backgroundColor: Color(0xFF314C3B),
           ),
         );
       }
@@ -137,7 +146,7 @@ class _CreateOrderBottomSheetState extends State<CreateOrderBottomSheet> {
           ? const SizedBox(
               height: 200,
               child: Center(
-                child: CircularProgressIndicator(color: Color(0xFF1A4331)),
+                child: CircularProgressIndicator(color: Color(0xFF314C3B)),
               ),
             )
           : Form(
@@ -155,7 +164,7 @@ class _CreateOrderBottomSheetState extends State<CreateOrderBottomSheet> {
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF1A4331),
+                            color: Color(0xFF314C3B),
                           ),
                         ),
                         IconButton(
@@ -202,7 +211,7 @@ class _CreateOrderBottomSheetState extends State<CreateOrderBottomSheet> {
                         borderRadius: BorderRadius.circular(12),
                         side: BorderSide(color: Colors.grey.shade300),
                       ),
-                      leading: const Icon(Icons.calendar_today, color: Color(0xFF1A4331)),
+                      leading: const Icon(Icons.calendar_today, color: Color(0xFF314C3B)),
                       title: Text(
                         _fechaEntrega == null
                             ? 'Seleccionar fecha de entrega'
@@ -212,12 +221,19 @@ class _CreateOrderBottomSheetState extends State<CreateOrderBottomSheet> {
                           fontSize: 14,
                         ),
                       ),
+                      subtitle: _diasAnticipacion == 0
+                          ? null
+                          : Text(
+                              '${textoAnticipacion(_diasAnticipacion)}: desde el '
+                              '${fechaCorta(primeraFechaEntrega(_diasAnticipacion))}',
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF4C6B55)),
+                            ),
                       onTap: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: DateTime.now().add(const Duration(days: 3)),
-                          firstDate: DateTime.now(),
-                          lastDate: DateTime.now().add(const Duration(days: 365)),
+                        // Los días antes de la anticipación mínima salen bloqueados
+                        final picked = await elegirFechaEntrega(
+                          context,
+                          actual: _fechaEntrega,
+                          diasMinimos: _diasAnticipacion,
                         );
                         if (picked != null) {
                           setState(() => _fechaEntrega = picked);
@@ -240,7 +256,7 @@ class _CreateOrderBottomSheetState extends State<CreateOrderBottomSheet> {
                       child: ElevatedButton(
                         onPressed: _isSaving ? null : _guardarPedido,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF1A4331),
+                          backgroundColor: const Color(0xFF314C3B),
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -272,7 +288,7 @@ class _CreateOrderBottomSheetState extends State<CreateOrderBottomSheet> {
   InputDecoration _inputDecoration(String label, IconData icon) {
     return InputDecoration(
       labelText: label,
-      prefixIcon: Icon(icon, color: const Color(0xFF1A4331)),
+      prefixIcon: Icon(icon, color: const Color(0xFF314C3B)),
       filled: true,
       fillColor: Colors.white,
       border: OutlineInputBorder(
@@ -285,7 +301,7 @@ class _CreateOrderBottomSheetState extends State<CreateOrderBottomSheet> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF1A4331), width: 2),
+        borderSide: const BorderSide(color: Color(0xFF314C3B), width: 2),
       ),
     );
   }

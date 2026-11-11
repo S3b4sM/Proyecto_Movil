@@ -397,7 +397,7 @@ class _ChatViewState extends State<ChatView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F6F3),
+      backgroundColor: const Color(0xFFF1EEE5),
       appBar: _buildAppBar(),
       body: Column(
         children: [
@@ -477,7 +477,7 @@ class _ChatViewState extends State<ChatView> {
               child: Text(
                 widget.iniciales,
                 style: const TextStyle(
-                  fontFamily: 'Georgia',
+                  fontFamily: 'Cormorant',
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
                   fontSize: 16,

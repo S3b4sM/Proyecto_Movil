@@ -1,30 +1,58 @@
 import 'package:flutter/material.dart';
 
-/// Paleta de colores compartida por las vistas de la app.
+/// Paleta de colores de la app: "Holst", verdes salvia sobre marfil, con
+/// el verde musgo como color de la marca. Los nombres de siempre
+/// (primaryGreen, gold, bgColor...) apuntan a los tonos de la paleta, así
+/// todas las vistas usan los mismos colores.
 class AppColors {
   AppColors._();
 
-  static const Color primaryGreen = Color(0xFF1A4331);
-  static const Color accentGreen = Color(0xFF2D6A4F);
-  static const Color lightGreen = Color(0xFFE8F5E9);
-  static const Color gold = Color(0xFFD4A373);
-  static const Color goldDark = Color(0xFF8B5E34);
-  static const Color cream = Color(0xFFFDF6EE);
-  static const Color textDark = Color(0xFF0F172A);
-  static const Color textGrey = Color(0xFF64748B);
-  static const Color bgColor = Color(0xFFF8FAFC);
-  static const Color borderColor = Color(0xFFE2E8F0);
-  static const Color mutedBg = Color(0xFFF1F5F9);
-  static const Color danger = Color(0xFFDC2626);
-  static const Color dangerLight = Color(0xFFFEE2E2);
-  static const Color warning = Color(0xFFB45309);
-  static const Color warningLight = Color(0xFFFEF3C7);
-  static const Color success = Color(0xFF15803D);
-  static const Color successLight = Color(0xFFDCFCE7);
-  static const Color info = Color(0xFF1E40AF);
-  static const Color infoLight = Color(0xFFDBEAFE);
-  static const Color purple = Color(0xFF7C3AED);
-  static const Color purpleLight = Color(0xFFF3E8FF);
+  // ---- Paleta Holst (de oscuro a claro) ----
+  /// #314C3B: marca, barra inferior, botones principales, títulos.
+  static const Color musgo = Color(0xFF314C3B);
+
+  /// #4C6B55: botones secundarios e íconos activos.
+  static const Color bosque = Color(0xFF4C6B55);
+
+  /// #6D8C73: acentos, enlaces, detalles.
+  static const Color salvia = Color(0xFF6D8C73);
+
+  /// #92AA97: íconos suaves y texto secundario sobre fondo oscuro.
+  static const Color eucalipto = Color(0xFF92AA97);
+
+  /// #BDC9B8: bordes, chips y selecciones.
+  static const Color niebla = Color(0xFFBDC9B8);
+
+  /// #E2DED2: tarjetas y superficies.
+  static const Color lino = Color(0xFFE2DED2);
+
+  /// #F7F3EA: fondo general de la app.
+  static const Color marfil = Color(0xFFF7F3EA);
+
+  // ---- Roles (nombres que usa todo el proyecto) ----
+  static const Color primaryGreen = musgo;
+  static const Color accentGreen = bosque;
+  static const Color lightGreen = Color(0xFFE6E9DE);
+  static const Color gold = salvia;
+  static const Color goldDark = bosque;
+  static const Color cream = marfil;
+  static const Color textDark = Color(0xFF1E2A22);
+  static const Color textGrey = Color(0xFF6E776C);
+  static const Color bgColor = marfil;
+  static const Color borderColor = lino;
+  static const Color mutedBg = Color(0xFFEDE9DF);
+
+  // Estados: suavizados para combinar con la paleta, pero distinguibles
+  static const Color danger = Color(0xFFB4483C);
+  static const Color dangerLight = Color(0xFFF6E3DE);
+  static const Color warning = Color(0xFFA8762A);
+  static const Color warningLight = Color(0xFFF5EBD6);
+  static const Color success = Color(0xFF3F7A50);
+  static const Color successLight = Color(0xFFE1ECDF);
+  static const Color info = Color(0xFF4A6378);
+  static const Color infoLight = Color(0xFFE2E8ED);
+  static const Color purple = Color(0xFF6E5A7E);
+  static const Color purpleLight = Color(0xFFECE6F0);
 
   // Aliases en español para retrocompatibilidad con vistas legacy
   static const Color verde = primaryGreen;

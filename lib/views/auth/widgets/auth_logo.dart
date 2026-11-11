@@ -1,35 +1,23 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/marca.dart';
 
+/// Logo de Modistapp (aguja, hilo y maniquí) con el nombre debajo, para
+/// las pantallas de inicio de sesión y registro.
 class AuthLogo extends StatelessWidget {
-  const AuthLogo({super.key});
+  final bool conNombre;
+
+  const AuthLogo({super.key, this.conNombre = true});
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      alignment: Alignment.bottomRight,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            color: const Color(0xFF1A4331),
-            borderRadius: BorderRadius.circular(16.0),
-          ),
-          child: const Icon(Icons.cut, color: Colors.white, size: 32),
-        ),
-        Positioned(
-          bottom: -2,
-          right: -2,
-          child: Container(
-            width: 14,
-            height: 14,
-            decoration: BoxDecoration(
-              color: const Color(0xFFFBBF24),
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 2),
-            ),
-          ),
-        ),
+        Image.asset(LogoModistapp.verde, height: 78, filterQuality: FilterQuality.high),
+        if (conNombre) ...[
+          const SizedBox(height: 14),
+          const MarcaModistapp(tamano: 24),
+        ],
       ],
     );
   }

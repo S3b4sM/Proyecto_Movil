@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../controllers/tailor_profile_controller.dart';
 import '../../../core/app_colors.dart';
+import '../../../core/formatos.dart';
 import '../../../models/prenda.dart';
 import '../../../models/servicio_taller.dart';
 import '../../../models/taller.dart';
@@ -764,6 +765,140 @@ class _TrabajoSheetState extends State<_TrabajoSheet> {
                 style: TextButton.styleFrom(foregroundColor: AppColors.error),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Días mínimos de anticipación para pedir una prenda. Devuelve los días
+/// elegidos, o null si se cerró sin guardar.
+Future<int?> mostrarEditarAnticipacion(BuildContext context, int actual) =>
+    _abrir<int>(context, _AnticipacionSheet(actual: actual));
+
+class _AnticipacionSheet extends StatefulWidget {
+  final int actual;
+  const _AnticipacionSheet({required this.actual});
+
+  @override
+  State<_AnticipacionSheet> createState() => _AnticipacionSheetState();
+}
+
+class _AnticipacionSheetState extends State<_AnticipacionSheet> {
+  static const _rapidos = [0, 1, 2, 3, 5, 7, 10, 15];
+  static const _maximo = 90;
+  late int _dias = widget.actual;
+
+  void _cambiar(int dias) => setState(() => _dias = dias.clamp(0, _maximo));
+
+  @override
+  Widget build(BuildContext context) {
+    final primera = primeraFechaEntrega(_dias);
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: AppColors.borde, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Anticipación para pedidos',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textoOscuro),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              '¿Con cuántos días como mínimo necesitas que te pidan una prenda? '
+              'Esos días quedan bloqueados en el calendario al elegir la fecha de entrega.',
+              style: TextStyle(color: AppColors.textoGris, height: 1.4),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton.filledTonal(
+                  tooltip: 'Un día menos',
+                  onPressed: _dias > 0 ? () => _cambiar(_dias - 1) : null,
+                  icon: const Icon(Icons.remove),
+                ),
+                SizedBox(
+                  width: 120,
+                  child: Column(
+                    children: [
+                      Text(
+                        '$_dias',
+                        style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800, color: AppColors.verde),
+                      ),
+                      Text(_dias == 1 ? 'día' : 'días', style: const TextStyle(color: AppColors.textoGris)),
+                    ],
+                  ),
+                ),
+                IconButton.filledTonal(
+                  tooltip: 'Un día más',
+                  onPressed: _dias < _maximo ? () => _cambiar(_dias + 1) : null,
+                  icon: const Icon(Icons.add),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final d in _rapidos)
+                  ChoiceChip(
+                    label: Text(d == 0 ? 'Sin mínimo' : '$d ${d == 1 ? 'día' : 'días'}'),
+                    selected: _dias == d,
+                    showCheckmark: false,
+                    selectedColor: AppColors.verde,
+                    labelStyle: TextStyle(color: _dias == d ? Colors.white : AppColors.textoOscuro),
+                    onSelected: (_) => _cambiar(d),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: AppColors.cream, borderRadius: BorderRadius.circular(12)),
+              child: Row(
+                children: [
+                  const Icon(Icons.event_available_outlined, color: AppColors.goldDark),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _dias == 0
+                          ? 'Se podrá elegir la entrega desde hoy.'
+                          : 'Si te piden hoy, la entrega más cercana será el ${fechaLarga(primera)}.',
+                      style: const TextStyle(color: AppColors.textoOscuro),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, _dias),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.verde,
+                minimumSize: const Size.fromHeight(50),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: const Text('Guardar', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
           ],
         ),
       ),

@@ -124,7 +124,7 @@ class MensajeHoja extends StatelessWidget {
 InputDecoration decoracionCampo(String etiqueta, IconData icono) {
   OutlineInputBorder borde(Color color, [double ancho = 1]) =>
       OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(color: color, width: ancho),
       );
 
@@ -148,38 +148,70 @@ String? validarPrecio(String? texto) {
   return null;
 }
 
-/// Campo para elegir (o quitar) una fecha de entrega.
+/// Calendario para la fecha de entrega: los días antes de hoy +
+/// [diasMinimos] salen bloqueados. [actual] (la fecha que ya tenía el
+/// pedido) se puede conservar aunque quede antes.
+Future<DateTime?> elegirFechaEntrega(
+  BuildContext context, {
+  DateTime? actual,
+  int diasMinimos = 0,
+}) {
+  final minima = primeraFechaEntrega(diasMinimos);
+  bool mismoDia(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+  final conservar = actual != null && actual.isBefore(minima) ? actual : null;
+  final ultima = DateTime(minima.year + 1, minima.month, minima.day);
+  return showDatePicker(
+    context: context,
+    initialDate: actual != null && (conservar != null || !actual.isAfter(ultima))
+        ? actual
+        : DateTime(minima.year, minima.month, minima.day + (diasMinimos == 0 ? 3 : 0)),
+    firstDate: conservar ?? minima,
+    lastDate: ultima,
+    selectableDayPredicate: (dia) => !dia.isBefore(minima) || (conservar != null && mismoDia(dia, conservar)),
+    helpText: diasMinimos == 0 ? 'Fecha de entrega' : 'Entrega · ${textoAnticipacion(diasMinimos).toLowerCase()}',
+  );
+}
+
+/// Campo para elegir (o quitar) una fecha de entrega. Los días antes de
+/// hoy + [diasMinimos] (la anticipación del taller) no se pueden elegir.
 class SelectorFecha extends StatelessWidget {
   final DateTime? fecha;
   final ValueChanged<DateTime?> onCambio;
+  final int diasMinimos;
+  final String etiqueta;
 
-  const SelectorFecha({super.key, required this.fecha, required this.onCambio});
+  const SelectorFecha({
+    super.key,
+    required this.fecha,
+    required this.onCambio,
+    this.diasMinimos = 0,
+    this.etiqueta = 'Fecha de entrega',
+  });
 
   Future<void> _elegir(BuildContext context) async {
-    final hoy = DateTime.now();
-    final inicio = DateTime(hoy.year, hoy.month, hoy.day);
-    final actual = fecha;
-    final elegida = await showDatePicker(
-      context: context,
-      initialDate: actual != null && !actual.isBefore(inicio)
-          ? actual
-          : inicio.add(const Duration(days: 3)),
-      // Permite conservar una fecha ya pasada al editar
-      firstDate: actual != null && actual.isBefore(inicio) ? actual : inicio,
-      lastDate: inicio.add(const Duration(days: 365)),
-    );
+    final elegida = await elegirFechaEntrega(context, actual: fecha, diasMinimos: diasMinimos);
     if (elegida != null) onCambio(elegida);
   }
 
   @override
   Widget build(BuildContext context) {
     final actual = fecha;
+    final minima = primeraFechaEntrega(diasMinimos);
+    // Una fecha que ya tenía el pedido y quedó antes del mínimo se conserva,
+    // pero se avisa
+    final antesDelMinimo = actual != null && actual.isBefore(minima) && diasMinimos > 0;
     return InkWell(
       onTap: () => _elegir(context),
       borderRadius: BorderRadius.circular(12),
       child: InputDecorator(
-        decoration: decoracionCampo('Fecha de entrega', Icons.event_outlined)
+        decoration: decoracionCampo(etiqueta, Icons.event_outlined)
             .copyWith(
+          helperText: diasMinimos == 0
+              ? null
+              : antesDelMinimo
+                  ? 'Esta fecha es antes de la anticipación mínima ($diasMinimos días)'
+                  : '${textoAnticipacion(diasMinimos)}: desde el ${fechaCorta(minima)}',
+          helperStyle: TextStyle(color: antesDelMinimo ? AppColors.warning : AppColors.goldDark),
           suffixIcon: actual == null
               ? null
               : IconButton(

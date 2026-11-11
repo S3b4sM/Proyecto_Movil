@@ -17,14 +17,14 @@ class PlaceHolder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF7F3EA),
       appBar: AppBar(
         title: Text(
           title,
           style: const TextStyle(
-            fontFamily: 'Georgia',
+            fontFamily: 'Cormorant',
             fontWeight: FontWeight.bold,
-            color: Color(0xFF0F172A),
+            color: Color(0xFF1E2A22),
           ),
         ),
         centerTitle: true,
@@ -52,8 +52,8 @@ class PlaceHolder extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
-                  fontFamily: 'Georgia',
+                  color: Color(0xFF1E2A22),
+                  fontFamily: 'Cormorant',
                 ),
               ),
               const SizedBox(height: 10),
@@ -62,7 +62,7 @@ class PlaceHolder extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 14,
-                  color: Color(0xFF64748B),
+                  color: Color(0xFF6E776C),
                   height: 1.5,
                 ),
               ),

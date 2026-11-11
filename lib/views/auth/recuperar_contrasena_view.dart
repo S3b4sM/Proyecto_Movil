@@ -117,7 +117,7 @@ class _RecuperarContrasenaViewState extends State<RecuperarContrasenaView> {
           title: Text(
             'PASO ${_paso.index + 1} DE 3',
             style: const TextStyle(
-              color: Color(0xFF94A3B8),
+              color: Color(0xFF9AA096),
               fontSize: 12,
               fontWeight: FontWeight.bold,
               letterSpacing: 1.2,
@@ -420,7 +420,7 @@ class _Encabezado extends StatelessWidget {
             titulo,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontFamily: 'Georgia',
+              fontFamily: 'Cormorant',
               fontSize: 24,
               fontWeight: FontWeight.bold,
               color: AppColors.textDark,

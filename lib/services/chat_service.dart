@@ -68,6 +68,15 @@ class ChatService {
     return Conversacion.fromJson(nueva);
   }
 
+  /// El cliente abre el chat con cualquier taller (por ejemplo desde el
+  /// mapa), aunque aún no haya hecho pedidos ahí: su registro en el taller
+  /// se crea si hace falta (RPC mi_registro_en_taller).
+  Future<Conversacion> conversacionConTaller(String tallerId) async {
+    final clienteId =
+        await _supabase.rpc<String>('mi_registro_en_taller', params: {'p_taller_id': tallerId});
+    return obtenerOCrearConversacion(tallerId: tallerId, clienteId: clienteId);
+  }
+
   /// El servidor completa autor, lado (taller/cliente) y hora.
   Future<void> enviarMensaje({
     required String conversacionId,

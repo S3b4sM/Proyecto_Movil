@@ -17,12 +17,23 @@ import 'negocio/negocio_sheets.dart';
 /// "Mi Negocio": perfil público del taller. Portada, logo, datos, horario,
 /// servicios, catálogo de trabajos y fotos del negocio. Cualquier miembro
 /// del taller lo edita y todo se actualiza en tiempo real.
+///
+/// Con [vistaCliente] es el perfil que ve un cliente (desde el mapa): solo
+/// lectura, sin menú y con [pie] al final (sus botones de acción).
 class TailorProfileView extends StatefulWidget {
   final String tallerId;
+  final bool vistaCliente;
+  final Widget? pie;
+
+  /// Botones extra en la barra (p. ej. Finanzas para recepción).
+  final List<Widget> accionesExtra;
 
   const TailorProfileView({
     super.key,
     required this.tallerId,
+    this.vistaCliente = false,
+    this.pie,
+    this.accionesExtra = const [],
   });
 
   @override
@@ -176,15 +187,18 @@ class _TailorProfileViewState extends State<TailorProfileView> {
             surfaceTintColor: Colors.transparent,
             elevation: 0,
             centerTitle: true,
-            title: const Text(
-              'Mi Negocio',
-              style: TextStyle(
-                fontFamily: 'Georgia',
+            foregroundColor: AppColors.textoOscuro,
+            title: Text(
+              widget.vistaCliente ? (_controller.taller?.name ?? 'Taller') : 'Mi Negocio',
+              style: const TextStyle(
+                fontFamily: 'Cormorant',
                 color: AppColors.textoOscuro,
                 fontWeight: FontWeight.bold,
               ),
             ),
             actions: [
+              ...widget.accionesExtra,
+              if (!widget.vistaCliente)
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_horiz, color: AppColors.textoOscuro),
                 onSelected: (opcion) {
@@ -245,7 +259,9 @@ class _TailorProfileViewState extends State<TailorProfileView> {
       );
     }
 
-    final editar = _controller.puedeEditar;
+    final editar = !widget.vistaCliente && _controller.puedeEditar;
+    // Al cliente no se le muestran las secciones que el taller dejó vacías
+    final cliente = widget.vistaCliente;
     return Stack(
       children: [
         RefreshIndicator(
@@ -265,14 +281,27 @@ class _TailorProfileViewState extends State<TailorProfileView> {
                     if (editar) _buildAvance(),
                     const SizedBox(height: 22),
                     _buildHorario(taller, editar),
+                    if (!cliente || _controller.servicios.isNotEmpty) ...[
+                      const SizedBox(height: 26),
+                      _buildServicios(editar),
+                    ],
+                    if (!cliente || _controller.catalogo.isNotEmpty) ...[
+                      const SizedBox(height: 26),
+                      _buildCatalogo(editar),
+                    ],
+                    if (!cliente || _controller.galeria.isNotEmpty) ...[
+                      const SizedBox(height: 26),
+                      _buildFotosNegocio(editar),
+                    ],
                     const SizedBox(height: 26),
-                    _buildServicios(editar),
-                    const SizedBox(height: 26),
-                    _buildCatalogo(editar),
-                    const SizedBox(height: 26),
-                    _buildFotosNegocio(editar),
-                    const SizedBox(height: 26),
-                    SeccionResenasTaller(tallerId: widget.tallerId, titulo: 'Tus reseñas'),
+                    SeccionResenasTaller(
+                      tallerId: widget.tallerId,
+                      titulo: cliente ? 'Lo que dicen los clientes' : 'Tus reseñas',
+                    ),
+                    if (widget.pie != null) ...[
+                      const SizedBox(height: 26),
+                      widget.pie!,
+                    ],
                   ],
                 ),
               ),
@@ -461,7 +490,7 @@ class _TailorProfileViewState extends State<TailorProfileView> {
         Text(
           taller.name,
           style: const TextStyle(
-            fontFamily: 'Georgia',
+            fontFamily: 'Cormorant',
             fontSize: 24,
             fontWeight: FontWeight.bold,
             color: AppColors.textoOscuro,
@@ -631,10 +660,13 @@ class _TailorProfileViewState extends State<TailorProfileView> {
             border: Border.all(color: AppColors.borde),
           ),
           child: !horario.configurado
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 10),
-                  child: Text('Aún no has configurado el horario.',
-                      style: TextStyle(color: AppColors.textoGris)),
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Text(
+                      widget.vistaCliente
+                          ? 'El taller aún no publica su horario.'
+                          : 'Aún no has configurado el horario.',
+                      style: const TextStyle(color: AppColors.textoGris)),
                 )
               : Column(
                   children: [
@@ -672,7 +704,76 @@ class _TailorProfileViewState extends State<TailorProfileView> {
                   ],
                 ),
         ),
+        const SizedBox(height: 12),
+        _tarjetaAnticipacion(taller, editar),
       ],
+    );
+  }
+
+  /// Con cuántos días como mínimo se puede pedir una prenda: los días
+  /// anteriores quedan bloqueados en los calendarios de pedidos.
+  Widget _tarjetaAnticipacion(Taller taller, bool editar) {
+    final dias = taller.diasAnticipacion;
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: editar ? _editarAnticipacion : null,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.borde),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(color: AppColors.cream, borderRadius: BorderRadius.circular(12)),
+                child: const Icon(Icons.event_busy_outlined, color: AppColors.goldDark),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Anticipación para pedidos',
+                      style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textoOscuro),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      dias == 0
+                          ? 'Sin mínimo: se puede entregar desde hoy'
+                          : '${textoAnticipacion(dias)}. Hoy se puede pedir para el ${fechaCorta(primeraFechaEntrega(dias))} en adelante',
+                      style: const TextStyle(fontSize: 12.5, color: AppColors.textoGris),
+                    ),
+                  ],
+                ),
+              ),
+              if (editar) ...[
+                const SizedBox(width: 8),
+                Text(
+                  dias == 0 ? 'Configurar' : '$dias ${dias == 1 ? 'día' : 'días'}',
+                  style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.verde),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: AppColors.textoGris),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editarAnticipacion() async {
+    final dias = await mostrarEditarAnticipacion(context, _controller.taller?.diasAnticipacion ?? 0);
+    if (dias == null) return;
+    _aviso(
+      await _controller.guardarDiasAnticipacion(dias),
+      dias == 0 ? 'Sin días mínimos de anticipación' : 'Ahora los pedidos son con mínimo $dias ${dias == 1 ? 'día' : 'días'}',
     );
   }
 
@@ -910,7 +1011,7 @@ class _TailorProfileViewState extends State<TailorProfileView> {
         Text(
           texto,
           style: const TextStyle(
-            fontFamily: 'Georgia',
+            fontFamily: 'Cormorant',
             fontSize: 18,
             fontWeight: FontWeight.bold,
             color: AppColors.textoOscuro,

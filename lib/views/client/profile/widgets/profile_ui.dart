@@ -90,7 +90,7 @@ class ProfileUI {
         Text(
           titulo,
           style: const TextStyle(
-            fontFamily: 'Georgia',
+            fontFamily: 'Cormorant',
             fontSize: 20,
             fontWeight: FontWeight.bold,
             color: AppColors.textDark,
@@ -134,7 +134,7 @@ class ProfileUI {
         color: AppColors.primaryGreen,
         fontWeight: FontWeight.w600,
       ),
-      hintStyle: const TextStyle(fontSize: 13.5, color: Color(0xFF94A3B8)),
+      hintStyle: const TextStyle(fontSize: 13.5, color: Color(0xFF9AA096)),
       filled: true,
       fillColor: AppColors.bgColor,
       isDense: true,

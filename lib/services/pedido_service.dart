@@ -23,6 +23,22 @@ class PedidoService {
     return data.map(Pedido.fromJson).toList();
   }
 
+  /// Pedidos sin entregar cuya fecha de entrega cae entre [desde] y
+  /// [hasta] (para la agenda).
+  Future<List<Pedido>> conEntregaEntre(String tallerId, DateTime desde, DateTime hasta) async {
+    String dia(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    final data = await _supabase
+        .from('pedidos')
+        .select(_columnas)
+        .eq('taller_id', tallerId)
+        .neq('estado', EstadoPedido.entregado.valor)
+        .gte('fecha_entrega', dia(desde))
+        .lt('fecha_entrega', dia(hasta))
+        .order('fecha_entrega');
+    return data.map(Pedido.fromJson).toList();
+  }
+
   Future<Pedido> obtenerPedido(String pedidoId) async {
     final data = await _supabase
         .from('pedidos')

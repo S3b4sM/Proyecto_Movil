@@ -18,6 +18,12 @@ class ClienteService {
     return data.map(Cliente.fromJson).toList();
   }
 
+  /// Vista del cliente: su registro (clientes.id) en un taller, creado con
+  /// los datos de su perfil si aún no existe (RPC mi_registro_en_taller).
+  Future<String> miRegistroEnTaller(String tallerId) async {
+    return await _supabase.rpc<String>('mi_registro_en_taller', params: {'p_taller_id': tallerId});
+  }
+
   /// Registra un cliente en el taller. Si su correo coincide con una
   /// cuenta confirmada, la base de datos lo enlaza (perfil_id).
   Future<Cliente> crear({

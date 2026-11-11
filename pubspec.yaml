@@ -56,9 +56,15 @@ flutter_launcher_icons:
   min_sdk_android: 21
 
 flutter_native_splash:
-  color: "#FFFFFF"
+  # Pantalla nativa mientras arranca Flutter: verde de la marca con el logo
+  # crema (después sigue la pantalla de entrada animada, SplashView)
+  color: "#314C3B"
+  image: lib/assets/images/logo_splash.png
   android_12:
-    color: "#FFFFFF"
+    color: "#314C3B"
+    image: lib/assets/images/logo_splash.png
+    icon_background_color: "#314C3B"
+  web: true
 
 dev_dependencies:
   flutter_test:
@@ -83,6 +89,40 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - lib/assets/images/
+
+  # Tipografías de la marca (Google Fonts, licencia OFL), incluidas en la
+  # app para que se vean igual sin internet
+  fonts:
+    - family: Cinzel
+      fonts:
+        - asset: lib/assets/fonts/Cinzel-500.ttf
+          weight: 500
+        - asset: lib/assets/fonts/Cinzel-600.ttf
+          weight: 600
+    - family: Cormorant
+      fonts:
+        - asset: lib/assets/fonts/CormorantGaramond-500.ttf
+          weight: 500
+        - asset: lib/assets/fonts/CormorantGaramond-500Italic.ttf
+          weight: 500
+          style: italic
+        - asset: lib/assets/fonts/CormorantGaramond-600.ttf
+          weight: 600
+        - asset: lib/assets/fonts/CormorantGaramond-700.ttf
+          weight: 700
+    - family: Jost
+      fonts:
+        - asset: lib/assets/fonts/Jost-300.ttf
+          weight: 300
+        - asset: lib/assets/fonts/Jost-400.ttf
+          weight: 400
+        - asset: lib/assets/fonts/Jost-500.ttf
+          weight: 500
+        - asset: lib/assets/fonts/Jost-600.ttf
+          weight: 600
 
   # To add assets to your application, add an assets section, like this:
   # assets:

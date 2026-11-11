@@ -485,7 +485,7 @@ class _FichaCardState extends State<_FichaCard> {
                     size: 16,
                     color: editor == EditorFicha.yo
                         ? AppColors.textoGris
-                        : const Color(0xFFB45309),
+                        : const Color(0xFFA8762A),
                   ),
                   const SizedBox(width: 6),
                   Expanded(
@@ -499,7 +499,7 @@ class _FichaCardState extends State<_FichaCard> {
                         fontSize: 12,
                         color: editor == EditorFicha.yo
                             ? AppColors.textoGris
-                            : const Color(0xFFB45309),
+                            : const Color(0xFFA8762A),
                       ),
                     ),
                   ),

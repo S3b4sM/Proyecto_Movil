@@ -238,6 +238,10 @@ class TailorProfileController extends ChangeNotifier {
     taller = await _tallerService.guardarHorario(tallerId, horario);
   });
 
+  Future<String?> guardarDiasAnticipacion(int dias) => _ejecutar(() async {
+    taller = await _tallerService.guardarDiasAnticipacion(tallerId, dias);
+  });
+
   // ==========================================
   // SERVICIOS
   // ==========================================

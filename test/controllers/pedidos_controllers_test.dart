@@ -100,6 +100,9 @@ class _TallerServiceFalso extends TallerService {
   @override
   Future<List<Prenda>> obtenerCatalogo(String tallerId) async =>
       [const Prenda(id: 'pr1', tallerId: 't1', nombre: 'Traje', precioBase: 350000)];
+
+  @override
+  Future<int> diasAnticipacion(String tallerId) async => 5;
 }
 
 void main() {
@@ -237,6 +240,8 @@ void main() {
       expect(c.clientes.single.nombreCompleto, 'Carla Ruiz');
       expect(c.precioDe('pr1'), 350000);
       expect(c.precioDe(null), 0);
+      // La anticipación del taller bloquea el calendario del formulario
+      expect(c.diasAnticipacion, 5);
 
       expect(await c.crear(clienteId: 'c1', precioTotal: 120000), isNull);
       expect(c.creado?.precioTotal, 120000);

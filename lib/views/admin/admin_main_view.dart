@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/app_colors.dart';
+import '../../shared/widgets/marca.dart';
 import 'home/admin_home_view.dart';
 import 'orders/admin_orders_view.dart';
 import 'finances/admin_finances_view.dart';
@@ -40,59 +41,16 @@ class _AdminMainViewState extends State<AdminMainView> {
         index: _currentIndex,
         children: pages,
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 16,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          onTap: (index) {
-            setState(() => _currentIndex = index);
-          },
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: Colors.white,
-          selectedItemColor: AppColors.primaryGreen,
-          unselectedItemColor: AppColors.textGrey,
-          selectedFontSize: 12,
-          unselectedFontSize: 12,
-          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
-          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.normal),
-          elevation: 0,
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.dashboard_outlined),
-              activeIcon: Icon(Icons.dashboard),
-              label: 'Inicio',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.assignment_outlined),
-              activeIcon: Icon(Icons.assignment),
-              label: 'Pedidos',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.account_balance_wallet_outlined),
-              activeIcon: Icon(Icons.account_balance_wallet),
-              label: 'Finanzas',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.group_outlined),
-              activeIcon: Icon(Icons.group),
-              label: 'Equipo',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.chat_bubble_outline),
-              activeIcon: Icon(Icons.chat_bubble),
-              label: 'Chats',
-            ),
-          ],
-        ),
+      bottomNavigationBar: BarraInferiorMarca(
+        indice: _currentIndex,
+        onTap: (index) => setState(() => _currentIndex = index),
+        items: const [
+          ItemBarra(Icons.dashboard_outlined, Icons.dashboard_rounded, 'Inicio'),
+          ItemBarra(Icons.content_cut_outlined, Icons.content_cut_rounded, 'Pedidos'),
+          ItemBarra(Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded, 'Finanzas'),
+          ItemBarra(Icons.groups_outlined, Icons.groups_rounded, 'Equipo'),
+          ItemBarra(Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Chats'),
+        ],
       ),
     );
   }

@@ -42,9 +42,9 @@ class CustomTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primaryGreen = const Color(0xFF1A4331);
-    final textGrey = const Color(0xFF64748B);
-    final inputBorder = const Color(0xFFE2E8F0);
+    final primaryGreen = const Color(0xFF314C3B);
+    final textGrey = const Color(0xFF6E776C);
+    final inputBorder = const Color(0xFFE2DED2);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,7 +54,7 @@ class CustomTextField extends StatelessWidget {
           children: [
             Text(
               label,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1E2A22)),
             ),
             if (showForgotLink)
               GestureDetector(

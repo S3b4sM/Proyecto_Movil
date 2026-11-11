@@ -172,6 +172,7 @@ class _NuevoPedidoSheetState extends State<NuevoPedidoSheet> {
           const SizedBox(height: 14),
           SelectorFecha(
             fecha: _fechaEntrega,
+            diasMinimos: _controller.diasAnticipacion,
             onCambio: (fecha) => setState(() => _fechaEntrega = fecha),
           ),
           const SizedBox(height: 14),

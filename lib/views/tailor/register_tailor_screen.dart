@@ -69,7 +69,7 @@ class _RegisterTailorScreenState extends State<RegisterTailorScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Sastre registrado exitosamente'),
-            backgroundColor: Color(0xFF1A4331),
+            backgroundColor: Color(0xFF314C3B),
           ),
         );
         Navigator.pop(context);
@@ -92,15 +92,15 @@ class _RegisterTailorScreenState extends State<RegisterTailorScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF7F3EA),
       appBar: AppBar(
         title: const Text(
           'Registrar Sastre',
-          style: TextStyle(color: Color(0xFF1A4331)),
+          style: TextStyle(color: Color(0xFF314C3B)),
         ),
         backgroundColor: Colors.white,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Color(0xFF1A4331)),
+        iconTheme: const IconThemeData(color: Color(0xFF314C3B)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
@@ -114,7 +114,7 @@ class _RegisterTailorScreenState extends State<RegisterTailorScreen> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF1A4331),
+                  color: Color(0xFF314C3B),
                 ),
               ),
               const SizedBox(height: 20),
@@ -156,7 +156,7 @@ class _RegisterTailorScreenState extends State<RegisterTailorScreen> {
               ElevatedButton(
                 onPressed: _isLoading ? null : _registrarSastre,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1A4331),
+                  backgroundColor: const Color(0xFF314C3B),
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -190,7 +190,7 @@ class _RegisterTailorScreenState extends State<RegisterTailorScreen> {
   InputDecoration _inputDecoration(String label, IconData icon) {
     return InputDecoration(
       labelText: label,
-      prefixIcon: Icon(icon, color: const Color(0xFF1A4331)),
+      prefixIcon: Icon(icon, color: const Color(0xFF314C3B)),
       filled: true,
       fillColor: Colors.white,
       border: OutlineInputBorder(
@@ -203,7 +203,7 @@ class _RegisterTailorScreenState extends State<RegisterTailorScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF1A4331), width: 2),
+        borderSide: const BorderSide(color: Color(0xFF314C3B), width: 2),
       ),
     );
   }

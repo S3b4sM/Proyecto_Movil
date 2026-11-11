@@ -17,10 +17,10 @@ class AdminChatView extends StatefulWidget {
 class _AdminChatViewState extends State<AdminChatView> {
   final _supabase = Supabase.instance.client;
 
-  static const Color _primary = Color(0xFF1A4331);
-  static const Color _bg = Color(0xFFF8FAFC);
-  static const Color _textDark = Color(0xFF0F172A);
-  static const Color _textGrey = Color(0xFF64748B);
+  static const Color _primary = Color(0xFF314C3B);
+  static const Color _bg = Color(0xFFF7F3EA);
+  static const Color _textDark = Color(0xFF1E2A22);
+  static const Color _textGrey = Color(0xFF6E776C);
 
   bool _isLoading = true;
   List<Map<String, dynamic>> _chats = [];

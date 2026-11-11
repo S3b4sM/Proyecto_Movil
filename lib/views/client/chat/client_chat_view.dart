@@ -110,7 +110,7 @@ class _ClientChatViewState extends State<ClientChatView> {
                 const Text(
                   'Mensajes',
                   style: TextStyle(
-                    fontFamily: 'Georgia',
+                    fontFamily: 'Cormorant',
                     fontWeight: FontWeight.bold,
                     color: AppColors.textoOscuro,
                     fontSize: 21,
@@ -266,7 +266,7 @@ class _ConversacionTile extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       decoration: BoxDecoration(
-        color: destacado ? const Color(0xFFF1F8F4) : Colors.white,
+        color: destacado ? const Color(0xFFEEF0E6) : Colors.white,
         borderRadius: BorderRadius.circular(18),
         // Orilla resaltada en verde, más intensa si hay mensajes sin leer
         border: Border.all(
@@ -311,7 +311,7 @@ class _ConversacionTile extends StatelessWidget {
                         child: Text(
                           _iniciales(nombreTaller),
                           style: const TextStyle(
-                            fontFamily: 'Georgia',
+                            fontFamily: 'Cormorant',
                             color: Colors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -344,7 +344,7 @@ class _ConversacionTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontFamily: 'Georgia',
+                          fontFamily: 'Cormorant',
                           fontSize: 16,
                           fontWeight: destacado ? FontWeight.bold : FontWeight.w600,
                           color: AppColors.textoOscuro,

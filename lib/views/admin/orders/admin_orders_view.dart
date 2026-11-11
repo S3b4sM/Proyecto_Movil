@@ -176,7 +176,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                     child: Text(
                       'Gestión de Pedidos',
                       style: TextStyle(
-                        fontFamily: 'Georgia',
+                        fontFamily: 'Cormorant',
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
                         color: AppColors.textDark,
@@ -383,7 +383,7 @@ class _PedidoCard extends StatelessWidget {
     'Pendiente': {
       'label': 'Pendiente',
       'color': AppColors.warning,
-      'bg': Color(0xFFFEF3C7),
+      'bg': Color(0xFFF5EBD6),
       'icon': Icons.hourglass_empty,
     },
     'En proceso': {
@@ -395,12 +395,12 @@ class _PedidoCard extends StatelessWidget {
     'Terminado': {
       'label': 'Terminado',
       'color': AppColors.primaryGreen,
-      'bg': Color(0xFFDCFCE7),
+      'bg': Color(0xFFE1ECDF),
       'icon': Icons.check_circle_outline,
     },
     'Entregado': {
       'label': 'Entregado',
-      'color': Color(0xFF1E40AF),
+      'color': Color(0xFF4A6378),
       'bg': Color(0xFFDBEAFE),
       'icon': Icons.local_shipping_outlined,
     },

@@ -48,7 +48,7 @@ class _ClientOrdersViewState extends State<ClientOrdersView> with SingleTickerPr
     _fetchPedidos();
   }
   
-  final Color _primaryGreen = const Color(0xFF1A4331);
+  final Color _primaryGreen = const Color(0xFF314C3B);
 
   /// Escucha los cambios de la tabla pedidos (Realtime respeta RLS: solo
   /// llegan los pedidos del cliente) para recargar sin cerrar la app.
@@ -219,23 +219,23 @@ class _ClientOrdersViewState extends State<ClientOrdersView> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF7F3EA),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         title: const Text(
           'Mis Pedidos',
           style: TextStyle(
-            color: Color(0xFF0F172A),
+            color: Color(0xFF1E2A22),
             fontSize: 20,
             fontWeight: FontWeight.bold,
-            fontFamily: 'Georgia',
+            fontFamily: 'Cormorant',
           ),
         ),
         bottom: TabBar(
           controller: _tabController,
           labelColor: _primaryGreen,
-          unselectedLabelColor: const Color(0xFF64748B),
+          unselectedLabelColor: const Color(0xFF6E776C),
           indicatorColor: _primaryGreen,
           labelStyle: const TextStyle(fontWeight: FontWeight.bold),
           tabs: const [
@@ -343,7 +343,7 @@ class _ClientOrdersViewState extends State<ClientOrdersView> with SingleTickerPr
                 Expanded(
                   child: Text(
                     pedido['taller'],
-                    style: const TextStyle(fontSize: 13, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                    style: const TextStyle(fontSize: 13, color: Color(0xFF6E776C), fontWeight: FontWeight.w600),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -354,23 +354,23 @@ class _ClientOrdersViewState extends State<ClientOrdersView> with SingleTickerPr
             const SizedBox(height: 8),
             Text(
               pedido['prenda'],
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1E2A22)),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 12),
             Row(
               children: [
-                const Icon(Icons.event_outlined, size: 16, color: Color(0xFF64748B)),
+                const Icon(Icons.event_outlined, size: 16, color: Color(0xFF6E776C)),
                 const SizedBox(width: 6),
                 Text(
                   OrderUtils.formatearFecha(pedido['fechaEntrega']),
-                  style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                  style: const TextStyle(fontSize: 13, color: Color(0xFF6E776C)),
                 ),
                 const Spacer(),
                 Text(
                   pedido['costo'],
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1E2A22)),
                 ),
               ],
             ),
@@ -398,13 +398,13 @@ class _CalificacionPedido extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: calificado ? const Color(0xFFF8FAFC) : const Color(0xFFFFF8EA),
+        color: calificado ? const Color(0xFFF7F3EA) : const Color(0xFFFFF8EA),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: [
           if (calificado) ...[
-            const Text('Tu calificación', style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B))),
+            const Text('Tu calificación', style: TextStyle(fontSize: 12.5, color: Color(0xFF6E776C))),
             const Spacer(),
             Estrellas(valor: estrellas!.toDouble(), tamano: 16),
           ] else ...[

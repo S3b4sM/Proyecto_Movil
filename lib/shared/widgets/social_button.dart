@@ -25,11 +25,11 @@ class SocialButton extends StatelessWidget {
           style: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF0F172A), // textDark
+            color: Color(0xFF1E2A22), // textDark
           ),
         ),
         style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: Color(0xFFE2E8F0)), 
+          side: const BorderSide(color: Color(0xFFE2DED2)), 
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),

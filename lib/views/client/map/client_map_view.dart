@@ -10,7 +10,7 @@ import '../../../models/resena.dart';
 import '../../../services/resenas_service.dart';
 import '../../../shared/widgets/resenas_widgets.dart';
 import '../widgets/mapa.dart';
-import '../orders/solicitar_pedido_view.dart';
+import '../taller/perfil_taller_view.dart';
 
 class ClientMapView extends StatefulWidget {
   const ClientMapView({super.key});
@@ -21,7 +21,7 @@ class ClientMapView extends StatefulWidget {
 
 class _ClientMapViewState extends State<ClientMapView> {
   final _supabase = Supabase.instance.client;
-  final Color primaryGreen = const Color(0xFF1A4331);
+  final Color primaryGreen = const Color(0xFF314C3B);
   GoogleMapController? _mapController;
 
   // Posición inicial por defecto (ej: Valledupar)
@@ -171,6 +171,8 @@ class _ClientMapViewState extends State<ClientMapView> {
                 ].where((t) => t.toString().isNotEmpty).join(' · '),
                 onTap: () => _abrirSastreria(sastre),
               ),
+              // Tocar el marcador lleva directo al perfil del negocio
+              onTap: () => _abrirSastreria(sastre),
               icon: BitmapDescriptor.defaultMarkerWithHue(
                 BitmapDescriptor.hueGreen,
               ),
@@ -198,15 +200,12 @@ class _ClientMapViewState extends State<ClientMapView> {
     }
   }
 
+  /// Perfil del negocio, con los botones para pedir o escribirle.
   void _abrirSastreria(Map<String, dynamic> sastre) {
-    Navigator.push(
+    abrirPerfilTaller(
       context,
-      MaterialPageRoute(
-        builder: (context) => SolicitarPedidoView(
-          tallerId: sastre['id'].toString(),
-          tallerNombre: sastre['name'] ?? 'Taller',
-        ),
-      ),
+      tallerId: sastre['id'].toString(),
+      nombre: sastre['name'] as String? ?? 'Taller',
     );
   }
 
@@ -218,7 +217,7 @@ class _ClientMapViewState extends State<ClientMapView> {
           // MAPA DE GOOGLE
           _isLoading
               ? const Center(
-                  child: CircularProgressIndicator(color: Color(0xFF1A4331)),
+                  child: CircularProgressIndicator(color: Color(0xFF314C3B)),
                 )
               : GoogleMap(
                   initialCameraPosition: _initialPosition,
@@ -241,8 +240,8 @@ class _ClientMapViewState extends State<ClientMapView> {
               child: BarradeBusqueda(
                 context: context,
                 primaryGreen: primaryGreen,
-                textGrey: const Color(0xFF64748B),
-                textDark: const Color(0xFF0F172A),
+                textGrey: const Color(0xFF6E776C),
+                textDark: const Color(0xFF1E2A22),
                 onChanged: _buscar,
               ),
             ),
@@ -291,7 +290,7 @@ class _ClientMapViewState extends State<ClientMapView> {
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFF0F172A),
+                                  color: Color(0xFF1E2A22),
                                 ),
                               ),
                               Container(
@@ -300,7 +299,7 @@ class _ClientMapViewState extends State<ClientMapView> {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF1F5F9),
+                                  color: const Color(0xFFEDE9DF),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
@@ -361,11 +360,13 @@ class _ClientMapViewState extends State<ClientMapView> {
 
     return GestureDetector(
       onTap: () {
+        // El mapa se acerca al taller y se abre su perfil
         if (_ubicacionValida(lat, lng) && _mapController != null) {
           _mapController!.animateCamera(
             CameraUpdate.newLatLngZoom(LatLng(lat!, lng!), 16.0),
           );
         }
+        _abrirSastreria(sastre);
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
@@ -381,12 +382,12 @@ class _ClientMapViewState extends State<ClientMapView> {
               width: 60,
               height: 60,
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: const Color(0xFFEDE9DF),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(
                 Icons.storefront_outlined,
-                color: Color(0xFF0F172A),
+                color: Color(0xFF1E2A22),
               ),
             ),
             const SizedBox(width: 12),
@@ -403,7 +404,7 @@ class _ClientMapViewState extends State<ClientMapView> {
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
-                            color: Color(0xFF0F172A),
+                            color: Color(0xFF1E2A22),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -423,7 +424,7 @@ class _ClientMapViewState extends State<ClientMapView> {
                         'Servicios de sastrería',
                     style: const TextStyle(
                       fontSize: 13,
-                      color: Color(0xFF64748B),
+                      color: Color(0xFF6E776C),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -439,14 +440,14 @@ class _ClientMapViewState extends State<ClientMapView> {
                       const Icon(
                         Icons.location_on_outlined,
                         size: 12,
-                        color: Color(0xFF64748B),
+                        color: Color(0xFF6E776C),
                       ),
                       Expanded(
                         child: Text(
                           ' ${sastre['address'] ?? 'Sin dirección'}',
                           style: const TextStyle(
                             fontSize: 12,
-                            color: Color(0xFF64748B),
+                            color: Color(0xFF6E776C),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -463,7 +464,7 @@ class _ClientMapViewState extends State<ClientMapView> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDCFCE7),
+                  color: const Color(0xFFE1ECDF),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(

@@ -4,7 +4,7 @@ import '../../controllers/tailor_profile_controller.dart';
 import '../../shared/widgets/widgets.dart';
 import '../../shared/widgets/direccion_taller_field.dart';
 
-const _primaryGreen = Color(0xFF1A4331);
+const _primaryGreen = Color(0xFF314C3B);
 
 /// Formulario para editar los datos del taller. Devuelve `true` al
 /// cerrarse si se guardaron cambios.
@@ -95,7 +95,7 @@ class _EditTallerProfileViewState extends State<EditTallerProfileView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF7F3EA),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,

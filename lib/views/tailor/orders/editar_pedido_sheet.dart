@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../controllers/pedido_detalle_controller.dart';
 import '../../../core/app_colors.dart';
+import '../../../services/taller_service.dart';
 import '../../../shared/widgets/formulario_widgets.dart';
 
 /// Abre el formulario de edición. Devuelve true si se guardó.
@@ -32,10 +33,16 @@ class _EditarPedidoSheetState extends State<EditarPedidoSheet> {
   late final TextEditingController _notasCtrl;
   DateTime? _fechaEntrega;
 
+  /// Días mínimos de anticipación del taller (bloquean el calendario).
+  int _diasAnticipacion = 0;
+
   @override
   void initState() {
     super.initState();
     final pedido = widget.controller.pedido;
+    TallerService().diasAnticipacion(pedido.tallerId).then((dias) {
+      if (mounted) setState(() => _diasAnticipacion = dias);
+    });
     _precioCtrl =
         TextEditingController(text: pedido.precioTotal.round().toString());
     _notasCtrl = TextEditingController(text: pedido.observaciones ?? '');
@@ -85,6 +92,7 @@ class _EditarPedidoSheetState extends State<EditarPedidoSheet> {
             const SizedBox(height: 14),
             SelectorFecha(
               fecha: _fechaEntrega,
+              diasMinimos: _diasAnticipacion,
               onCambio: (fecha) => setState(() => _fechaEntrega = fecha),
             ),
             const SizedBox(height: 14),

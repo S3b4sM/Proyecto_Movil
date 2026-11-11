@@ -213,7 +213,7 @@ class MeasuresSheet {
                     esDama ? Icons.woman : Icons.man,
                     color: esDama
                         ? const Color(0xFFBE185D)
-                        : const Color(0xFF1E40AF),
+                        : const Color(0xFF4A6378),
                     size: 42,
                   ),
                   const SizedBox(width: 12),

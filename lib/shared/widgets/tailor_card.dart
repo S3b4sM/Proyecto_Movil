@@ -23,10 +23,10 @@ class TailorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const primaryGreen = Color(0xFF1A4331);
-    const textDark = Color(0xFF0F172A);
-    const textGrey = Color(0xFF64748B);
-    const borderColor = Color(0xFFE2E8F0);
+    const primaryGreen = Color(0xFF314C3B);
+    const textDark = Color(0xFF1E2A22);
+    const textGrey = Color(0xFF6E776C);
+    const borderColor = Color(0xFFE2DED2);
 
     return InkWell(
       onTap: onTap,
@@ -95,7 +95,7 @@ class TailorCard extends StatelessWidget {
                     children: [
                       const Icon(
                         Icons.star_rounded,
-                        color: Color(0xFFF59E0B),
+                        color: Color(0xFFC08A2E),
                         size: 16,
                       ),
                       const SizedBox(width: 3),
@@ -147,8 +147,8 @@ class TailorCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(
                 color: isOpen
-                    ? const Color(0xFFDCFCE7)
-                    : const Color(0xFFF1F5F9),
+                    ? const Color(0xFFE1ECDF)
+                    : const Color(0xFFEDE9DF),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
@@ -160,7 +160,7 @@ class TailorCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: isOpen
                           ? const Color(0xFF16A34A)
-                          : const Color(0xFF94A3B8),
+                          : const Color(0xFF9AA096),
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -172,7 +172,7 @@ class TailorCard extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                       color: isOpen
                           ? const Color(0xFF15803D)
-                          : const Color(0xFF64748B),
+                          : const Color(0xFF6E776C),
                     ),
                   ),
                 ],

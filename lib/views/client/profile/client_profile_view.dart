@@ -215,7 +215,7 @@ class _ClientProfileViewState extends State<ClientProfileView> {
                 const Text(
                   'Foto de perfil',
                   style: TextStyle(
-                    fontFamily: 'Georgia',
+                    fontFamily: 'Cormorant',
                     fontSize: 19,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textDark,
@@ -502,7 +502,7 @@ class _ClientProfileViewState extends State<ClientProfileView> {
                 const Text(
                   'Mi perfil',
                   style: TextStyle(
-                    fontFamily: 'Georgia',
+                    fontFamily: 'Cormorant',
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textDark,
@@ -539,7 +539,7 @@ class _ClientProfileViewState extends State<ClientProfileView> {
                     detalle: principal == null
                         ? 'Para entregas y recogidas'
                         : '${principal['titulo'] ?? 'Principal'} · ${principal['direccion'] ?? ''}',
-                    color: const Color(0xFF1E40AF),
+                    color: const Color(0xFF4A6378),
                     onTap: _abrirDirecciones,
                   ),
                   _itemMenu(
@@ -615,7 +615,7 @@ class _ClientProfileViewState extends State<ClientProfileView> {
                 const Center(
                   child: Text(
                     'Modistapp · v1.0.0',
-                    style: TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
+                    style: TextStyle(fontSize: 11.5, color: Color(0xFF9AA096)),
                   ),
                 ),
               ],
@@ -723,7 +723,7 @@ class _ClientProfileViewState extends State<ClientProfileView> {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontFamily: 'Georgia',
+                              fontFamily: 'Cormorant',
                               color: Colors.white,
                               fontSize: 20,
                               fontWeight: FontWeight.bold,
@@ -803,7 +803,7 @@ class _ClientProfileViewState extends State<ClientProfileView> {
       child: Text(
         _getInitials(_fullName),
         style: TextStyle(
-          fontFamily: 'Georgia',
+          fontFamily: 'Cormorant',
           fontSize: size * 0.34,
           fontWeight: FontWeight.bold,
           color: AppColors.primaryGreen,
@@ -889,7 +889,7 @@ class _ClientProfileViewState extends State<ClientProfileView> {
             Text(
               valor,
               style: const TextStyle(
-                fontFamily: 'Georgia',
+                fontFamily: 'Cormorant',
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: Colors.white,
@@ -1004,7 +1004,7 @@ class _ClientProfileViewState extends State<ClientProfileView> {
       child: Text(
         titulo,
         style: const TextStyle(
-          fontFamily: 'Georgia',
+          fontFamily: 'Cormorant',
           fontSize: 17,
           fontWeight: FontWeight.bold,
           color: AppColors.textDark,
@@ -1080,7 +1080,7 @@ class _ClientProfileViewState extends State<ClientProfileView> {
               ),
             ),
             trailing ??
-                const Icon(Icons.chevron_right, color: Color(0xFF94A3B8)),
+                const Icon(Icons.chevron_right, color: Color(0xFF9AA096)),
           ],
         ),
       ),

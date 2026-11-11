@@ -6,12 +6,16 @@ import '../../controllers/pedido_detalle_controller.dart';
 import '../../controllers/tailor_clientes_controller.dart';
 import '../../controllers/tailor_home_controller.dart';
 import '../../core/app_colors.dart';
+import '../../core/app_tema.dart';
 import '../../core/app_error.dart';
 import '../../core/formatos.dart';
+import '../../models/notificacion.dart';
 import '../../models/pedido.dart';
 import '../../models/usuario.dart';
 import '../../services/pedido_service.dart';
 import '../../shared/widgets/estado_pedido_chip.dart';
+import '../../shared/widgets/campana_notificaciones.dart';
+import '../../shared/widgets/marca.dart';
 import 'clients/cliente_form_sheet.dart';
 import 'orders/editar_pedido_sheet.dart';
 import 'orders/nuevo_pedido_sheet.dart';
@@ -28,6 +32,10 @@ class TailorHomeView extends StatefulWidget {
   final VoidCallback? onVerChat;
   final VoidCallback? onVerPerfil;
 
+  /// Al tocar una notificación de la campana (la pantalla principal decide
+  /// a dónde llevar).
+  final ValueChanged<Notificacion>? onNotificacion;
+
   /// Cambia cada vez que el usuario vuelve a esta pestaña, para recargar.
   final int recarga;
 
@@ -42,6 +50,7 @@ class TailorHomeView extends StatefulWidget {
     this.rol = AppRole.tailor,
     this.onVerChat,
     this.onVerPerfil,
+    this.onNotificacion,
     this.recarga = 0,
     this.controller,
   });
@@ -249,6 +258,17 @@ class _TailorHomeViewState extends State<TailorHomeView> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bgColor,
+      appBar: BarraMarca(
+        izquierda: IconButton(
+          tooltip: 'Mi negocio',
+          onPressed: widget.onVerPerfil,
+          icon: const Icon(Icons.storefront_outlined, color: AppColors.musgo),
+        ),
+        acciones: [
+          // Solicitudes, pedidos, citas, reseñas y mensajes en tiempo real
+          CampanaNotificaciones(onAbrir: (n) => widget.onNotificacion?.call(n)),
+        ],
+      ),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: _controller,
@@ -296,83 +316,35 @@ class _TailorHomeViewState extends State<TailorHomeView> {
     final taller = _controller.taller;
     final nombre = _controller.nombreUsuario;
     final hoy = _controller.ahora;
-    final iniciales = _iniciales(taller?.name ?? 'Taller');
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.gold, width: 2),
-                gradient: const LinearGradient(
-                  colors: [AppColors.primaryGreen, AppColors.accentGreen],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-              child: ClipOval(
-                child: taller?.bannerUrl != null
-                    ? Image.network(
-                        taller!.bannerUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => _textoIniciales(iniciales),
-                      )
-                    : _textoIniciales(iniciales),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    nombre == null ? saludo(hoy) : '${saludo(hoy)}, $nombre',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: 'Georgia',
-                      fontSize: 21,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textDark,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${taller?.name ?? 'Tu taller'} · ${fechaLarga(hoy)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.textGrey,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            _botonCircular(
-              icono: Icons.chat_bubble_outline,
-              insignia: _mensajesSinLeer,
-              onTap: widget.onVerChat,
-            ),
-          ],
+        // Saludo editorial: serif grande y el taller con la fecha en
+        // mayúsculas espaciadas
+        Text(
+          nombre == null ? '${saludo(hoy)}.' : '${saludo(hoy)}, $nombre.',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextos.titulo,
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 6),
+        Text(
+          '${taller?.name ?? 'Tu taller'} · ${fechaLarga(hoy)}'.toUpperCase(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextos.etiquetaSuave,
+        ),
+        const SizedBox(height: 16),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: AppColors.cream,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
+            color: AppColors.lino,
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             children: [
-              const Icon(Icons.auto_awesome, size: 18, color: AppColors.goldDark),
+              const Icon(Icons.auto_awesome, size: 18, color: AppColors.bosque),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -535,15 +507,15 @@ class _TailorHomeViewState extends State<TailorHomeView> {
         borderRadius: BorderRadius.circular(12),
         child: Column(
           children: [
-            Icon(icono, size: 18, color: alerta ? const Color(0xFFFCA5A5) : AppColors.gold),
+            Icon(icono, size: 18, color: alerta ? const Color(0xFFE8A99C) : AppColors.gold),
             const SizedBox(height: 6),
             Text(
               valor,
               style: TextStyle(
-                fontFamily: 'Georgia',
+                fontFamily: 'Cormorant',
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
-                color: alerta ? const Color(0xFFFCA5A5) : Colors.white,
+                color: alerta ? const Color(0xFFE8A99C) : Colors.white,
               ),
             ),
             const SizedBox(height: 2),
@@ -747,7 +719,7 @@ class _TailorHomeViewState extends State<TailorHomeView> {
                         Text(
                           '${dia.day}',
                           style: TextStyle(
-                            fontFamily: 'Georgia',
+                            fontFamily: 'Cormorant',
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                             color: activo ? Colors.white : AppColors.textDark,
@@ -1014,65 +986,42 @@ class _TailorHomeViewState extends State<TailorHomeView> {
   Widget _tituloSeccion(String titulo, {int? contador, String? accion, VoidCallback? onAccion}) {
     return Row(
       children: [
-        Text(
-          titulo,
-          style: const TextStyle(
-            fontFamily: 'Georgia',
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textDark,
-          ),
-        ),
+        Text(titulo.toUpperCase(), style: AppTextos.etiqueta),
         if (contador != null) ...[
           const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
-              color: AppColors.gold,
-              borderRadius: BorderRadius.circular(12),
+              color: AppColors.musgo,
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
               '$contador',
               style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.bold,
-                color: AppColors.primaryGreen,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppColors.marfil,
               ),
             ),
           ),
         ],
         const Spacer(),
         if (accion != null)
-          TextButton(
-            onPressed: onAccion,
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.primaryGreen,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: const Size(0, 32),
+          InkWell(
+            onTap: onAccion,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+              child: Text(
+                accion.toUpperCase(),
+                style: AppTextos.etiquetaSuave.copyWith(
+                  color: AppColors.bosque,
+                  decoration: TextDecoration.underline,
+                  decorationColor: AppColors.niebla,
+                ),
+              ),
             ),
-            child: Text(accion, style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
       ],
-    );
-  }
-
-  Widget _botonCircular({required IconData icono, int insignia = 0, VoidCallback? onTap}) {
-    return Badge(
-      isLabelVisible: insignia > 0,
-      backgroundColor: AppColors.danger,
-      label: Text(insignia > 99 ? '99+' : '$insignia'),
-      child: Material(
-        color: Colors.white,
-        shape: const CircleBorder(side: BorderSide(color: AppColors.borderColor)),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(11),
-            child: Icon(icono, color: AppColors.textDark, size: 22),
-          ),
-        ),
-      ),
     );
   }
 
@@ -1085,7 +1034,7 @@ class _TailorHomeViewState extends State<TailorHomeView> {
         child: Text(
           _iniciales(nombre),
           style: const TextStyle(
-            fontFamily: 'Georgia',
+            fontFamily: 'Cormorant',
             fontWeight: FontWeight.bold,
             color: AppColors.goldDark,
           ),
@@ -1094,17 +1043,6 @@ class _TailorHomeViewState extends State<TailorHomeView> {
     );
   }
 
-  Widget _textoIniciales(String iniciales) => Center(
-        child: Text(
-          iniciales,
-          style: const TextStyle(
-            fontFamily: 'Georgia',
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      );
 
   Widget _buildError() {
     return Center(

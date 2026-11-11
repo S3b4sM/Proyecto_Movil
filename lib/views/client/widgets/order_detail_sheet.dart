@@ -126,7 +126,7 @@ void showOrderDetailSheet(
               Text(
                 pedido['prenda'] as String,
                 style: const TextStyle(
-                  fontFamily: 'Georgia',
+                  fontFamily: 'Cormorant',
                   fontSize: 21,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textDark,

@@ -165,6 +165,32 @@ class TallerService {
     return Taller.fromJson(data);
   }
 
+  /// Días mínimos de anticipación para pedir una prenda (0 = desde hoy).
+  Future<Taller> guardarDiasAnticipacion(String tallerId, int dias) async {
+    final data = await _supabase
+        .from('talleres')
+        .update({'dias_anticipacion': dias})
+        .eq('id', tallerId)
+        .select()
+        .single();
+    return Taller.fromJson(data);
+  }
+
+  /// Solo los días de anticipación de un taller (para los calendarios de
+  /// pedidos). Sin la migración devuelve 0.
+  Future<int> diasAnticipacion(String tallerId) async {
+    try {
+      final data = await _supabase
+          .from('talleres')
+          .select('dias_anticipacion')
+          .eq('id', tallerId)
+          .single();
+      return (data['dias_anticipacion'] as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   /// Guarda el horario de atención.
   Future<Taller> guardarHorario(String tallerId, HorarioTaller horario) async {
     final data = await _supabase

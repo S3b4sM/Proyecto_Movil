@@ -175,7 +175,7 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                   const Text(
                     'Registrar Gasto',
                     style: TextStyle(
-                      fontFamily: 'Georgia',
+                      fontFamily: 'Cormorant',
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: AppColors.textDark,
@@ -332,7 +332,7 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                       const Text(
                         'Finanzas',
                         style: TextStyle(
-                          fontFamily: 'Georgia',
+                          fontFamily: 'Cormorant',
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
                           color: AppColors.textDark,
@@ -407,10 +407,10 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                               ? 'No disponible'
                               : _formatCurrency(_balance),
                           style: TextStyle(
-                            fontFamily: 'Georgia',
+                            fontFamily: 'Cormorant',
                             color: _balance >= 0
                                 ? Colors.white
-                                : const Color(0xFFFCA5A5),
+                                : const Color(0xFFE8A99C),
                             fontSize: 30,
                             fontWeight: FontWeight.bold,
                           ),
@@ -425,7 +425,7 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                                   ? '—'
                                   : _formatCurrency(_totalIngresos),
                               icon: Icons.arrow_upward,
-                              color: const Color(0xFF4ADE80),
+                              color: const Color(0xFFA8D5A2),
                             ),
                             const SizedBox(width: 12),
                             _BalancePill(
@@ -434,7 +434,7 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                                   ? '—'
                                   : _formatCurrency(_totalEgresos),
                               icon: Icons.arrow_downward,
-                              color: const Color(0xFFFCA5A5),
+                              color: const Color(0xFFE8A99C),
                             ),
                           ],
                         ),

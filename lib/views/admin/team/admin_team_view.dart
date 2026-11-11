@@ -89,7 +89,7 @@ class _AdminTeamViewState extends State<AdminTeamView> {
         title: const Text(
           'Eliminar Miembro',
           style: TextStyle(
-            fontFamily: 'Georgia',
+            fontFamily: 'Cormorant',
             fontWeight: FontWeight.bold,
             color: AppColors.textDark,
           ),
@@ -159,7 +159,7 @@ class _AdminTeamViewState extends State<AdminTeamView> {
               Text(
                 'Editar rol de $nombre',
                 style: const TextStyle(
-                  fontFamily: 'Georgia',
+                  fontFamily: 'Cormorant',
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textDark,
@@ -291,7 +291,7 @@ class _AdminTeamViewState extends State<AdminTeamView> {
                       const Text(
                         'Registrar Miembro',
                         style: TextStyle(
-                          fontFamily: 'Georgia',
+                          fontFamily: 'Cormorant',
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                           color: AppColors.textDark,
@@ -510,7 +510,7 @@ class _AdminTeamViewState extends State<AdminTeamView> {
                       Text(
                         'Equipo y Roles',
                         style: TextStyle(
-                          fontFamily: 'Georgia',
+                          fontFamily: 'Cormorant',
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
                           color: AppColors.textDark,
@@ -730,7 +730,7 @@ class _MemberCard extends StatelessWidget {
               child: Text(
                 initial,
                 style: TextStyle(
-                  fontFamily: 'Georgia',
+                  fontFamily: 'Cormorant',
                   fontSize: 19,
                   fontWeight: FontWeight.bold,
                   color: roleColor,

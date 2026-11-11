@@ -12,15 +12,15 @@ class RoleToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primaryGreen = const Color(0xFF1A4331);
-    final textGrey = const Color(0xFF64748B);
+    final primaryGreen = const Color(0xFF314C3B);
+    final textGrey = const Color(0xFF6E776C);
 
     return Container(
       height: 48,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: const Color(0xFFE2DED2)),
       ),
       child: Row(
         children: [

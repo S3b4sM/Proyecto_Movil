@@ -4,9 +4,9 @@ import '../../models/pedido.dart';
 
 /// Color asociado a cada estado del pedido.
 Color colorEstado(EstadoPedido estado) => switch (estado) {
-      EstadoPedido.pendiente => const Color(0xFFD97706),
-      EstadoPedido.enProceso => const Color(0xFF2563EB),
-      EstadoPedido.terminado => const Color(0xFF059669),
+      EstadoPedido.pendiente => AppColors.warning,
+      EstadoPedido.enProceso => AppColors.info,
+      EstadoPedido.terminado => AppColors.success,
       EstadoPedido.entregado => AppColors.textoGris,
     };
 
@@ -29,10 +29,11 @@ class EstadoPedidoChip extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Text(
-          estado.valor,
+          estado.valor.toUpperCase(),
           style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
+            fontSize: 10.5,
+            letterSpacing: 1.2,
+            fontWeight: FontWeight.w600,
             color: color,
           ),
         ),
@@ -51,10 +52,10 @@ class ColoresEntrega {
 
   factory ColoresEntrega.desde(int dias) {
     if (dias < 0) {
-      return const ColoresEntrega._(Color(0xFFB91C1C), Color(0xFFFEE2E2));
+      return const ColoresEntrega._(AppColors.danger, AppColors.dangerLight);
     }
     if (dias <= 1) {
-      return const ColoresEntrega._(Color(0xFFB45309), Color(0xFFFEF3C7));
+      return const ColoresEntrega._(AppColors.warning, AppColors.warningLight);
     }
     return const ColoresEntrega._(AppColors.verde, AppColors.verdeSuave);
   }
