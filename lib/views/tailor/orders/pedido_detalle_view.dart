@@ -7,6 +7,9 @@ import '../../../models/pedido.dart';
 import '../../../models/usuario.dart';
 import '../../../shared/widgets/estado_pedido_chip.dart';
 import '../../../shared/widgets/resenas_widgets.dart';
+import '../../../core/app_error.dart';
+import '../../../services/recepcion_service.dart';
+import '../../recepcion/selector_sastre.dart';
 import 'editar_pedido_sheet.dart';
 import 'registrar_pago_sheet.dart';
 
@@ -260,6 +263,8 @@ class _PedidoDetalleViewState extends State<PedidoDetalleView> {
                             : () => widget.onEscribirCliente!(pedido.clienteId),
                       ),
                       const SizedBox(height: 12),
+                      _TarjetaSastre(pedido: pedido, puedeAsignar: _controller.puedeVerFinanzas),
+                      const SizedBox(height: 12),
                       _TarjetaEstado(
                         estado: pedido.estado,
                         onAvanzar: _controller.procesando ? null : _avanzar,
@@ -438,6 +443,65 @@ class _TarjetaEncargo extends StatelessWidget {
               ],
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Quién hace el trabajo: recepción y el admin lo eligen; el sastre lo ve.
+class _TarjetaSastre extends StatefulWidget {
+  final Pedido pedido;
+  final bool puedeAsignar;
+
+  const _TarjetaSastre({required this.pedido, required this.puedeAsignar});
+
+  @override
+  State<_TarjetaSastre> createState() => _TarjetaSastreState();
+}
+
+class _TarjetaSastreState extends State<_TarjetaSastre> {
+  late String? _asignado = widget.pedido.sastreId;
+  bool _guardando = false;
+
+  Future<void> _asignar(String? usuarioId) async {
+    final anterior = _asignado;
+    setState(() {
+      _asignado = usuarioId;
+      _guardando = true;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await RecepcionService().asignarSastre(widget.pedido.id, usuarioId);
+      messenger.showSnackBar(SnackBar(
+        content: Text(usuarioId == null ? 'Pedido sin asignar' : 'Trabajo asignado. Le llegó la notificación.'),
+      ));
+    } catch (e) {
+      if (mounted) setState(() => _asignado = anterior);
+      messenger.showSnackBar(SnackBar(content: Text(mensajeDeError(e)), backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _Tarjeta(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Titulo('Quién lo hace', accion: _guardando
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : null),
+          const SizedBox(height: 10),
+          if (widget.puedeAsignar)
+            SelectorSastre(tallerId: widget.pedido.tallerId, valor: _asignado, onCambio: _guardando ? null : _asignar)
+          else
+            Row(children: [
+              const Icon(Icons.content_cut_rounded, size: 18, color: AppColors.salvia),
+              const SizedBox(width: 8),
+              NombreSastre(tallerId: widget.pedido.tallerId, usuarioId: _asignado),
+            ]),
         ],
       ),
     );

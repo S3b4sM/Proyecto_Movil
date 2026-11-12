@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/app_colors.dart';
 import '../../core/app_error.dart';
 import '../../core/busqueda.dart';
 import '../../core/periodo_pedidos.dart';
@@ -34,6 +35,10 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
   /// Por defecto solo los pedidos de los últimos 2 meses (y los activos).
   PeriodoPedidos _periodo = const PeriodoPedidos();
   String _busqueda = '';
+
+  /// Ids de los pedidos asignados a quien mira, y si solo se ven esos.
+  Set<String>? _mios;
+  bool _soloMios = false;
 
   // Métricas
   int _activosCount = 0;
@@ -74,6 +79,7 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
         _terminadosCount = data.where((p) => p['estado'] == 'Terminado').length;
         _isLoading = false;
       });
+      _cargarMios();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -81,6 +87,23 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
         );
         setState(() => _isLoading = false);
       }
+    }
+  }
+
+  /// Pedidos asignados al usuario actual ("Mis trabajos"). Sin la
+  /// migración de recepción no aparece el filtro.
+  Future<void> _cargarMios() async {
+    final yo = _supabase.auth.currentUser?.id;
+    if (yo == null) return;
+    try {
+      final filas = await _supabase
+          .from('pedidos')
+          .select('id')
+          .eq('taller_id', widget.tallerId)
+          .eq('sastre_id', yo);
+      if (mounted) setState(() => _mios = {for (final f in filas) f['id'] as String});
+    } catch (_) {
+      if (mounted) setState(() => _mios = null);
     }
   }
 
@@ -122,6 +145,7 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
   List<Map<String, dynamic>> get _pedidosFiltrados {
     return _pedidos.where((p) {
       if (_selectedFilter != 'Todos' && p['estado'] != _selectedFilter) return false;
+      if (_soloMios && !(_mios?.contains(p['id']) ?? false)) return false;
       final cliente = p['clientes'] as Map<String, dynamic>?;
       final prenda = p['catalogo_prendas'] as Map<String, dynamic>?;
       return coincideBusqueda(_busqueda, [
@@ -240,6 +264,27 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
                       ),
                     ),
                   ),
+
+                  // Mis trabajos: lo que recepción o el admin me asignaron
+                  if (_mios != null)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FilterChip(
+                            avatar: Icon(Icons.content_cut_rounded, size: 16,
+                                color: _soloMios ? AppColors.marfil : AppColors.musgo),
+                            label: Text('Mis trabajos · ${_mios!.length}'),
+                            selected: _soloMios,
+                            showCheckmark: false,
+                            selectedColor: AppColors.musgo,
+                            labelStyle: TextStyle(color: _soloMios ? AppColors.marfil : AppColors.textDark),
+                            onSelected: (v) => setState(() => _soloMios = v),
+                          ),
+                        ),
+                      ),
+                    ),
 
                   // 2. Chips de Filtros de Estado
                   SliverToBoxAdapter(

@@ -8,6 +8,7 @@ import '../../../models/cliente.dart';
 import '../../../models/taller.dart';
 import '../../../services/citas_service.dart';
 import '../../../services/cliente_service.dart';
+import '../../recepcion/selector_sastre.dart';
 
 /// "3:30 p. m."
 String textoHora(DateTime d) {
@@ -90,6 +91,7 @@ class _AgendarCitaState extends State<_AgendarCita> {
   late DateTime _fecha = widget.dia;
   TimeOfDay _hora = const TimeOfDay(hour: 10, minute: 0);
   int _duracion = 30;
+  String? _sastreId;
   bool _guardando = false;
 
   @override
@@ -132,6 +134,7 @@ class _AgendarCitaState extends State<_AgendarCita> {
         inicio: _inicio,
         duracionMin: _duracion,
         notas: _notas.text,
+        sastreId: _sastreId,
       );
       navigator.pop(cita);
     } catch (e) {
@@ -220,6 +223,13 @@ class _AgendarCitaState extends State<_AgendarCita> {
                   onSelected: (_) => setState(() => _duracion = m),
                 ),
             ],
+          ),
+          const SizedBox(height: 18),
+          SelectorSastre(
+            tallerId: widget.tallerId,
+            valor: _sastreId,
+            etiqueta: 'Quién atiende (opcional)',
+            onCambio: (s) => setState(() => _sastreId = s),
           ),
           const SizedBox(height: 18),
           TextField(

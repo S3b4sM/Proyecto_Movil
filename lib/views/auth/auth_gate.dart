@@ -4,6 +4,7 @@ import '../../models/usuario.dart';
 import '../../services/auth_service.dart';
 import '../admin/admin_main_view.dart';
 import '../client/client_main_view.dart';
+import '../recepcion/recepcion_main_view.dart';
 import '../tailor/tailor_main_view.dart';
 import 'login_view.dart';
 import 'recuperar_contrasena_view.dart';
@@ -84,7 +85,11 @@ class AuthGate extends StatelessWidget {
               return _listo(AdminMainView(tallerId: tallerId));
             }
 
-            if (role == 'tailor' || role == 'receptionist') {
+            if (role == 'receptionist') {
+              return _listo(RecepcionMainView(tallerId: tallerId));
+            }
+
+            if (role == 'tailor') {
               return _listo(TailorMainView(
                 tallerId: tallerId,
                 rol: AppRole.fromString(role),

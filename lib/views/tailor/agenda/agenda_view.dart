@@ -6,9 +6,11 @@ import '../../../core/app_error.dart';
 import '../../../core/app_tema.dart';
 import '../../../models/cita.dart';
 import '../../../models/pedido.dart';
+import '../../../models/recepcion.dart';
 import '../../../models/usuario.dart';
 import '../../../services/citas_service.dart';
 import '../../../services/pedido_service.dart';
+import '../../recepcion/selector_sastre.dart';
 import '../orders/pedido_detalle_view.dart';
 import 'cita_sheets.dart';
 
@@ -41,6 +43,13 @@ class _AgendaViewState extends State<AgendaView> {
   late DateTime _dia = _soloFecha(DateTime.now());
 
   List<Cita> _citas = [];
+
+  /// Filtro por sastre (null = todo el taller).
+  String? _sastre;
+
+  List<Cita> get _citasVisibles => [for (final c in _citas) if (_sastre == null || c.sastreId == _sastre) c];
+  List<Pedido> get _entregasVisibles =>
+      [for (final p in _entregas) if (_sastre == null || p.sastreId == _sastre) p];
   List<Cita> _solicitudes = [];
   List<Pedido> _entregas = [];
   bool _cargando = true;
@@ -162,8 +171,10 @@ class _AgendaViewState extends State<AgendaView> {
 
   @override
   Widget build(BuildContext context) {
-    final citasDelDia = [for (final c in _citas) if (c.esDelDia(_dia)) c];
-    final entregasDelDia = [for (final p in _entregas) if (p.fechaEntrega != null && _mismoDia(p.fechaEntrega!, _dia)) p];
+    final citasDelDia = [for (final c in _citasVisibles) if (c.esDelDia(_dia)) c];
+    final entregasDelDia = [
+      for (final p in _entregasVisibles) if (p.fechaEntrega != null && _mismoDia(p.fechaEntrega!, _dia)) p,
+    ];
 
     return Scaffold(
       appBar: AppBar(
@@ -181,8 +192,8 @@ class _AgendaViewState extends State<AgendaView> {
             _Calendario(
               mes: _mes,
               seleccionado: _dia,
-              diasConCita: {for (final c in _citas) if (c.activa) _soloFecha(c.inicio)},
-              diasConEntrega: {for (final p in _entregas) if (p.fechaEntrega != null) _soloFecha(p.fechaEntrega!)},
+              diasConCita: {for (final c in _citasVisibles) if (c.activa) _soloFecha(c.inicio)},
+              diasConEntrega: {for (final p in _entregasVisibles) if (p.fechaEntrega != null) _soloFecha(p.fechaEntrega!)},
               onDia: (d) {
                 setState(() => _dia = d);
                 // Un día del mes vecino lleva a ese mes
@@ -195,6 +206,12 @@ class _AgendaViewState extends State<AgendaView> {
             ),
             const SizedBox(height: 10),
             const _Leyenda(),
+            const SizedBox(height: 12),
+            _FiltroSastre(
+              tallerId: widget.tallerId,
+              valor: _sastre,
+              onCambio: (s) => setState(() => _sastre = s),
+            ),
             if (_cargando) const LinearProgressIndicator(minHeight: 2),
             if (_error != null) ...[
               const SizedBox(height: 12),
@@ -576,6 +593,53 @@ class _DiaLibre extends StatelessWidget {
               textAlign: TextAlign.center, style: TextStyle(color: AppColors.textGrey)),
         ],
       ),
+    );
+  }
+}
+
+/// Chips para ver la agenda de todo el taller o de un sastre.
+class _FiltroSastre extends StatelessWidget {
+  final String tallerId;
+  final String? valor;
+  final ValueChanged<String?> onCambio;
+
+  const _FiltroSastre({required this.tallerId, required this.valor, required this.onCambio});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<MiembroTaller>>(
+      future: equipoDelTaller(tallerId),
+      builder: (context, snapshot) {
+        final equipo = [
+          for (final m in snapshot.data ?? const <MiembroTaller>[])
+            if (m.rol != AppRole.receptionist) m,
+        ];
+        if (equipo.length < 2) return const SizedBox.shrink();
+        Widget chip(String texto, String? id) {
+          final elegido = valor == id;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(texto),
+              selected: elegido,
+              showCheckmark: false,
+              selectedColor: AppColors.musgo,
+              labelStyle: TextStyle(color: elegido ? AppColors.marfil : AppColors.textDark),
+              onSelected: (_) => onCambio(id),
+            ),
+          );
+        }
+
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              chip('Todo el taller', null),
+              for (final m in equipo) chip(m.nombreCorto, m.usuarioId),
+            ],
+          ),
+        );
+      },
     );
   }
 }
