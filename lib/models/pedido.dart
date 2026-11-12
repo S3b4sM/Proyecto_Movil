@@ -39,6 +39,9 @@ class Pedido {
   final String? clienteNombre;
   final String? prendaNombre;
 
+  /// Quién del taller hace el trabajo (recepción o el admin lo asignan).
+  final String? sastreId;
+
   const Pedido({
     required this.id,
     required this.tallerId,
@@ -51,6 +54,7 @@ class Pedido {
     required this.createdAt,
     this.clienteNombre,
     this.prendaNombre,
+    this.sastreId,
   });
 
   /// Creates a [Pedido] from a Supabase JSON row (con `clientes` y
@@ -72,6 +76,7 @@ class Pedido {
       createdAt: DateTime.parse(json['created_at'] as String),
       clienteNombre: cliente?['nombre_completo'] as String?,
       prendaNombre: prenda?['nombre'] as String?,
+      sastreId: json['sastre_id'] as String?,
     );
   }
 

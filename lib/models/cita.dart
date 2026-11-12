@@ -44,6 +44,9 @@ class Cita {
   final EstadoCita estado;
   final bool creadaPorCliente;
 
+  /// Quién del taller atiende la cita (opcional).
+  final String? sastreId;
+
   /// Nombres cuando la consulta los incluye.
   final String? clienteNombre;
   final String? tallerNombre;
@@ -59,6 +62,7 @@ class Cita {
     this.notas,
     this.estado = EstadoCita.confirmada,
     this.creadaPorCliente = false,
+    this.sastreId,
     this.clienteNombre,
     this.tallerNombre,
   });
@@ -75,6 +79,7 @@ class Cita {
       notas: json['notas'] as String?,
       estado: EstadoCita.fromString(json['estado'] as String?),
       creadaPorCliente: json['creada_por'] == 'cliente',
+      sastreId: json['sastre_id'] as String?,
       clienteNombre: (json['clientes'] as Map<String, dynamic>?)?['nombre_completo'] as String?,
       tallerNombre: (json['talleres'] as Map<String, dynamic>?)?['name'] as String?,
     );

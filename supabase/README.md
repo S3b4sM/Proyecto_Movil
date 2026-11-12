@@ -23,6 +23,7 @@ Proyecto: `xjnmqopvditzsyrihcyn`
    14. [`20261112090000_dias_anticipacion.sql`](migrations/20261112090000_dias_anticipacion.sql): días mínimos de anticipación de cada taller (`talleres.dias_anticipacion`); la fecha de entrega de un pedido no puede ser antes.
    15. [`20261113090000_cliente_se_une_a_taller.sql`](migrations/20261113090000_cliente_se_une_a_taller.sql): RPC `mi_registro_en_taller` para que el cliente escriba o pida a cualquier taller del mapa (crea o enlaza su registro en `clientes`).
    16. [`20261114090000_agenda_y_notificaciones.sql`](migrations/20261114090000_agenda_y_notificaciones.sql): agenda de citas (`citas`, RPC `solicitar_cita`) y notificaciones en tiempo real (`notificaciones`, creadas por triggers de pedidos, mensajes, reseñas y citas).
+   17. [`20261115090000_recepcion.sql`](migrations/20261115090000_recepcion.sql): rol de recepción ("El Mostrador"): sastre asignado a pedidos y citas (`sastre_id`, con aviso al asignado y a recepción cuando la prenda está lista) y cierres de caja diarios (`cierres_caja`).
    Si la base ya tiene la 1 y faltan las demás, basta con ejecutar
    [`scripts/aplicar_migraciones_pendientes.sql`](scripts/aplicar_migraciones_pendientes.sql)
    (2, 3 y 4 juntas; se puede ejecutar más de una vez).

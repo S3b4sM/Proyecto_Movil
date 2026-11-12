@@ -57,6 +57,7 @@ class CitasService {
     int duracionMin = 30,
     String? pedidoId,
     String? notas,
+    String? sastreId,
   }) async {
     final fila = await _supabase
         .from('citas')
@@ -67,6 +68,7 @@ class CitasService {
           'inicio': inicio.toUtc().toIso8601String(),
           'duracion_min': duracionMin,
           'pedido_id': ?pedidoId,
+          'sastre_id': ?sastreId,
           if ((notas ?? '').trim().isNotEmpty) 'notas': notas!.trim(),
         })
         .select(_columnas)
