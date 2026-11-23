@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../controllers/client_chat_list_controller.dart';
+import '../../core/sesion.dart';
 import '../../shared/widgets/marca.dart';
 import 'home/client_home_view.dart';
 import 'map/client_map_view.dart';
@@ -58,11 +59,16 @@ class _ClientMainViewState extends State<ClientMainView> {
   @override
   Widget build(BuildContext context) {
     // Botón atrás del teléfono: desde otra pestaña vuelve al Inicio; desde
-    // el Inicio sale de la app
+    // el Inicio cierra la sesión y sale de la app (core/sesion.dart)
     return PopScope(
-      canPop: _currentIndex == _inicio,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _irA(_inicio);
+        if (didPop) return;
+        if (_currentIndex != _inicio) {
+          _irA(_inicio);
+        } else {
+          salirDeLaApp();
+        }
       },
       child: Scaffold(
         body: IndexedStack(

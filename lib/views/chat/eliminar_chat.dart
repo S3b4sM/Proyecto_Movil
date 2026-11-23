@@ -79,25 +79,3 @@ void mostrarOpcionesChat(
     ),
   );
 }
-
-/// Indicación bajo el buscador: cómo eliminar un chat.
-class PistaEliminarChat extends StatelessWidget {
-  const PistaEliminarChat({super.key});
-
-  @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(horizontal: 4),
-    child: Row(
-      children: [
-        Icon(Icons.touch_app_outlined, size: 15, color: AppColors.textoGris),
-        SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            'Mantén presionado un chat para eliminarlo',
-            style: TextStyle(fontSize: 12, color: AppColors.textoGris),
-          ),
-        ),
-      ],
-    ),
-  );
-}

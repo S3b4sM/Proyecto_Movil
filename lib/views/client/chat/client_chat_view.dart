@@ -235,11 +235,10 @@ class _ClientChatViewState extends State<ClientChatView> {
                 )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                  itemCount: visibles.length + 1,
+                  itemCount: visibles.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 12),
                   itemBuilder: (context, i) {
-                    if (i == 0) return const PistaEliminarChat();
-                    final conversacion = visibles[i - 1];
+                    final conversacion = visibles[i];
                     return _ConversacionTile(
                       conversacion: conversacion,
                       nombreTaller: _controller.nombreTaller(conversacion),

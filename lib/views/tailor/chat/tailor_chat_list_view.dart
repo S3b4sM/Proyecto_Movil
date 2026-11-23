@@ -115,18 +115,10 @@ class _TailorChatListViewState extends State<TailorChatListView> {
     final ahora = DateTime.now();
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-      itemCount: visibles.length + 1,
+      itemCount: visibles.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, i) {
-        if (i == 0) {
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: const PistaEliminarChat(),
-            ),
-          );
-        }
-        final conversacion = visibles[i - 1];
+        final conversacion = visibles[i];
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),

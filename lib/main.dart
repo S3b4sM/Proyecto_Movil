@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/app_tema.dart';
+import 'core/sesion.dart';
 import 'core/supabase_config.dart';
 import 'views/auth/auth_gate.dart';
 import 'views/auth/splash_view.dart';
@@ -11,7 +12,15 @@ Future<void> main() async {
   await Supabase.initialize(
     url: SupabaseConfig.url,
     publishableKey: SupabaseConfig.publishableKey,
+    // La sesión solo vive en memoria: al cerrar la app hay que volver a
+    // iniciar sesión (ver core/sesion.dart)
+    authOptions: FlutterAuthClientOptions(
+      localStorage: SesionEnMemoria(claveSesion: claveSesionPara(SupabaseConfig.url)),
+    ),
   );
+
+  // Más de 5 minutos en segundo plano: al volver pide iniciar sesión
+  VigilanteSesion().iniciar();
 
   runApp(const MyApp());
 }
@@ -24,6 +33,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: navegadorApp,
       title: 'Modistapp',
       debugShowCheckedModeBanner: false,
       theme: temaModistapp(),

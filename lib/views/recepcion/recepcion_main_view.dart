@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../controllers/chat_list_controller.dart';
 import '../../core/app_colors.dart';
+import '../../core/sesion.dart';
 import '../../core/app_error.dart';
 import '../../models/notificacion.dart';
 import '../../models/usuario.dart';
@@ -119,11 +120,16 @@ class _RecepcionMainViewState extends State<RecepcionMainView> {
     ];
 
     // Botón atrás del teléfono: desde otra pestaña vuelve al Inicio; desde
-    // el Inicio sale de la app
+    // el Inicio cierra la sesión y sale de la app (core/sesion.dart)
     return PopScope(
-      canPop: _indice == _hoy,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _irA(_hoy);
+        if (didPop) return;
+        if (_indice != _hoy) {
+          _irA(_hoy);
+        } else {
+          salirDeLaApp();
+        }
       },
       child: Scaffold(
         body: IndexedStack(index: _indice, children: paginas),
