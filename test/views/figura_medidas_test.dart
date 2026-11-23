@@ -69,4 +69,52 @@ void main() {
     await tester.pump();
     expect(find.text('Largo de manga'), findsOneWidget);
   });
+
+  testWidgets('la ficha muestra solo sus medidas y permite quitar y agregar', (tester) async {
+    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final campos = {
+      for (final m in MeasuresCatalog.campos(MeasuresCatalog.dama)) m.clave: TextEditingController(),
+    };
+    // Solo dos medidas de la sección Busto y torso: busto y cintura
+    final busto = MeasuresCatalog.secciones(MeasuresCatalog.dama).first;
+    final secciones = [
+      SeccionMedidas(busto.titulo, busto.icono, [
+        for (final m in busto.medidas)
+          if (m.clave == 'busto' || m.clave == 'cintura') m,
+      ]),
+    ];
+    String? quitada;
+    var agregar = 0;
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: PanelFiguraMedidas(
+            genero: MeasuresCatalog.dama,
+            campos: campos,
+            camara: const {},
+            onEditar: (_) {},
+            onCamara: (_) {},
+            secciones: secciones,
+            onQuitar: (c) => quitada = c,
+            onAgregar: () => agregar++,
+          ),
+        ),
+      ),
+    ));
+
+    expect(find.text('Busto y torso · 0/2'), findsOneWidget);
+    expect(find.textContaining('Brazos'), findsNothing);
+    expect(find.text('Ancho de hombros'), findsNothing);
+
+    final filaBusto = find.ancestor(of: find.text('Busto'), matching: find.byType(Row)).first;
+    await tester.tap(find.descendant(of: filaBusto, matching: find.byTooltip('Quitar de la ficha')));
+    expect(quitada, 'busto');
+
+    await tester.tap(find.text('Agregar otra medida'));
+    expect(agregar, 1);
+  });
 }

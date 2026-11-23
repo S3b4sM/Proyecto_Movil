@@ -21,6 +21,16 @@ class PanelFiguraMedidas extends StatefulWidget {
   final ValueChanged<String> onEditar;
   final ValueChanged<List<String>> onCamara;
 
+  /// Secciones con solo las medidas de esta ficha (el cliente puede quitar
+  /// las que no necesita o agregar otras). Por defecto, todo el catálogo.
+  final List<SeccionMedidas>? secciones;
+
+  /// Quita una medida de la ficha (la ✕ de cada fila).
+  final ValueChanged<String>? onQuitar;
+
+  /// Agrega otra medida del catálogo a la ficha.
+  final VoidCallback? onAgregar;
+
   const PanelFiguraMedidas({
     super.key,
     required this.genero,
@@ -29,6 +39,9 @@ class PanelFiguraMedidas extends StatefulWidget {
     this.pedidas = const [],
     required this.onEditar,
     required this.onCamara,
+    this.secciones,
+    this.onQuitar,
+    this.onAgregar,
   });
 
   @override
@@ -57,9 +70,9 @@ class _PanelFiguraMedidasState extends State<PanelFiguraMedidas> {
 
   @override
   Widget build(BuildContext context) {
-    final secciones = MeasuresCatalog.secciones(widget.genero);
-    final seccion = secciones[_seccion.clamp(0, secciones.length - 1)];
-    final claves = [for (final m in seccion.medidas) m.clave];
+    final secciones = widget.secciones ?? MeasuresCatalog.secciones(widget.genero);
+    final seccion = secciones.isEmpty ? null : secciones[_seccion.clamp(0, secciones.length - 1)];
+    final claves = [for (final m in seccion?.medidas ?? const <MedidaDef>[]) m.clave];
     final datos = {for (final m in MeasuresCatalog.campos(widget.genero)) m.clave: _valor(m.clave)};
     final talla = TallaSugerida.calcular(widget.genero, datos);
     final medibles = MedidasCamara.delCatalogo(widget.genero);
@@ -76,6 +89,17 @@ class _PanelFiguraMedidasState extends State<PanelFiguraMedidas> {
           _Talla(talla: talla),
         ],
         const SizedBox(height: 14),
+        if (seccion == null) ...[
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Text(
+              'Esta ficha no tiene medidas. Agrega las que necesites.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textoGris),
+            ),
+          ),
+          if (widget.onAgregar != null) _BotonAgregar(onTap: widget.onAgregar!),
+        ] else ...[
         SizedBox(
           height: 38,
           child: ListView.separated(
@@ -154,7 +178,10 @@ class _PanelFiguraMedidasState extends State<PanelFiguraMedidas> {
             pedida: widget.pedidas.contains(m.clave),
             seleccionada: _seleccionada == m.clave,
             onTap: () => _tocar(m.clave),
+            onQuitar: widget.onQuitar == null ? null : () => widget.onQuitar!(m.clave),
           ),
+        if (widget.onAgregar != null) _BotonAgregar(onTap: widget.onAgregar!),
+        ],
       ],
     );
   }
@@ -202,7 +229,7 @@ class _BotonCamara extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         disponible
-                            ? 'Todas las medidas de una vez, en menos de un minuto'
+                            ? 'Elige tu prenda y mide solo lo que necesita'
                             : 'Disponible en la app de Android y iPhone',
                         style: const TextStyle(color: Colors.white70, fontSize: 12),
                       ),
@@ -274,6 +301,7 @@ class _FilaMedida extends StatelessWidget {
   final bool pedida;
   final bool seleccionada;
   final VoidCallback onTap;
+  final VoidCallback? onQuitar;
 
   const _FilaMedida({
     required this.medida,
@@ -282,6 +310,7 @@ class _FilaMedida extends StatelessWidget {
     required this.pedida,
     required this.seleccionada,
     required this.onTap,
+    this.onQuitar,
   });
 
   @override
@@ -354,6 +383,13 @@ class _FilaMedida extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 const Icon(Icons.chevron_right_rounded, color: AppColors.textoGris, size: 20),
+                if (onQuitar != null)
+                  IconButton(
+                    tooltip: 'Quitar de la ficha',
+                    onPressed: onQuitar,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.close_rounded, color: AppColors.textoGris, size: 18),
+                  ),
               ],
             ),
           ),
@@ -361,4 +397,22 @@ class _FilaMedida extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Agregar otra medida" debajo de las medidas de la ficha.
+class _BotonAgregar extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _BotonAgregar({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: onTap,
+          style: TextButton.styleFrom(foregroundColor: AppColors.verde),
+          icon: const Icon(Icons.add_circle_outline_rounded),
+          label: const Text('Agregar otra medida', style: TextStyle(fontWeight: FontWeight.w600)),
+        ),
+      );
 }

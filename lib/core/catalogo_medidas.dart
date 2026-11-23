@@ -201,7 +201,7 @@ class MeasuresCatalog {
       ),
       MedidaDef(
         'talle_espalda',
-        'Talle de espalda',
+        'Talle posterior',
         'Desde la base del cuello hasta la cintura, por la espalda.',
       ),
       MedidaDef(
@@ -209,11 +209,26 @@ class MeasuresCatalog {
         'Ancho de espalda',
         'De axila a axila, por la espalda.',
       ),
+      MedidaDef(
+        'escote',
+        'Escote',
+        'Profundidad deseada: desde la base del cuello, por delante, hasta donde quieras el escote.',
+      ),
       _cintura,
     ]),
     SeccionMedidas('Brazos', Icons.back_hand_outlined, [
       _sisa,
       _manga,
+      MedidaDef(
+        'largo_manga_corta',
+        'Manga corta',
+        'Desde la punta del hombro hasta donde quieras la manga corta.',
+      ),
+      MedidaDef(
+        'largo_manga_3_4',
+        'Manga 3/4',
+        'Desde la punta del hombro hasta un poco abajo del codo, o donde la quieras.',
+      ),
       _brazo,
       _puno,
     ]),
@@ -257,8 +272,61 @@ class MeasuresCatalog {
   static List<MedidaDef> campos(String genero) =>
       secciones(genero).expand((s) => s.medidas).toList();
 
+  // ---------------------------------------------------------------------
+  // Medidas personalizadas: las crea el cliente con el nombre que quiera.
+  // Se guardan en `datos` con la clave "personal:<nombre>".
+  // ---------------------------------------------------------------------
+
+  static const String prefijoPersonal = 'personal:';
+
+  /// Título de la sección que agrupa las medidas personalizadas.
+  static const String tituloPersonales = 'Mis medidas';
+
+  static bool esPersonal(String clave) => clave.startsWith(prefijoPersonal);
+
+  /// Clave de una medida personalizada a partir del nombre que le dio el
+  /// cliente (sin espacios de más).
+  static String clavePersonal(String nombre) =>
+      '$prefijoPersonal${nombre.trim().replaceAll(RegExp(r'\s+'), ' ')}';
+
+  /// Medidas personalizadas que tiene una ficha, en orden alfabético.
+  static List<String> personales(Iterable<String> claves) =>
+      claves.where(esPersonal).toList()..sort();
+
+  static MedidaDef _personal(String clave) =>
+      MedidaDef(clave, clave.substring(prefijoPersonal.length), 'Medida creada por el cliente.');
+
+  /// Definición de una clave: del catálogo o, si es personalizada, con su
+  /// nombre.
+  static MedidaDef? definicion(String clave) {
+    if (esPersonal(clave)) return _personal(clave);
+    for (final m in [...campos(dama), ...campos(caballero)]) {
+      if (m.clave == clave) return m;
+    }
+    return null;
+  }
+
+  /// Campos del catálogo de [genero] más las medidas personalizadas que
+  /// hay en [claves] (al final).
+  static List<MedidaDef> camposCon(String genero, Iterable<String> claves) => [
+        ...campos(genero),
+        for (final c in personales(claves)) _personal(c),
+      ];
+
+  /// Secciones del catálogo de [genero] más la sección "Mis medidas" con
+  /// las personalizadas que hay en [claves] (si hay alguna).
+  static List<SeccionMedidas> seccionesCon(String genero, Iterable<String> claves) {
+    final propias = personales(claves);
+    return [
+      ...secciones(genero),
+      if (propias.isNotEmpty)
+        SeccionMedidas(tituloPersonales, Icons.edit_note_rounded, [for (final c in propias) _personal(c)]),
+    ];
+  }
+
   /// Nombre visible de una clave de medida (de cualquiera de los dos catálogos)
   static String? etiqueta(String clave) {
+    if (esPersonal(clave)) return clave.substring(prefijoPersonal.length);
     for (final m in [...campos(dama), ...campos(caballero)]) {
       if (m.clave == clave) return m.etiqueta;
     }
@@ -316,6 +384,9 @@ class MeasuresCatalog {
     'largo_camisa': (50, 110),
     'largo_saco': (50, 120),
     'largo_chaleco': (35, 90),
+    'escote': (3, 40),
+    'largo_manga_corta': (8, 45),
+    'largo_manga_3_4': (25, 70),
     'largo_blusa': (35, 100),
     'largo_falda': (25, 130),
     'largo_vestido': (50, 170),
@@ -328,7 +399,7 @@ class MeasuresCatalog {
   /// Medidas registradas de una ficha en el orden del catálogo, con su etiqueta
   static Map<String, String> valores(Map<String, dynamic> datos) {
     final resultado = <String, String>{};
-    for (final m in campos(generoDe(datos))) {
+    for (final m in camposCon(generoDe(datos), datos.keys)) {
       final v = datos[m.clave]?.toString().trim() ?? '';
       if (v.isNotEmpty) resultado[m.etiqueta] = '$v ${m.unidad}';
     }

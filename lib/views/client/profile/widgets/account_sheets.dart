@@ -4,7 +4,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/app_colors.dart';
 import '../../../../core/app_error.dart';
-import '../../../../core/catalogo_medidas.dart';
 import 'profile_ui.dart';
 
 /// Hojas de cuenta del perfil: datos personales, contraseña y centro de ayuda.
@@ -317,14 +316,6 @@ class AccountSheets {
               ProfileUI.aviso(sheetContext, 'Correo copiado');
             },
           ),
-          const SizedBox(height: 10),
-          _opcionAyuda(
-            Icons.menu_book_outlined,
-            'Guía para tomar medidas',
-            'Cómo medirte en casa con una cinta métrica',
-            color: AppColors.goldDark,
-            onTap: () => guiaMedidas(sheetContext),
-          ),
           const SizedBox(height: 20),
           const Text(
             'Preguntas frecuentes',
@@ -416,76 +407,6 @@ class AccountSheets {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  /// Guía con la forma de tomar cada medida del catálogo
-  static Future<void> guiaMedidas(BuildContext context) {
-    var genero = MeasuresCatalog.dama;
-    return ProfileUI.showSheet(
-      context,
-      titulo: 'Cómo tomar tus medidas',
-      subtitulo: 'Usa cinta métrica flexible, sin apretar, sobre ropa ligera.',
-      builder: (sheetContext, setSheet) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ProfileUI.segmento<String>(
-            opciones: const [
-              (MeasuresCatalog.dama, 'Dama', Icons.woman),
-              (MeasuresCatalog.caballero, 'Caballero', Icons.man),
-            ],
-            valor: genero,
-            onChanged: (g) => setSheet(() => genero = g),
-          ),
-          ...MeasuresCatalog.secciones(genero).map(
-            (s) => Padding(
-              padding: const EdgeInsets.only(top: 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(s.icono, size: 18, color: AppColors.primaryGreen),
-                      const SizedBox(width: 8),
-                      Text(
-                        s.titulo,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textDark,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  ...s.medidas.map(
-                    (m) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '${m.etiqueta}: ',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textDark,
-                              ),
-                            ),
-                            TextSpan(
-                              text: m.ayuda,
-                              style: const TextStyle(color: AppColors.textGrey),
-                            ),
-                          ],
-                        ),
-                        style: const TextStyle(fontSize: 13, height: 1.4),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -81,9 +81,10 @@ class FichaMedidas {
 
   bool get esDama => genero == MeasuresCatalog.dama;
 
-  /// Medidas registradas que pertenecen al catálogo de su género.
+  /// Medidas registradas del catálogo de su género más las que creó el
+  /// cliente.
   int get registradas =>
-      MeasuresCatalog.campos(genero).where((m) => datos.containsKey(m.clave)).length;
+      MeasuresCatalog.camposCon(genero, datos.keys).where((m) => datos.containsKey(m.clave)).length;
 
-  int get total => MeasuresCatalog.campos(genero).length;
+  int get total => MeasuresCatalog.camposCon(genero, datos.keys).length;
 }

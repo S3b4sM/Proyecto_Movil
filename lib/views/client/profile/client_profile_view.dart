@@ -566,13 +566,6 @@ class _ClientProfileViewState extends State<ClientProfileView> {
                     ),
                   ),
                   _itemMenu(
-                    icono: Icons.menu_book_outlined,
-                    titulo: 'Guía de medidas',
-                    detalle: 'Cómo medirte en casa',
-                    color: AppColors.goldDark,
-                    onTap: () => AccountSheets.guiaMedidas(context),
-                  ),
-                  _itemMenu(
                     icono: Icons.support_agent_outlined,
                     titulo: 'Centro de ayuda',
                     detalle: 'Preguntas frecuentes y contacto',

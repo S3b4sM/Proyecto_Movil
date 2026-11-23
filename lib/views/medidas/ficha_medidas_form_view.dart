@@ -7,6 +7,7 @@ import '../../core/medicion_corporal.dart';
 import '../../models/ficha_medidas.dart';
 import '../../shared/widgets/formulario_widgets.dart';
 import 'camara/medicion_camara.dart';
+import 'elegir_prenda_view.dart';
 import 'widgets/figura_medidas.dart';
 import 'widgets/panel_figura.dart';
 
@@ -70,6 +71,202 @@ class _FichaMedidasFormViewState extends State<FichaMedidasFormView> {
 
   bool get _editando => widget.existente != null;
 
+  /// Medidas de la prenda elegida que se escriben a mano (largos a gusto
+  /// del cliente). Se muestran en un aviso hasta que se llenen.
+  List<String> _porEscribir = [];
+
+  List<String> get _porEscribirPendientes =>
+      [for (final c in _porEscribir) if ((_campos[c]?.text.trim() ?? '').isEmpty) c];
+
+  /// Medidas que tiene esta ficha; null = todas las del catálogo. El
+  /// cliente puede quitar las que no necesita o agregar otras.
+  Set<String>? _medidasFicha;
+
+  /// Claves de la ficha para el género actual, en el orden del catálogo.
+  List<String> get _clavesFicha => [
+        for (final m in MeasuresCatalog.campos(_genero))
+          if (_medidasFicha == null || _medidasFicha!.contains(m.clave)) m.clave,
+        ..._personales,
+      ];
+
+  /// Medidas creadas por el cliente (con el nombre que quiso).
+  List<String> get _personales => MeasuresCatalog.personales(_campos.keys);
+
+  /// Secciones del catálogo con solo las medidas de la ficha.
+  List<SeccionMedidas> get _seccionesFicha {
+    final claves = _clavesFicha.toSet();
+    return [
+      for (final s in MeasuresCatalog.secciones(_genero))
+        if (s.medidas.any((m) => claves.contains(m.clave)))
+          SeccionMedidas(s.titulo, s.icono, [
+            for (final m in s.medidas)
+              if (claves.contains(m.clave)) m,
+          ]),
+      // La sección "Mis medidas" con las personalizadas
+      ...MeasuresCatalog.seccionesCon(_genero, _personales).skip(MeasuresCatalog.secciones(_genero).length),
+    ];
+  }
+
+  /// Crea el campo de una medida; si cambia el valor que puso la cámara,
+  /// deja de contar como medida de cámara.
+  TextEditingController _crearCampo(String clave, String texto) {
+    final campo = TextEditingController(text: texto);
+    return campo
+      ..addListener(() {
+        _marcarCambio();
+        if (_camara.containsKey(clave) && campo.text.trim() != _valoresCamara[clave]) {
+          _camara.remove(clave);
+        }
+      });
+  }
+
+  /// El cliente crea una medida nueva: le da un nombre y escribe el valor.
+  Future<void> _crearMedida() async {
+    final existentes = {
+      for (final m in MeasuresCatalog.camposCon(_genero, _personales)) m.etiqueta.toLowerCase(),
+    };
+    final resultado = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => _DialogoMedidaNueva(nombresUsados: existentes),
+    );
+    if (resultado == null || !mounted) return;
+    final (nombre, valor) = resultado;
+    final clave = MeasuresCatalog.clavePersonal(nombre);
+    setState(() {
+      _campos[clave] = _crearCampo(clave, valor);
+      _cambios = true;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('Se agregó "${MeasuresCatalog.etiqueta(clave)}". Recuerda guardar la ficha.'),
+      backgroundColor: AppColors.verde,
+    ));
+  }
+
+  /// Quita una medida de la ficha. Si ya tenía valor, se pide confirmación
+  /// porque ese valor no se guardará.
+  Future<void> _quitarMedida(String clave) async {
+    final etiqueta = MeasuresCatalog.etiqueta(clave) ?? clave;
+    if (_campos[clave]!.text.trim().isNotEmpty) {
+      final confirmar = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Quitar $etiqueta'),
+          content: const Text('Se borrará el valor que tenía. Puedes volver a agregarla cuando quieras.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: TextButton.styleFrom(foregroundColor: AppColors.error),
+              child: const Text('Quitar'),
+            ),
+          ],
+        ),
+      );
+      if (confirmar != true || !mounted) return;
+    }
+    setState(() {
+      _medidasFicha = {..._clavesFicha}..remove(clave);
+      if (MeasuresCatalog.esPersonal(clave)) {
+        _campos.remove(clave)?.dispose();
+      } else {
+        _campos[clave]!.clear();
+      }
+      _camara.remove(clave);
+      _porEscribir.remove(clave);
+      _cambios = true;
+    });
+  }
+
+  /// Agrega a la ficha otra medida del catálogo y abre la hoja para
+  /// escribirla (o medirla con la cámara).
+  Future<void> _agregarMedida() async {
+    final enFicha = _clavesFicha.toSet();
+    final disponibles = [
+      for (final m in MeasuresCatalog.campos(_genero))
+        if (!enFicha.contains(m.clave)) m,
+    ];
+    const crear = '__crear__';
+    final clave = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.6,
+        maxChildSize: 0.9,
+        builder: (ctx, scroll) => ListView(
+          controller: scroll,
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 24),
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 4, 12, 8),
+              child: Text(
+                'Agregar una medida',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textoOscuro),
+              ),
+            ),
+            ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: AppColors.verde,
+                child: Icon(Icons.add_rounded, color: Colors.white),
+              ),
+              title: const Text('Crear una medida nueva', style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const Text('Ponle el nombre que quieras y escribe el valor.'),
+              onTap: () => Navigator.pop(ctx, crear),
+            ),
+            if (disponibles.isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Text('O elige una del catálogo', style: TextStyle(color: AppColors.textoGris)),
+              ),
+            for (final m in disponibles)
+              ListTile(
+                leading: const Icon(Icons.straighten_rounded, color: AppColors.verde),
+                title: Text(m.etiqueta, style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(m.ayuda, maxLines: 2, overflow: TextOverflow.ellipsis),
+                onTap: () => Navigator.pop(ctx, m.clave),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (clave == null || !mounted) return;
+    if (clave == crear) return _crearMedida();
+    setState(() {
+      _medidasFicha = {...enFicha, clave};
+      _cambios = true;
+    });
+    await _editarMedida(clave);
+  }
+
+  /// Botón "Medirme con la cámara": primero se elige la prenda y sus
+  /// medidas; la cámara toma solo las que puede y el resto queda para
+  /// escribirlas a mano.
+  Future<void> _elegirPrendaYMedir() async {
+    final seleccion = await elegirPrenda(context, genero: _genero);
+    if (seleccion == null || !mounted) return;
+    final prenda = seleccion.prenda;
+    setState(() {
+      // La ficha queda con las medidas de la prenda (más las que ya tenían
+      // valor, para no esconder nada escrito)
+      _medidasFicha = prenda == null
+          ? null
+          : {
+              ...seleccion.claves,
+              for (final m in MeasuresCatalog.campos(_genero))
+                if (_campos[m.clave]!.text.trim().isNotEmpty) m.clave,
+            };
+      _porEscribir = prenda == null ? [] : seleccion.aMano;
+      // Ficha nueva con el nombre por defecto: se nombra por la prenda
+      final porDefecto = {'Mis medidas', 'Medidas del taller'};
+      if (!_editando && prenda != null && porDefecto.contains(_nombreCtrl.text.trim())) {
+        _nombreCtrl.text = 'Medidas para ${prenda.nombre.toLowerCase()}';
+      }
+    });
+    if (seleccion.conCamara.isNotEmpty) await _medirConCamara(seleccion.conCamara);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -94,8 +291,19 @@ class _FichaMedidasFormViewState extends State<FichaMedidasFormView> {
           });
       });
     }
+    for (final clave in MeasuresCatalog.personales(f?.datos.keys ?? const <String>[])) {
+      _campos[clave] = _crearCampo(clave, f!.datos[clave]!);
+    }
     _nombreCtrl.addListener(_marcarCambio);
     _notasCtrl.addListener(_marcarCambio);
+
+    // Ficha guardada: muestra sus medidas (las que tienen valor) y las que
+    // pidió el taller; las demás se pueden agregar. Ficha nueva: todas.
+    final conValor = {
+      for (final MapEntry(:key, :value) in f?.datos.entries ?? const <MapEntry<String, String>>[])
+        if (value.trim().isNotEmpty) key,
+    };
+    if (conValor.isNotEmpty) _medidasFicha = {...conValor, ...widget.pedidas};
   }
 
   /// Género del catálogo que tiene las medidas que pidió el taller.
@@ -131,7 +339,7 @@ class _FichaMedidasFormViewState extends State<FichaMedidasFormView> {
 
   /// Hoja para escribir una medida (o medirla con la cámara).
   Future<void> _editarMedida(String clave) async {
-    final medida = MeasuresCatalog.campos(_genero).firstWhere((m) => m.clave == clave);
+    final medida = MeasuresCatalog.definicion(clave)!;
     final formulario = GlobalKey<FormState>();
     final usarCamara = await showModalBottomSheet<bool>(
       context: context,
@@ -164,10 +372,13 @@ class _FichaMedidasFormViewState extends State<FichaMedidasFormView> {
                   style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textoOscuro),
                 ),
                 const SizedBox(height: 12),
-                SizedBox(
-                  height: 190,
-                  child: AnimacionMedida(genero: _genero, clave: clave),
-                ),
+                if (AnimacionMedida.tiene(clave))
+                  SizedBox(
+                    height: 190,
+                    child: AnimacionMedida(genero: _genero, clave: clave),
+                  )
+                else
+                  Text(medida.ayuda, style: const TextStyle(color: AppColors.textoGris)),
                 const SizedBox(height: 16),
                 _CampoMedida(
                   clave: clave,
@@ -276,9 +487,7 @@ class _FichaMedidasFormViewState extends State<FichaMedidasFormView> {
     if (!_cambios) setState(() => _cambios = true);
   }
 
-  int get _llenas => MeasuresCatalog.campos(_genero)
-      .where((m) => _campos[m.clave]!.text.trim().isNotEmpty)
-      .length;
+  int get _llenas => _clavesFicha.where((c) => _campos[c]!.text.trim().isNotEmpty).length;
 
   Future<void> _guardar() async {
     if (!_formKey.currentState!.validate()) {
@@ -291,6 +500,7 @@ class _FichaMedidasFormViewState extends State<FichaMedidasFormView> {
     final datos = {
       for (final m in MeasuresCatalog.campos(_genero))
         m.clave: _campos[m.clave]!.text,
+      for (final clave in _personales) clave: _campos[clave]!.text,
     };
     final error = await widget.controller.guardar(
       existente: widget.existente,
@@ -338,7 +548,7 @@ class _FichaMedidasFormViewState extends State<FichaMedidasFormView> {
 
   @override
   Widget build(BuildContext context) {
-    final total = MeasuresCatalog.campos(_genero).length;
+    final total = _clavesFicha.length;
 
     return PopScope(
       canPop: !_cambios,
@@ -394,6 +604,10 @@ class _FichaMedidasFormViewState extends State<FichaMedidasFormView> {
                           : null,
                     ),
                   ],
+                  if (_porEscribirPendientes.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    _AvisoPorEscribir(claves: _porEscribirPendientes, onEditar: _editarMedida),
+                  ],
                   const SizedBox(height: 16),
                   _Progreso(
                     llenas: _llenas,
@@ -422,11 +636,14 @@ class _FichaMedidasFormViewState extends State<FichaMedidasFormView> {
                       camara: _camara.keys.toSet(),
                       pedidas: widget.pedidas,
                       onEditar: _editarMedida,
-                      onCamara: _medirConCamara,
+                      onCamara: (_) => _elegirPrendaYMedir(),
+                      secciones: _seccionesFicha,
+                      onQuitar: _quitarMedida,
+                      onAgregar: _agregarMedida,
                     ),
                     const SizedBox(height: 8),
-                  ] else
-                    for (final seccion in MeasuresCatalog.secciones(_genero)) ...[
+                  ] else ...[
+                    for (final seccion in _seccionesFicha) ...[
                       _Seccion(
                         seccion: seccion,
                         campos: _campos,
@@ -436,15 +653,26 @@ class _FichaMedidasFormViewState extends State<FichaMedidasFormView> {
                       ),
                       const SizedBox(height: 12),
                     ],
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _agregarMedida,
+                        style: TextButton.styleFrom(foregroundColor: AppColors.verde),
+                        icon: const Icon(Icons.add_circle_outline_rounded),
+                        label: const Text('Agregar otra medida', style: TextStyle(fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   // Los campos de la vista de lista validan también en la
                   // figura: se mantienen en el árbol sin mostrarse
                   if (_verFigura)
                     Offstage(
                       child: Column(
                         children: [
-                          for (final m in MeasuresCatalog.campos(_genero))
+                          for (final clave in _clavesFicha)
                             _CampoMedida(
-                              clave: m.clave,
+                              clave: clave,
                               campos: _campos,
                               onCambio: () {},
                             ),
@@ -772,6 +1000,63 @@ class _CampoMedida extends StatelessWidget {
 }
 
 /// Las medidas que pidió el taller por el chat.
+/// Medidas de la prenda que se escriben a mano (largos a gusto del
+/// cliente). Tocar una abre la hoja para escribirla.
+class _AvisoPorEscribir extends StatelessWidget {
+  final List<String> claves;
+  final ValueChanged<String> onEditar;
+
+  const _AvisoPorEscribir({required this.claves, required this.onEditar});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.warningLight,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.edit_rounded, size: 18, color: AppColors.warning),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Escribe a mano los largos que quieras',
+                  style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.warning),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Dependen de tu gusto, no de tu cuerpo: la cámara no los toma.',
+            style: TextStyle(fontSize: 12.5, color: AppColors.textoOscuro),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final c in claves)
+                ActionChip(
+                  avatar: const Icon(Icons.add_rounded, size: 18, color: AppColors.warning),
+                  label: Text(MeasuresCatalog.etiqueta(c) ?? c),
+                  backgroundColor: Colors.white,
+                  side: const BorderSide(color: AppColors.warning),
+                  onPressed: () => onEditar(c),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _AvisoPedidas extends StatelessWidget {
   final List<String> pedidas;
   final VoidCallback? onCamara;
@@ -815,6 +1100,91 @@ class _AvisoPedidas extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Nombre y valor de una medida nueva creada por el cliente.
+class _DialogoMedidaNueva extends StatefulWidget {
+  /// Nombres en minúscula que ya existen en la ficha (no se repiten).
+  final Set<String> nombresUsados;
+
+  const _DialogoMedidaNueva({required this.nombresUsados});
+
+  @override
+  State<_DialogoMedidaNueva> createState() => _DialogoMedidaNuevaState();
+}
+
+class _DialogoMedidaNuevaState extends State<_DialogoMedidaNueva> {
+  final _formulario = GlobalKey<FormState>();
+  final _nombre = TextEditingController();
+  final _valor = TextEditingController();
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    _valor.dispose();
+    super.dispose();
+  }
+
+  void _aceptar() {
+    if (!_formulario.currentState!.validate()) return;
+    final valor = _valor.text.trim().replaceAll(',', '.');
+    Navigator.pop(context, (_nombre.text.trim().replaceAll(RegExp(r'\s+'), ' '), valor));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Nueva medida'),
+      content: Form(
+        key: _formulario,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _nombre,
+              autofocus: true,
+              textCapitalization: TextCapitalization.sentences,
+              maxLength: 40,
+              decoration: const InputDecoration(
+                labelText: 'Nombre de la medida',
+                hintText: 'Ej: Largo de capa',
+              ),
+              validator: (v) {
+                final nombre = v?.trim() ?? '';
+                if (nombre.length < 2) return 'Escribe el nombre de la medida';
+                if (widget.nombresUsados.contains(nombre.toLowerCase())) {
+                  return 'Ya hay una medida con ese nombre';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _valor,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+              decoration: const InputDecoration(labelText: 'Medida', suffixText: 'cm'),
+              onFieldSubmitted: (_) => _aceptar(),
+              validator: (v) {
+                final n = double.tryParse(v?.trim().replaceAll(',', '.') ?? '');
+                if (n == null) return 'Escribe la medida en centímetros';
+                if (n < 1 || n > 260) return 'Entre 1 y 260 cm';
+                return null;
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        FilledButton(
+          onPressed: _aceptar,
+          style: FilledButton.styleFrom(backgroundColor: AppColors.verde),
+          child: const Text('Agregar'),
+        ),
+      ],
     );
   }
 }

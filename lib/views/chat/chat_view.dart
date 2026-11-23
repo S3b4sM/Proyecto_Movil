@@ -1023,7 +1023,7 @@ void _verMedidasEnviadas(BuildContext context, MedidasEnviadas medidas, {String?
             '${medidas.nombre} · ${medidas.genero == MeasuresCatalog.caballero ? 'Caballero' : 'Dama'}',
             style: const TextStyle(color: AppColors.textoGris),
           ),
-          for (final seccion in MeasuresCatalog.secciones(medidas.genero))
+          for (final seccion in MeasuresCatalog.seccionesCon(medidas.genero, medidas.datos.keys))
             if (seccion.medidas.any((m) => medidas.datos.containsKey(m.clave))) ...[
               const SizedBox(height: 16),
               Text(

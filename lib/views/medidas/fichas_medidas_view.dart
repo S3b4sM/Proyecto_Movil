@@ -6,6 +6,7 @@ import '../../core/formatos.dart';
 import '../../core/talla_sugerida.dart';
 import '../../models/ficha_medidas.dart';
 import '../../models/historial_medida.dart';
+import 'compartir_ficha.dart';
 import 'ficha_medidas_form_view.dart';
 
 /// Página "Mis medidas" (o las medidas de un cliente): lista de fichas
@@ -305,9 +306,10 @@ class _FichaCardState extends State<_FichaCard> {
   @override
   Widget build(BuildContext context) {
     final ficha = widget.ficha;
-    // Medidas registradas en el orden del catálogo
+    // Medidas registradas en el orden del catálogo (las creadas por el
+    // cliente, al final)
     final valores = [
-      for (final m in MeasuresCatalog.campos(ficha.genero))
+      for (final m in MeasuresCatalog.camposCon(ficha.genero, ficha.datos.keys))
         if (ficha.datos.containsKey(m.clave))
           (m.etiqueta, '${ficha.datos[m.clave]!} ${m.unidad}', ficha.camara.containsKey(m.clave)),
     ];
@@ -372,9 +374,15 @@ class _FichaCardState extends State<_FichaCard> {
                     ),
                   ),
                   PopupMenuButton<String>(
-                    onSelected: (v) => v == 'editar' ? _editar() : _eliminar(),
+                    onSelected: (v) => switch (v) {
+                      'editar' => _editar(),
+                      'compartir' => compartirFichaConTaller(context, ficha),
+                      _ => _eliminar(),
+                    },
                     itemBuilder: (_) => [
                       const PopupMenuItem(value: 'editar', child: Text('Editar medidas')),
+                      if (_puedeCompartir)
+                        const PopupMenuItem(value: 'compartir', child: Text('Compartir con mi taller')),
                       if (widget.controller.puedeEliminar(ficha))
                         const PopupMenuItem(
                           value: 'eliminar',
@@ -505,12 +513,30 @@ class _FichaCardState extends State<_FichaCard> {
                   ),
                 ],
               ),
+              if (_puedeCompartir) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => compartirFichaConTaller(context, ficha),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.verde,
+                    side: const BorderSide(color: AppColors.verde),
+                    minimumSize: const Size.fromHeight(44),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  icon: const Icon(Icons.send_rounded, size: 18),
+                  label: const Text('Compartir con mi taller', style: TextStyle(fontWeight: FontWeight.w600)),
+                ),
+              ],
             ],
           ),
         ),
       ),
     );
   }
+
+  /// Solo el cliente comparte sus fichas (el taller ya las ve), y solo si
+  /// tienen medidas.
+  bool get _puedeCompartir => !widget.controller.esVistaTaller && widget.ficha.datos.isNotEmpty;
 }
 
 class _Valor extends StatelessWidget {
@@ -652,7 +678,7 @@ void _verHistorial(BuildContext context, FichaMedidas ficha, List<RegistroMedida
     porClave.putIfAbsent(r.clave, () => []).add(r);
   }
   final claves = [
-    for (final m in MeasuresCatalog.campos(ficha.genero))
+    for (final m in MeasuresCatalog.camposCon(ficha.genero, {...ficha.datos.keys, ...porClave.keys}))
       if ((porClave[m.clave]?.length ?? 0) > 1) m.clave,
   ];
 

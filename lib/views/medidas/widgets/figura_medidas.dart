@@ -244,6 +244,16 @@ class _Cuerpo {
       'largo_pantalon': _Guia.largo([p(-h - 4, 150), p(-h - 3, 220), p(-24, 300), p(-14, 428)]),
       'sisa': _Guia.contorno(p(hs - 5, 84), 7, 13),
       'largo_manga': _Guia.largo([for (final o in brazoDer.take(3)) o + fuera]),
+      'largo_manga_corta': _Guia.largo([
+        brazoDer[0] + fuera,
+        Offset.lerp(brazoDer[0], brazoDer[1], 0.5)! + fuera,
+      ]),
+      'largo_manga_3_4': _Guia.largo([
+        brazoDer[0] + fuera,
+        brazoDer[1] + fuera,
+        Offset.lerp(brazoDer[1], brazoDer[2], 0.35)! + fuera,
+      ]),
+      'escote': _Guia.largo([p(0, 58), p(0, 92)]),
       'contorno_brazo': _Guia.contorno(Offset.lerp(brazoDer[0], brazoDer[1], 0.42)!, 9),
       'puno': _Guia.contorno(brazoDer[2], 6, 3),
       'largo_camisa': _Guia.largo([p(-7, 60), p(-7, 232)]),
