@@ -1,0 +1,16 @@
+# Firma de release de Modistapp
+#
+# Copia este archivo como android/key.properties (NO se sube a Git) con los
+# datos del keystore de release. Si no existe, el APK de release se firma
+# con la llave de depuración de cada computador.
+#
+# El keystore se crea una sola vez y se guarda en un lugar seguro: si se
+# pierde, las versiones nuevas no se podrán instalar encima de las
+# anteriores. Para crearlo (desde la carpeta android/):
+#   keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+#
+# storeFile es relativo a android/app/
+storeFile=../upload-keystore.jks
+storePassword=tu_contraseña_del_keystore
+keyAlias=upload
+keyPassword=tu_contraseña_de_la_llave

@@ -248,18 +248,25 @@ class _ChatViewState extends State<ChatView> {
     }
   }
 
-  void _verFoto(Mensaje m, List<Mensaje> mensajes) {
-    final fotos = [
+  Future<void> _verFoto(Mensaje m, List<Mensaje> mensajes) async {
+    final originales = [
       for (final x in mensajes)
         if (x.imagenUrl != null) x.imagenUrl!,
     ];
-    abrirVisorFotos(context, fotos, fotos.indexOf(m.imagenUrl!), onDescargar: _descargar);
+    try {
+      // Fotos privadas: el visor recibe enlaces firmados y temporales
+      final fotos = await Future.wait(originales.map(_chatService.urlFotoVisible));
+      if (!mounted) return;
+      abrirVisorFotos(context, fotos, originales.indexOf(m.imagenUrl!), onDescargar: _descargar);
+    } catch (e) {
+      if (mounted) _aviso('No se pudo abrir la foto: ${mensajeDeError(e)}');
+    }
   }
 
   Future<void> _descargar(String url) async {
     _aviso('Descargando imagen…');
     try {
-      final resultado = await descargarImagen(url);
+      final resultado = await descargarImagen(await _chatService.urlFotoVisible(url));
       if (mounted) _aviso(resultado);
     } catch (e) {
       if (!mounted) return;
@@ -690,6 +697,60 @@ class _SeparadorDia extends StatelessWidget {
   }
 }
 
+/// Foto de un mensaje. El bucket chat_fotos es privado: se muestra con un
+/// enlace firmado y temporal que pide ChatService.
+class _FotoChat extends StatefulWidget {
+  final String imagenUrl;
+
+  const _FotoChat({required this.imagenUrl});
+
+  @override
+  State<_FotoChat> createState() => _FotoChatState();
+}
+
+class _FotoChatState extends State<_FotoChat> {
+  late Future<String> _url = ChatService().urlFotoVisible(widget.imagenUrl);
+
+  @override
+  void didUpdateWidget(_FotoChat anterior) {
+    super.didUpdateWidget(anterior);
+    if (anterior.imagenUrl != widget.imagenUrl) {
+      _url = ChatService().urlFotoVisible(widget.imagenUrl);
+    }
+  }
+
+  static Widget _cargando() => const SizedBox(
+        width: 240,
+        height: 180,
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+
+  static Widget _error() => Container(
+        width: 240,
+        height: 120,
+        color: AppColors.mutedBg,
+        child: const Icon(Icons.broken_image_outlined, color: AppColors.textoGris),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<String>(
+      future: _url,
+      builder: (context, firmada) {
+        if (firmada.hasError) return _error();
+        if (!firmada.hasData) return _cargando();
+        return Image.network(
+          firmada.data!,
+          width: 240,
+          fit: BoxFit.cover,
+          loadingBuilder: (context, child, progreso) => progreso == null ? child : _cargando(),
+          errorBuilder: (_, _, _) => _error(),
+        );
+      },
+    );
+  }
+}
+
 class _Burbuja extends StatelessWidget {
   final Mensaje mensaje;
   final bool esMio;
@@ -768,24 +829,7 @@ class _Burbuja extends StatelessWidget {
                         onTap: onVerFoto,
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(14),
-                          child: Image.network(
-                            mensaje.imagenUrl!,
-                            width: 240,
-                            fit: BoxFit.cover,
-                            loadingBuilder: (context, child, progreso) => progreso == null
-                                ? child
-                                : const SizedBox(
-                                    width: 240,
-                                    height: 180,
-                                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                                  ),
-                            errorBuilder: (_, _, _) => Container(
-                              width: 240,
-                              height: 120,
-                              color: AppColors.mutedBg,
-                              child: const Icon(Icons.broken_image_outlined, color: AppColors.textoGris),
-                            ),
-                          ),
+                          child: _FotoChat(imagenUrl: mensaje.imagenUrl!),
                         ),
                       ),
                     if (texto.isNotEmpty)

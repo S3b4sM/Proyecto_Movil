@@ -162,6 +162,38 @@ class ChatService {
     }
   }
 
+  // ==========================================
+  // FOTOS PRIVADAS DEL CHAT
+  // ==========================================
+
+  /// Cuánto dura un enlace firmado de una foto del chat.
+  static const Duration duracionFotoFirmada = Duration(hours: 1);
+
+  // Caché compartida: original -> (URL firmada, vence). Evita pedir una
+  // firma nueva cada vez que la lista de mensajes se redibuja.
+  static final Map<String, (String, DateTime)> _firmas = {};
+
+  /// El bucket chat_fotos es privado: la URL guardada en el mensaje ya no
+  /// abre la foto. Devuelve un enlace firmado y temporal, que Storage solo
+  /// entrega a los participantes de la conversación (política RLS).
+  /// URLs de otros buckets se devuelven sin cambios.
+  Future<String> urlFotoVisible(String imagenUrl) async {
+    final ruta = rutaEnBucket(imagenUrl, 'chat_fotos');
+    if (ruta == null) return imagenUrl;
+
+    final guardada = _firmas[imagenUrl];
+    // Margen de 5 minutos para no mostrar un enlace a punto de vencer
+    if (guardada != null &&
+        guardada.$2.isAfter(DateTime.now().add(const Duration(minutes: 5)))) {
+      return guardada.$1;
+    }
+    final firmada = await _supabase.storage
+        .from('chat_fotos')
+        .createSignedUrl(ruta, duracionFotoFirmada.inSeconds);
+    _firmas[imagenUrl] = (firmada, DateTime.now().add(duracionFotoFirmada));
+    return firmada;
+  }
+
   Future<void> marcarLeida(String conversacionId) async {
     await _supabase.rpc('marcar_conversacion_leida', params: {
       'p_conversacion_id': conversacionId,
