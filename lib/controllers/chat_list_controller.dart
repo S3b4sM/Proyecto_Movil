@@ -35,20 +35,30 @@ class ChatListController extends ChangeNotifier {
   StreamSubscription<List<Conversacion>>? _suscripcion;
   bool _disposed = false;
 
-  bool get puedeEliminar => rol == AppRole.admin || rol == AppRole.receptionist;
+  /// Cualquier miembro del taller (admin, sastre o recepción) puede quitar
+  /// un chat de la lista del taller; el cliente conserva su historial.
+  bool get puedeEliminar => true;
 
   List<Cliente> get clientes =>
       _clientes.values.toList()..sort((a, b) => a.nombreCompleto.compareTo(b.nombreCompleto));
 
   Cliente? clienteDe(Conversacion c) => _clientes[c.clienteId];
 
+  /// Conversaciones que el taller no eliminó de su lista (o que
+  /// reaparecieron con un mensaje nuevo).
+  List<Conversacion> get _activas =>
+      conversaciones.where((c) => c.visiblePara(soyTaller: true)).toList();
+
+  /// ¿Hay algún chat en la lista del taller?
+  bool get hayChats => _activas.isNotEmpty;
+
   int get totalNoLeidos =>
-      conversaciones.fold(0, (suma, c) => suma + c.noLeidosTaller);
+      _activas.fold(0, (suma, c) => suma + c.noLeidosTaller);
 
   /// Conversaciones filtradas por nombre, la de actividad más reciente
   /// primero.
   List<Conversacion> get visibles {
-    final lista = conversaciones
+    final lista = _activas
         .where((c) => coincideBusqueda(busqueda, [clienteDe(c)?.nombreCompleto]))
         .toList()
       ..sort((a, b) => b.actividad.compareTo(a.actividad));
@@ -114,7 +124,8 @@ class ChatListController extends ChangeNotifier {
 
   Future<String?> eliminar(Conversacion conversacion) async {
     try {
-      await _chatService.eliminarConversacion(conversacion.id);
+      await _chatService.eliminarConversacionParaMi(conversacion.id);
+      // Se oculta ya; la marca real llega después por tiempo real
       conversaciones =
           conversaciones.where((c) => c.id != conversacion.id).toList();
       _notificar();

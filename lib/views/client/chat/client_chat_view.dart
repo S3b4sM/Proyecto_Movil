@@ -7,6 +7,7 @@ import '../../../core/formatos.dart';
 import '../../../models/cliente.dart';
 import '../../../models/conversacion.dart';
 import '../../chat/chat_view.dart';
+import '../../chat/eliminar_chat.dart';
 
 /// Vista de Mensajes del Cliente: conversaciones con los talleres que lo
 /// atienden.
@@ -35,6 +36,19 @@ class _ClientChatViewState extends State<ClientChatView> {
               ? _controller.nombreTaller(conversacion).substring(0, 1).toUpperCase() 
               : 'T',
         ),
+      ),
+    );
+  }
+
+  Future<void> _eliminar(Conversacion conversacion) async {
+    final nombre = _controller.nombreTaller(conversacion);
+    if (!await confirmarEliminarChat(context, conQuien: nombre)) return;
+    final error = await _controller.eliminar(conversacion);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error ?? 'Chat eliminado'),
+        backgroundColor: error == null ? AppColors.verde : AppColors.error,
       ),
     );
   }
@@ -177,7 +191,7 @@ class _ClientChatViewState extends State<ClientChatView> {
             'desde aquí.',
       );
     }
-    if (_controller.conversaciones.isEmpty) {
+    if (!_controller.hayChats) {
       return _Vacio(
         icono: Icons.forum_outlined,
         texto: 'No tienes conversaciones todavía.\n'
@@ -221,14 +235,23 @@ class _ClientChatViewState extends State<ClientChatView> {
                 )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                  itemCount: visibles.length,
+                  itemCount: visibles.length + 1,
                   separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (context, i) => _ConversacionTile(
-                    conversacion: visibles[i],
-                    nombreTaller: _controller.nombreTaller(visibles[i]),
-                    ahora: ahora,
-                    onTap: () => _abrir(visibles[i]),
-                  ),
+                  itemBuilder: (context, i) {
+                    if (i == 0) return const PistaEliminarChat();
+                    final conversacion = visibles[i - 1];
+                    return _ConversacionTile(
+                      conversacion: conversacion,
+                      nombreTaller: _controller.nombreTaller(conversacion),
+                      ahora: ahora,
+                      onTap: () => _abrir(conversacion),
+                      onLongPress: () => mostrarOpcionesChat(
+                        context,
+                        onAbrir: () => _abrir(conversacion),
+                        onEliminar: () => _eliminar(conversacion),
+                      ),
+                    );
+                  },
                 ),
         ),
       ],
@@ -241,12 +264,14 @@ class _ConversacionTile extends StatelessWidget {
   final String nombreTaller;
   final DateTime ahora;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
 
   const _ConversacionTile({
     required this.conversacion,
     required this.nombreTaller,
     required this.ahora,
     required this.onTap,
+    required this.onLongPress,
   });
 
   static String _iniciales(String nombre) {
@@ -287,6 +312,7 @@ class _ConversacionTile extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
+          onLongPress: onLongPress,
           borderRadius: BorderRadius.circular(18),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),

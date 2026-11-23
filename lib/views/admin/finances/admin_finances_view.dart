@@ -103,6 +103,9 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
     }
   }
 
+  /// Deslizar hacia abajo: vuelve a cargar ingresos y gastos.
+  Future<void> _recargar() => Future.wait([_loadIngresos(), _loadEgresos()]);
+
   Future<void> _loadIngresos() async {
     if (!mounted) return;
     setState(() {
@@ -338,36 +341,6 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
                           color: AppColors.textDark,
                         ),
                       ),
-                      GestureDetector(
-                        onTap: () {
-                          _loadIngresos();
-                          _loadEgresos();
-                        },
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: AppColors.borderColor,
-                              width: 1,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.03),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.refresh,
-                            color: AppColors.primaryGreen,
-                            size: 20,
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -571,21 +544,30 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
       );
     }
     if (items.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+      // Deslizar hacia abajo actualiza también cuando la lista está vacía
+      return RefreshIndicator(
+        color: AppColors.primaryGreen,
+        onRefresh: _recargar,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(top: 60),
           children: [
             Icon(Icons.inbox_outlined, size: 56, color: AppColors.borderColor),
             const SizedBox(height: 12),
             Text(
               emptyText,
+              textAlign: TextAlign.center,
               style: const TextStyle(color: AppColors.textGrey, fontSize: 14),
             ),
           ],
         ),
       );
     }
-    return ListView.separated(
+    return RefreshIndicator(
+      color: AppColors.primaryGreen,
+      onRefresh: _recargar,
+      child: ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
       itemCount: items.length,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -663,6 +645,7 @@ class _AdminFinancesViewState extends State<AdminFinancesView>
           ),
         );
       },
+    ),
     );
   }
 }

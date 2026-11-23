@@ -82,6 +82,12 @@ class _ChatServiceFalso extends ChatService {
 
   @override
   Future<void> eliminarConversacion(String conversacionId) async {}
+
+  final eliminadasParaMi = <String>[];
+
+  @override
+  Future<void> eliminarConversacionParaMi(String conversacionId) async =>
+      eliminadasParaMi.add(conversacionId);
 }
 
 class _ClienteServiceFalso extends ClienteService {
@@ -159,7 +165,60 @@ void main() {
 
       expect(clientes.llamadas, 2);
       expect(c.clienteDe(c.conversaciones.single)?.nombreCompleto, 'Nuevo');
-      expect(c.puedeEliminar, isFalse);
+      // Cualquier miembro del taller puede quitar un chat de su lista
+      expect(c.puedeEliminar, isTrue);
+    });
+
+    test('un chat eliminado para el taller no se ve hasta que llega algo nuevo',
+        () async {
+      final chat = _ChatServiceFalso();
+      final c = ChatListController(
+        tallerId: 't1',
+        rol: AppRole.tailor,
+        chatService: chat,
+        clienteService: _ClienteServiceFalso(),
+      );
+      await c.iniciar();
+      Conversacion borrada({required int horasMensaje}) => Conversacion(
+            id: 'a',
+            tallerId: 't1',
+            clienteId: 'c1',
+            ultimoMensaje: 'hola',
+            ultimoMensajeAt: _hoy.subtract(Duration(hours: horasMensaje)),
+            noLeidosTaller: 4,
+            createdAt: _hoy.subtract(const Duration(days: 3)),
+            borradoTallerAt: _hoy.subtract(const Duration(hours: 2)),
+          );
+
+      // Último mensaje anterior a la eliminación: oculto y sin contar
+      chat.conversaciones.add([borrada(horasMensaje: 3), _conv('b', 'c2')]);
+      await _pausa();
+      expect(c.visibles.map((v) => v.id), ['b']);
+      expect(c.totalNoLeidos, 0);
+      expect(c.hayChats, isTrue);
+
+      // Llega un mensaje después de eliminarlo: reaparece
+      chat.conversaciones.add([borrada(horasMensaje: 1)]);
+      await _pausa();
+      expect(c.visibles.single.id, 'a');
+      expect(c.totalNoLeidos, 4);
+    });
+
+    test('eliminar quita el chat solo para el taller', () async {
+      final chat = _ChatServiceFalso();
+      final c = ChatListController(
+        tallerId: 't1',
+        rol: AppRole.tailor,
+        chatService: chat,
+        clienteService: _ClienteServiceFalso(),
+      );
+      await c.iniciar();
+      chat.conversaciones.add([_conv('a', 'c1'), _conv('b', 'c2')]);
+      await _pausa();
+
+      expect(await c.eliminar(c.visibles.first), isNull);
+      expect(chat.eliminadasParaMi, ['a']);
+      expect(c.visibles.map((v) => v.id), ['b']);
     });
 
     test('abrir con cliente devuelve la conversación', () async {
@@ -209,6 +268,37 @@ void main() {
 
       c.buscar('diamante');
       expect(c.visibles, isEmpty);
+    });
+
+    test('un chat eliminado por el cliente se oculta y se puede volver a abrir',
+        () async {
+      final chat = _ChatServiceFalso();
+      final c = ClientChatListController(
+        chatService: chat,
+        clienteService: _ClienteServiceFalso(),
+      );
+      await c.iniciar();
+      final borrada = Conversacion(
+        id: 'a',
+        tallerId: 'tA',
+        clienteId: 'r1',
+        ultimoMensaje: 'hola',
+        ultimoMensajeAt: _hoy.subtract(const Duration(hours: 3)),
+        noLeidosCliente: 2,
+        createdAt: _hoy.subtract(const Duration(days: 1)),
+        borradoClienteAt: _hoy.subtract(const Duration(hours: 1)),
+      );
+      chat.conversaciones.add([borrada, convCliente('b', 'r2')]);
+      await _pausa();
+
+      expect(c.visibles.map((v) => v.id), ['b']);
+      expect(c.totalNoLeidos, 0);
+      // El taller del chat eliminado vuelve a estar disponible en Nuevo chat
+      expect(c.talleresSinChat.single.tallerNombre, 'Sastrería Elegance');
+
+      expect(await c.eliminar(c.visibles.single), isNull);
+      expect(chat.eliminadasParaMi, ['b']);
+      expect(c.hayChats, isFalse);
     });
 
     test('sin registros no hay nada que escuchar', () async {

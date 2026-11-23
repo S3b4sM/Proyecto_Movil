@@ -143,25 +143,33 @@ class _TailorMainViewState extends State<TailorMainView> {
       TailorChatListView(controller: _chatController), // 4: Chat
     ];
 
-    return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: pages),
-      bottomNavigationBar: ListenableBuilder(
-        listenable: _chatController,
-        builder: (context, _) => BarraInferiorMarca(
-          indice: _currentIndex,
-          onTap: _irA,
-          items: [
-            const ItemBarra(Icons.home_outlined, Icons.home_rounded, 'Inicio'),
-            const ItemBarra(Icons.people_outline_rounded, Icons.people_rounded, 'Clientes'),
-            const ItemBarra(Icons.content_cut_outlined, Icons.content_cut_rounded, 'Pedidos'),
-            const ItemBarra(Icons.calendar_month_outlined, Icons.calendar_month_rounded, 'Agenda'),
-            ItemBarra(
-              Icons.chat_bubble_outline_rounded,
-              Icons.chat_bubble_rounded,
-              'Chat',
-              insignia: _chatController.totalNoLeidos,
-            ),
-          ],
+    // Botón atrás del teléfono: desde otra pestaña vuelve al Inicio; desde
+    // el Inicio sale de la app
+    return PopScope(
+      canPop: _currentIndex == _inicio,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _irA(_inicio);
+      },
+      child: Scaffold(
+        body: IndexedStack(index: _currentIndex, children: pages),
+        bottomNavigationBar: ListenableBuilder(
+          listenable: _chatController,
+          builder: (context, _) => BarraInferiorMarca(
+            indice: _currentIndex,
+            onTap: _irA,
+            items: [
+              const ItemBarra(Icons.home_outlined, Icons.home_rounded, 'Inicio'),
+              const ItemBarra(Icons.people_outline_rounded, Icons.people_rounded, 'Clientes'),
+              const ItemBarra(Icons.content_cut_outlined, Icons.content_cut_rounded, 'Pedidos'),
+              const ItemBarra(Icons.calendar_month_outlined, Icons.calendar_month_rounded, 'Agenda'),
+              ItemBarra(
+                Icons.chat_bubble_outline_rounded,
+                Icons.chat_bubble_rounded,
+                'Chat',
+                insignia: _chatController.totalNoLeidos,
+              ),
+            ],
+          ),
         ),
       ),
     );

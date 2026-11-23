@@ -523,33 +523,6 @@ class _AdminTeamViewState extends State<AdminTeamView> {
                       ),
                     ],
                   ),
-                  GestureDetector(
-                    onTap: _loadMembers,
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppColors.borderColor,
-                          width: 1,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.03),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.refresh,
-                        color: AppColors.primaryGreen,
-                        size: 20,
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),

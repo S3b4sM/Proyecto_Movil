@@ -9,6 +9,12 @@ class Conversacion {
   final int noLeidosCliente;
   final DateTime createdAt;
 
+  /// Momento en que el taller eliminó el chat de su lista (solo para él).
+  final DateTime? borradoTallerAt;
+
+  /// Momento en que el cliente eliminó el chat de su lista (solo para él).
+  final DateTime? borradoClienteAt;
+
   const Conversacion({
     required this.id,
     required this.tallerId,
@@ -18,11 +24,17 @@ class Conversacion {
     this.noLeidosTaller = 0,
     this.noLeidosCliente = 0,
     required this.createdAt,
+    this.borradoTallerAt,
+    this.borradoClienteAt,
   });
 
   /// Creates a [Conversacion] from a Supabase JSON row.
   factory Conversacion.fromJson(Map<String, dynamic> json) {
     final ultimoAt = json['ultimo_mensaje_at'] as String?;
+    DateTime? fecha(String clave) {
+      final valor = json[clave] as String?;
+      return valor == null ? null : DateTime.parse(valor).toLocal();
+    }
     return Conversacion(
       id: json['id'] as String,
       tallerId: json['taller_id'] as String,
@@ -32,6 +44,8 @@ class Conversacion {
       noLeidosTaller: json['no_leidos_taller'] as int? ?? 0,
       noLeidosCliente: json['no_leidos_cliente'] as int? ?? 0,
       createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
+      borradoTallerAt: fecha('borrado_taller_at'),
+      borradoClienteAt: fecha('borrado_cliente_at'),
     );
   }
 
@@ -41,6 +55,26 @@ class Conversacion {
   /// Mensajes sin leer para quien mira: el taller o el cliente.
   int noLeidosPara({required bool soyTaller}) =>
       soyTaller ? noLeidosTaller : noLeidosCliente;
+
+  /// Desde cuándo ve los mensajes quien mira: null si nunca eliminó el
+  /// chat; si lo eliminó, solo ve los mensajes posteriores.
+  DateTime? borradoPara({required bool soyTaller}) =>
+      soyTaller ? borradoTallerAt : borradoClienteAt;
+
+  /// ¿Aparece en la lista de quien mira? Un chat eliminado solo para mí
+  /// vuelve a aparecer cuando llega un mensaje nuevo.
+  bool visiblePara({required bool soyTaller}) {
+    final borrado = borradoPara(soyTaller: soyTaller);
+    if (borrado == null) return true;
+    final ultimo = ultimoMensajeAt;
+    return ultimo != null && ultimo.isAfter(borrado);
+  }
+
+  /// ¿Debe mostrarse este mensaje a quien mira?
+  bool muestraMensaje(Mensaje mensaje, {required bool soyTaller}) {
+    final borrado = borradoPara(soyTaller: soyTaller);
+    return borrado == null || mensaje.createdAt.isAfter(borrado);
+  }
 }
 
 /// Mensaje de una conversación (tabla mensajes).

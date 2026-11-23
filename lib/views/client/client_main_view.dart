@@ -27,7 +27,7 @@ class ClientMainView extends StatefulWidget {
 }
 
 class _ClientMainViewState extends State<ClientMainView> {
-  static const _chat = 3;
+  static const _inicio = 0, _chat = 3;
 
   late int _currentIndex;
 
@@ -57,43 +57,51 @@ class _ClientMainViewState extends State<ClientMainView> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: [
-          // 0. Inicio
-          ClientHomeView(onNavigate: _irA),
+    // Botón atrás del teléfono: desde otra pestaña vuelve al Inicio; desde
+    // el Inicio sale de la app
+    return PopScope(
+      canPop: _currentIndex == _inicio,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _irA(_inicio);
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _currentIndex,
+          children: [
+            // 0. Inicio
+            ClientHomeView(onNavigate: _irA),
 
-          // 1. Mapa
-          const ClientMapView(),
+            // 1. Mapa
+            const ClientMapView(),
 
-          // 2. Pedidos
-          ClientOrdersView(onNavigate: _irA),
+            // 2. Pedidos
+            ClientOrdersView(onNavigate: _irA),
 
-          // 3. Chat
-          ClientChatView(controller: _chatList),
+            // 3. Chat
+            ClientChatView(controller: _chatList),
 
-          // 4. Perfil
-          const ClientProfileView(),
-        ],
-      ),
-      bottomNavigationBar: ListenableBuilder(
-        listenable: _chatList,
-        builder: (context, _) => BarraInferiorMarca(
-          indice: _currentIndex,
-          onTap: _irA,
-          items: [
-            const ItemBarra(Icons.home_outlined, Icons.home_rounded, 'Inicio'),
-            const ItemBarra(Icons.map_outlined, Icons.map_rounded, 'Mapa'),
-            const ItemBarra(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Pedidos'),
-            ItemBarra(
-              Icons.chat_bubble_outline_rounded,
-              Icons.chat_bubble_rounded,
-              'Chat',
-              insignia: _chatList.totalNoLeidos,
-            ),
-            const ItemBarra(Icons.person_outline_rounded, Icons.person_rounded, 'Perfil'),
+            // 4. Perfil
+            const ClientProfileView(),
           ],
+        ),
+        bottomNavigationBar: ListenableBuilder(
+          listenable: _chatList,
+          builder: (context, _) => BarraInferiorMarca(
+            indice: _currentIndex,
+            onTap: _irA,
+            items: [
+              const ItemBarra(Icons.home_outlined, Icons.home_rounded, 'Inicio'),
+              const ItemBarra(Icons.map_outlined, Icons.map_rounded, 'Mapa'),
+              const ItemBarra(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Pedidos'),
+              ItemBarra(
+                Icons.chat_bubble_outline_rounded,
+                Icons.chat_bubble_rounded,
+                'Chat',
+                insignia: _chatList.totalNoLeidos,
+              ),
+              const ItemBarra(Icons.person_outline_rounded, Icons.person_rounded, 'Perfil'),
+            ],
+          ),
         ),
       ),
     );

@@ -429,7 +429,11 @@ class _ChatViewState extends State<ChatView> {
                     if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator(color: AppColors.verde));
                     }
-                    final mensajes = snapshot.data!;
+                    // Si quien mira eliminó el chat antes, solo ve lo posterior
+                    final mensajes = [
+                      for (final m in snapshot.data!)
+                        if (widget.conversacion.muestraMensaje(m, soyTaller: widget.soyTaller)) m,
+                    ];
                     // Llegó algo nuevo con la conversación abierta: queda leído
                     if (mensajes.length != _ultimoTotal) {
                       _ultimoTotal = mensajes.length;

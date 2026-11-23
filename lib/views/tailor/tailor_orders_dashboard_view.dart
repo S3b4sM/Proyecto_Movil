@@ -197,12 +197,6 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
             fontSize: 20,
           ),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Color(0xFF314C3B)),
-            onPressed: _fetchPedidos,
-          ),
-        ],
       ),
       body: _isLoading
           ? const Center(

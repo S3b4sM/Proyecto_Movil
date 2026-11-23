@@ -43,21 +43,30 @@ class ClientChatListController extends ChangeNotifier {
 
   String nombreTaller(Conversacion c) => registroDe(c)?.tallerNombre ?? 'Taller';
 
+  /// Conversaciones que el cliente no eliminó de su lista (o que
+  /// reaparecieron con un mensaje nuevo).
+  List<Conversacion> get _activas =>
+      conversaciones.where((c) => c.visiblePara(soyTaller: false)).toList();
+
+  /// ¿Hay algún chat en la lista del cliente?
+  bool get hayChats => _activas.isNotEmpty;
+
   int get totalNoLeidos =>
-      conversaciones.fold(0, (suma, c) => suma + c.noLeidosCliente);
+      _activas.fold(0, (suma, c) => suma + c.noLeidosCliente);
 
   /// Conversaciones filtradas por nombre del taller, la de actividad más
   /// reciente primero.
   List<Conversacion> get visibles {
-    return conversaciones
+    return _activas
         .where((c) => coincideBusqueda(busqueda, [nombreTaller(c)]))
         .toList()
       ..sort((a, b) => b.actividad.compareTo(a.actividad));
   }
 
-  /// Talleres con los que aún no hay conversación (para "Nuevo chat").
+  /// Talleres sin chat en la lista (para "Nuevo chat"): también los que el
+  /// cliente eliminó, para poder volver a escribirles.
   List<Cliente> get talleresSinChat {
-    final conChat = conversaciones.map((c) => c.clienteId).toSet();
+    final conChat = _activas.map((c) => c.clienteId).toSet();
     return registros.where((r) => !conChat.contains(r.id)).toList()
       ..sort((a, b) => (a.tallerNombre ?? '').compareTo(b.tallerNombre ?? ''));
   }
@@ -125,6 +134,21 @@ class ClientChatListController extends ChangeNotifier {
       return (conversacion: conversacion, error: null);
     } catch (e) {
       return (conversacion: null, error: mensajeDeError(e));
+    }
+  }
+
+  /// Quita el chat de la lista del cliente; el taller conserva el
+  /// historial. Devuelve el error, o null si salió bien.
+  Future<String?> eliminar(Conversacion conversacion) async {
+    try {
+      await _chatService.eliminarConversacionParaMi(conversacion.id);
+      // Se oculta ya; la marca real llega después por tiempo real
+      conversaciones =
+          conversaciones.where((c) => c.id != conversacion.id).toList();
+      _notificar();
+      return null;
+    } catch (e) {
+      return mensajeDeError(e);
     }
   }
 

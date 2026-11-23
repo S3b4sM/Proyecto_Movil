@@ -168,6 +168,17 @@ class ChatService {
     });
   }
 
+  /// Quita el chat de la lista de quien llama (taller o cliente) sin
+  /// borrarlo para la otra parte. Si llega un mensaje nuevo, reaparece
+  /// solo con lo nuevo (RPC eliminar_conversacion_para_mi).
+  Future<void> eliminarConversacionParaMi(String conversacionId) async {
+    await _supabase.rpc('eliminar_conversacion_para_mi', params: {
+      'p_conversacion_id': conversacionId,
+    });
+  }
+
+  /// Borra la conversación y sus mensajes para las dos partes. Solo admin
+  /// o recepción (política RLS). La app usa [eliminarConversacionParaMi].
   Future<void> eliminarConversacion(String conversacionId) async {
     // Con RLS, un borrado no permitido no lanza error: no borra filas.
     final borradas = await _supabase
