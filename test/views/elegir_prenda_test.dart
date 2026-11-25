@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:modistapp/core/catalogo_medidas.dart';
 import 'package:modistapp/core/prendas.dart';
 import 'package:modistapp/views/medidas/elegir_prenda_view.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('elige blusa, quita y agrega medidas y continúa', (tester) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
@@ -70,5 +73,66 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('¿Qué prenda te vas a hacer?'), findsOneWidget);
+  });
+
+  testWidgets('escribe otra prenda, le agrega medidas y queda como opción', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    SeleccionPrenda? resultado;
+    Widget app() => MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async =>
+                    resultado = await elegirPrenda(context, genero: MeasuresCatalog.caballero),
+                child: const Text('abrir'),
+              ),
+            ),
+          ),
+        );
+    await tester.pumpWidget(app());
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Otra prenda'));
+    await tester.pumpAndSettle();
+    // No se repite una prenda de la lista
+    await tester.enterText(find.byType(TextFormField), 'camisa');
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Esa prenda ya está en la lista'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField), '  Guayabera ');
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Medidas para guayabera'), findsOneWidget);
+    // Sin medidas todavía: puede seguir a la ficha
+    expect(find.text('Continuar a la ficha'), findsOneWidget);
+
+    await tester.tap(find.text('Agregar otra medida'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cuello'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Medir 1 medida con la cámara'));
+    await tester.pumpAndSettle();
+
+    expect(resultado?.prenda?.nombre, 'Guayabera');
+    expect(resultado!.prenda!.esPropia, isTrue);
+    expect(resultado!.claves, ['cuello']);
+
+    // La próxima vez aparece en la lista, con su medida
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guayabera'), findsOneWidget);
+    expect(find.text('1 medida'), findsOneWidget);
+
+    // Se puede quitar de la lista
+    await tester.tap(find.byTooltip('Quitar prenda'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Quitar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guayabera'), findsNothing);
   });
 }

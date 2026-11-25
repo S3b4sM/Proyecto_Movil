@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'catalogo_medidas.dart';
 import 'medicion_corporal.dart';
@@ -13,6 +16,19 @@ class Prenda {
   final List<String> medidas;
 
   const Prenda(this.id, this.nombre, this.icono, this.medidas);
+
+  /// Prenda que escribió el usuario (no viene del catálogo).
+  factory Prenda.propia(String nombre, [List<String> medidas = const []]) {
+    final limpio = nombre.trim().replaceAll(RegExp(r'\s+'), ' ');
+    return Prenda(
+      '${CatalogoPrendas.prefijoPropia}${limpio.toLowerCase()}',
+      limpio,
+      Icons.design_services_rounded,
+      medidas,
+    );
+  }
+
+  bool get esPropia => id.startsWith(CatalogoPrendas.prefijoPropia);
 }
 
 /// Prendas que se pueden elegir antes de medirse, con sus medidas básicas
@@ -20,6 +36,8 @@ class Prenda {
 /// quitar o agregar medidas antes de tomarlas.
 class CatalogoPrendas {
   CatalogoPrendas._();
+
+  static const String prefijoPropia = 'propia:';
 
   static const List<Prenda> _dama = [
     Prenda('blusa', 'Blusa', Icons.checkroom_rounded, [
@@ -125,4 +143,51 @@ class SeleccionPrenda {
 
   List<String> get conCamara => CatalogoPrendas.conCamara(claves);
   List<String> get aMano => CatalogoPrendas.aMano(claves);
+}
+
+/// Prendas que el usuario escribió y guardó como opción (en este celular),
+/// con las medidas que eligió para ellas. Se guardan por género.
+class PrendasPropias {
+  PrendasPropias._();
+
+  static String _llave(String genero) => 'prendas_propias_$genero';
+
+  static Future<List<Prenda>> cargar(String genero) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final texto = prefs.getString(_llave(genero));
+      if (texto == null) return [];
+      return [
+        for (final e in jsonDecode(texto) as List)
+          Prenda.propia(e['nombre'] as String, List<String>.from(e['medidas'] as List)),
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Guarda (o actualiza, si ya existe con ese nombre) una prenda propia.
+  static Future<List<Prenda>> guardar(String genero, Prenda prenda) async {
+    final lista = [
+      for (final p in await cargar(genero))
+        if (p.id != prenda.id) p,
+      prenda,
+    ];
+    await _escribir(genero, lista);
+    return lista;
+  }
+
+  static Future<List<Prenda>> eliminar(String genero, Prenda prenda) async {
+    final lista = [for (final p in await cargar(genero)) if (p.id != prenda.id) p];
+    await _escribir(genero, lista);
+    return lista;
+  }
+
+  static Future<void> _escribir(String genero, List<Prenda> lista) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _llave(genero),
+      jsonEncode([for (final p in lista) {'nombre': p.nombre, 'medidas': p.medidas}]),
+    );
+  }
 }

@@ -13,7 +13,7 @@ import 'agenda/agenda_view.dart';
 import 'chat/abrir_chat.dart';
 import 'chat/tailor_chat_list_view.dart';
 import 'orders/pedido_detalle_view.dart';
-import 'tailor_clients_view.dart';
+import 'clients/tailor_clients_view.dart';
 import 'tailor_home_view.dart';
 import 'tailor_orders_dashboard_view.dart';
 import 'tailor_profile_view.dart';
@@ -133,7 +133,12 @@ class _TailorMainViewState extends State<TailorMainView> {
         onVerPerfil: _abrirNegocio,
         onNotificacion: _abrirNotificacion,
       ),
-      TailorClientsView(tallerId: widget.tallerId), // 1: Clientes
+      TailorClientsView(
+        // 1: Clientes
+        tallerId: widget.tallerId,
+        rol: widget.rol,
+        onEscribirCliente: (clienteId) => abrirChatConCliente(context, _chatController, clienteId),
+      ),
       TailorOrdersDashboardView(tallerId: widget.tallerId, rol: widget.rol), // 2: Pedidos
       AgendaView(
         // 3: Agenda

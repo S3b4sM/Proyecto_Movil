@@ -13,7 +13,7 @@ import '../tailor/agenda/agenda_view.dart';
 import '../tailor/chat/abrir_chat.dart';
 import '../tailor/chat/tailor_chat_list_view.dart';
 import '../tailor/orders/pedido_detalle_view.dart';
-import '../tailor/tailor_clients_view.dart';
+import '../tailor/clients/tailor_clients_view.dart';
 import '../tailor/tailor_orders_dashboard_view.dart';
 import '../tailor/tailor_profile_view.dart';
 import 'recepcion_hoy_view.dart';
@@ -115,7 +115,7 @@ class _RecepcionMainViewState extends State<RecepcionMainView> {
       ),
       AgendaView(tallerId: widget.tallerId, rol: _rol, onEscribirCliente: _escribirCliente),
       TailorOrdersDashboardView(tallerId: widget.tallerId, rol: _rol),
-      TailorClientsView(tallerId: widget.tallerId),
+      TailorClientsView(tallerId: widget.tallerId, rol: _rol, onEscribirCliente: _escribirCliente),
       TailorChatListView(controller: _chatController),
     ];
 
