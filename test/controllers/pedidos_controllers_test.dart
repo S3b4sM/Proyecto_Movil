@@ -8,6 +8,7 @@ import 'package:modistapp/models/pago.dart';
 import 'package:modistapp/models/pedido.dart';
 import 'package:modistapp/models/prenda.dart';
 import 'package:modistapp/models/usuario.dart';
+import 'package:modistapp/services/catalogo_service.dart';
 import 'package:modistapp/services/cliente_service.dart';
 import 'package:modistapp/services/pedido_service.dart';
 import 'package:modistapp/services/taller_service.dart';
@@ -82,7 +83,36 @@ class _PedidoServiceFalso extends PedidoService {
     String? observaciones,
   }) async {
     if (error != null) throw error!;
+    prendaUsada = prendaId;
     return _pedido('nuevo', EstadoPedido.pendiente, precio: precioTotal);
+  }
+
+  String? prendaUsada;
+}
+
+class _CatalogoServiceFalso extends CatalogoService {
+  _CatalogoServiceFalso() : super(client: _clienteFalso);
+
+  final creadas = <Prenda>[];
+
+  @override
+  Future<Prenda> crear({
+    required String tallerId,
+    required String nombre,
+    String? tipo,
+    String? descripcion,
+    double precioBase = 0,
+    String? imagenUrl,
+  }) async {
+    final p = Prenda(
+      id: 'nueva-${creadas.length}',
+      tallerId: tallerId,
+      nombre: nombre,
+      tipo: tipo,
+      precioBase: precioBase,
+    );
+    creadas.add(p);
+    return p;
   }
 }
 
@@ -200,19 +230,26 @@ void main() {
       expect(c.progresoPago, 1);
     });
 
-    test('el sastre no ve finanzas ni puede eliminar', () async {
+    test('el sastre no ve finanzas; elimina solo pedidos no terminados', () async {
       final service = _PedidoServiceFalso(pagos: [
         Pago(id: 'a', pedidoId: 'p1', monto: 1, createdAt: _hoy),
       ]);
-      final c = PedidoDetalleController(
-        pedido: _pedido('p1', EstadoPedido.pendiente),
-        rol: AppRole.tailor,
-        pedidoService: service,
-      );
+      PedidoDetalleController de(EstadoPedido estado) => PedidoDetalleController(
+            pedido: _pedido('p1', estado),
+            rol: AppRole.tailor,
+            pedidoService: service,
+          );
+      final c = de(EstadoPedido.pendiente);
       await c.cargarPagos();
       expect(c.puedeVerFinanzas, isFalse);
-      expect(c.puedeEliminar, isFalse);
       expect(c.pagos, isEmpty);
+      expect(c.puedeEliminar, isTrue);
+      expect(de(EstadoPedido.enProceso).puedeEliminar, isTrue);
+      expect(de(EstadoPedido.terminado).puedeEliminar, isFalse);
+      expect(de(EstadoPedido.entregado).puedeEliminar, isFalse);
+
+      expect(await c.eliminar(), isNull);
+      expect(service.eliminado, isTrue);
     });
 
     test('devuelve el error legible si falla', () async {
@@ -246,6 +283,37 @@ void main() {
       expect(await c.crear(clienteId: 'c1', precioTotal: 120000), isNull);
       expect(c.creado?.precioTotal, 120000);
       expect(c.guardando, isFalse);
+    });
+
+    test('ofrece prendas comunes y agrega una nueva con su precio', () async {
+      final catalogo = _CatalogoServiceFalso();
+      final pedidos = _PedidoServiceFalso();
+      final c = NuevoPedidoController(
+        tallerId: 't1',
+        clienteService: _ClienteServiceFalso(),
+        tallerService: _TallerServiceFalso(),
+        pedidoService: pedidos,
+        catalogoService: catalogo,
+      );
+      await c.cargar();
+      // "Traje" ya está en el catálogo: no se repite entre las comunes
+      expect(c.comunesDisponibles, contains('Pantalón'));
+      expect(c.comunesDisponibles, isNot(contains('Traje')));
+      expect(c.nombresUsados, containsAll(['traje', 'blusa']));
+
+      // Agregar una prenda o servicio con su precio
+      expect(await c.agregarPrenda('Guayabera', 90000), isNull);
+      expect(c.agregada?.nombre, 'Guayabera');
+      expect(c.agregada?.tipo, Prenda.tipoServicio);
+      expect(c.precioDe(c.agregada!.id), 90000);
+      expect(c.prendas.map((p) => p.nombre), ['Guayabera', 'Traje']);
+
+      // Una prenda común se agrega al catálogo al guardar el pedido
+      expect(await c.crear(clienteId: 'c1', prendaComun: 'Pantalón', precioTotal: 60000), isNull);
+      expect(catalogo.creadas.last.nombre, 'Pantalón');
+      expect(catalogo.creadas.last.precioBase, 60000);
+      expect(pedidos.prendaUsada, catalogo.creadas.last.id);
+      expect(c.comunesDisponibles, isNot(contains('Pantalón')));
     });
   });
 

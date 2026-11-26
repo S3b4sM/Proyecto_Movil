@@ -9,7 +9,7 @@ import '../../models/pedido.dart';
 import '../../models/usuario.dart';
 import '../../services/pedido_service.dart';
 import 'orders/pedido_detalle_view.dart';
-import 'widgets/create_order_bottom_sheet.dart';
+import 'orders/nuevo_pedido_sheet.dart';
 
 class TailorOrdersDashboardView extends StatefulWidget {
   final String tallerId;
@@ -161,16 +161,56 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
     _fetchPedidos();
   }
 
-  void _abrirModalCrearPedido() {
-    showModalBottomSheet(
+  Future<void> _abrirModalCrearPedido() async {
+    final creado = await mostrarNuevoPedido(context, widget.tallerId);
+    if (creado != null) _fetchPedidos();
+  }
+
+  /// El sastre borra los pedidos pendientes o en proceso; admin y
+  /// recepción, cualquiera (igual que las políticas RLS).
+  bool _puedeEliminar(String estado) =>
+      widget.rol == AppRole.admin ||
+      widget.rol == AppRole.receptionist ||
+      estado == EstadoPedido.pendiente.valor ||
+      estado == EstadoPedido.enProceso.valor;
+
+  Future<void> _eliminarPedido(Map<String, dynamic> pedido) async {
+    final estado = pedido['estado'] as String? ?? 'Pendiente';
+    final messenger = ScaffoldMessenger.of(context);
+    if (!_puedeEliminar(estado)) {
+      messenger.showSnackBar(const SnackBar(
+        content: Text('Un pedido terminado o entregado no se puede eliminar.'),
+      ));
+      return;
+    }
+    final confirmar = await showDialog<bool>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => CreateOrderBottomSheet(
-        tallerId: widget.tallerId,
-        onOrderCreated: _fetchPedidos,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar pedido'),
+        content: const Text('Se borrarán también sus pagos. Esta acción no se puede deshacer.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB3261E)),
+            child: const Text('Eliminar'),
+          ),
+        ],
       ),
     );
+    if (confirmar != true) return;
+    try {
+      await PedidoService().eliminarPedido(pedido['id'] as String);
+      if (!mounted) return;
+      setState(() => _pedidos.removeWhere((p) => p['id'] == pedido['id']));
+      messenger.showSnackBar(const SnackBar(
+        content: Text('Pedido eliminado'),
+        backgroundColor: Color(0xFF314C3B),
+      ));
+      _fetchPedidos();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(mensajeDeError(e))));
+    }
   }
 
   @override
@@ -442,6 +482,7 @@ class _TailorOrdersDashboardViewState extends State<TailorOrdersDashboardView> {
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: () => _abrirDetalle(pedido['id'] as String),
+          onLongPress: () => _eliminarPedido(pedido),
           child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(

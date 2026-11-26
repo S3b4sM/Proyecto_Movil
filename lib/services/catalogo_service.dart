@@ -16,13 +16,15 @@ class CatalogoService {
 
   static const String _bucket = 'talleres_media';
 
-  /// Trabajos activos del catálogo, los más recientes primero.
+  /// Trabajos activos del catálogo, los más recientes primero. No incluye
+  /// las prendas o servicios agregados desde un pedido (no tienen foto).
   Future<List<Prenda>> obtenerCatalogo(String tallerId) async {
     final data = await _supabase
         .from('catalogo_prendas')
         .select()
         .eq('taller_id', tallerId)
         .eq('activo', true)
+        .or('tipo.is.null,tipo.neq.${Prenda.tipoServicio}')
         .order('created_at', ascending: false);
     return data.map(Prenda.fromJson).toList();
   }

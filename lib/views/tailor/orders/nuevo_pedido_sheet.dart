@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../controllers/nuevo_pedido_controller.dart';
 import '../../../core/app_colors.dart';
-import '../../../core/formatos.dart';
 import '../../../models/pedido.dart';
 import '../../../shared/widgets/formulario_widgets.dart';
 
@@ -36,8 +35,17 @@ class _NuevoPedidoSheetState extends State<NuevoPedidoSheet> {
   final _notasCtrl = TextEditingController();
 
   String? _clienteId;
-  String? _prendaId;
+
+  /// Valor elegido en "Prenda o servicio": el id de una prenda del
+  /// catálogo, [_comun] + nombre de una prenda común, o null.
+  String? _prenda;
   DateTime? _fechaEntrega;
+
+  static const String _comun = 'comun:';
+  static const String _agregar = '__agregar__';
+
+  /// Para volver a dibujar el selector con la prenda recién agregada.
+  int _versionSelector = 0;
 
   @override
   void initState() {
@@ -55,9 +63,43 @@ class _NuevoPedidoSheetState extends State<NuevoPedidoSheet> {
     super.dispose();
   }
 
-  void _elegirPrenda(String? prendaId) {
-    setState(() => _prendaId = prendaId);
-    final precio = _controller.precioDe(prendaId);
+  void _elegirPrenda(String? valor) {
+    if (valor == _agregar) {
+      _agregarPrenda();
+      return;
+    }
+    setState(() => _prenda = valor);
+    final precio = _controller.precioDe(valor);
+    if (precio > 0) _precioCtrl.text = precio.round().toString();
+  }
+
+  /// Agrega al catálogo una prenda o servicio con su precio y lo elige.
+  Future<void> _agregarPrenda() async {
+    final anterior = _prenda;
+    // El selector no se queda en "Agregar..."
+    setState(() => _versionSelector++);
+    final datos = await showDialog<(String, double)>(
+      context: context,
+      builder: (_) => _DialogoPrendaPedido(nombresUsados: _controller.nombresUsados),
+    );
+    if (datos == null || !mounted) {
+      setState(() => _prenda = anterior);
+      return;
+    }
+    final (nombre, precio) = datos;
+    final error = await _controller.agregarPrenda(nombre, precio);
+    if (!mounted) return;
+    if (error != null) {
+      setState(() => _prenda = anterior);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error), backgroundColor: AppColors.error),
+      );
+      return;
+    }
+    setState(() {
+      _prenda = _controller.agregada!.id;
+      _versionSelector++;
+    });
     if (precio > 0) _precioCtrl.text = precio.round().toString();
   }
 
@@ -66,7 +108,8 @@ class _NuevoPedidoSheetState extends State<NuevoPedidoSheet> {
 
     final error = await _controller.crear(
       clienteId: _clienteId!,
-      prendaId: _prendaId,
+      prendaId: _prenda != null && !_prenda!.startsWith(_comun) ? _prenda : null,
+      prendaComun: _prenda != null && _prenda!.startsWith(_comun) ? _prenda!.substring(_comun.length) : null,
       precioTotal: parsearPrecio(_precioCtrl.text),
       fechaEntrega: _fechaEntrega,
       observaciones: _notasCtrl.text,
@@ -141,25 +184,36 @@ class _NuevoPedidoSheetState extends State<NuevoPedidoSheet> {
             validator: (valor) => valor == null ? 'Elige un cliente' : null,
           ),
           const SizedBox(height: 14),
+          // Solo el nombre: el precio va en su propio campo
           DropdownButtonFormField<String?>(
-            initialValue: _prendaId,
+            key: ValueKey('prenda-$_versionSelector'),
+            initialValue: _prenda,
             isExpanded: true,
+            menuMaxHeight: 420,
             decoration: decoracionCampo(
-              'Prenda o servicio (opcional)',
+              'Prenda o servicio',
               Icons.checkroom_outlined,
             ),
             items: [
-              const DropdownMenuItem<String?>(
-                value: null,
-                child: Text('Sin prenda del catálogo'),
-              ),
               for (final p in _controller.prendas)
-                DropdownMenuItem<String?>(
-                  value: p.id,
-                  child: Text('${p.nombre} · ${moneda(p.precioBase)}'),
+                DropdownMenuItem<String?>(value: p.id, child: Text(p.nombre)),
+              for (final n in _controller.comunesDisponibles)
+                DropdownMenuItem<String?>(value: '$_comun$n', child: Text(n)),
+              const DropdownMenuItem<String?>(
+                value: _agregar,
+                child: Row(
+                  children: [
+                    Icon(Icons.add_circle_outline_rounded, color: AppColors.verde, size: 20),
+                    SizedBox(width: 8),
+                    Text(
+                      'Agregar prenda o servicio',
+                      style: TextStyle(color: AppColors.verde, fontWeight: FontWeight.bold),
+                    ),
+                  ],
                 ),
+              ),
             ],
-            onChanged: _elegirPrenda,
+            onChanged: _controller.guardando ? null : _elegirPrenda,
           ),
           const SizedBox(height: 14),
           TextFormField(
@@ -189,6 +243,85 @@ class _NuevoPedidoSheetState extends State<NuevoPedidoSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Pide el nombre y el precio de una prenda o servicio nuevo.
+class _DialogoPrendaPedido extends StatefulWidget {
+  /// Nombres en minúscula que ya están en la lista.
+  final Set<String> nombresUsados;
+
+  const _DialogoPrendaPedido({required this.nombresUsados});
+
+  @override
+  State<_DialogoPrendaPedido> createState() => _DialogoPrendaPedidoState();
+}
+
+class _DialogoPrendaPedidoState extends State<_DialogoPrendaPedido> {
+  final _formulario = GlobalKey<FormState>();
+  final _nombre = TextEditingController();
+  final _precio = TextEditingController();
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    _precio.dispose();
+    super.dispose();
+  }
+
+  void _aceptar() {
+    if (!_formulario.currentState!.validate()) return;
+    final nombre = _nombre.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    Navigator.pop(context, (nombre, parsearPrecio(_precio.text)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Agregar prenda o servicio'),
+      content: Form(
+        key: _formulario,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _nombre,
+              autofocus: true,
+              textCapitalization: TextCapitalization.sentences,
+              maxLength: 60,
+              decoration: const InputDecoration(
+                labelText: 'Nombre',
+                hintText: 'Ej: Guayabera, cambio de cremallera',
+              ),
+              validator: (v) {
+                final t = (v ?? '').trim();
+                if (t.isEmpty) return 'Escribe el nombre';
+                if (widget.nombresUsados.contains(t.toLowerCase())) return 'Ya está en la lista';
+                return null;
+              },
+            ),
+            TextFormField(
+              controller: _precio,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: 'Precio (opcional)',
+                prefixText: r'$ ',
+              ),
+              onFieldSubmitted: (_) => _aceptar(),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        FilledButton(
+          onPressed: _aceptar,
+          style: FilledButton.styleFrom(backgroundColor: AppColors.verde),
+          child: const Text('Agregar'),
+        ),
+      ],
     );
   }
 }

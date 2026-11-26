@@ -1,5 +1,9 @@
 /// Prenda o servicio del catálogo de un taller (tabla catalogo_prendas).
 class Prenda {
+  /// Tipo de las prendas o servicios que se agregan desde el formulario de
+  /// un pedido (sin foto): no se muestran en el catálogo de trabajos.
+  static const String tipoServicio = 'servicio_pedido';
+
   final String id;
   final String tallerId;
   final String nombre;

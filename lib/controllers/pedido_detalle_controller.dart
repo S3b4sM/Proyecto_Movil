@@ -31,7 +31,12 @@ class PedidoDetalleController extends ChangeNotifier {
   bool get puedeVerFinanzas =>
       rol == AppRole.admin || rol == AppRole.receptionist;
 
-  bool get puedeEliminar => puedeVerFinanzas;
+  /// Igual que las políticas RLS: admin y recepción eliminan cualquier
+  /// pedido; el sastre, los que aún no están terminados.
+  bool get puedeEliminar =>
+      puedeVerFinanzas ||
+      pedido.estado == EstadoPedido.pendiente ||
+      pedido.estado == EstadoPedido.enProceso;
 
   double get totalPagado => pagos.fold(0, (suma, p) => suma + p.monto);
 
