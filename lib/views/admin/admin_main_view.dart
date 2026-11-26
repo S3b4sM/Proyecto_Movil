@@ -27,7 +27,7 @@ class _AdminMainViewState extends State<AdminMainView> {
 
   // Conversaciones del taller para la pestaña Chats (la misma lista que
   // usan el sastre y la recepción: tiempo real, nuevo chat y eliminar)
-  late final ChatListController _chatController = ChatListController(
+  late final ChatListController _chatController = ChatListController( 
     tallerId: widget.tallerId,
     rol: AppRole.admin,
   );
