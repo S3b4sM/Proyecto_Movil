@@ -1,7 +1,7 @@
 -- =====================================================================
 -- Chat: eliminar una conversación solo para mí
 -- =====================================================================
--- Ejecutar una vez, después de 20261116090000_seguridad.sql:
+-- Ejecutar una vez, después de 20261115090000_recepcion.sql:
 --   Supabase Dashboard -> SQL Editor -> pegar todo el archivo -> Run
 -- Se puede ejecutar más de una vez sin errores. Solo agrega cosas; no
 -- borra datos.

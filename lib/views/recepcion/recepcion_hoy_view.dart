@@ -251,7 +251,10 @@ class _RecepcionHoyViewState extends State<RecepcionHoyView> {
                 },
                 accion: entregar && p.pedido.estado == EstadoPedido.terminado
                     ? TextButton(
-                        onPressed: () => avisarPrendaLista(ctx, p.pedido),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          avisarPrendaLista(context, p.pedido);
+                        },
                         child: const Text('AVISAR', style: TextStyle(letterSpacing: 1.2)),
                       )
                     : null,
