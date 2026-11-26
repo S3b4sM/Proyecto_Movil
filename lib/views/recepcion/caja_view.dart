@@ -77,7 +77,11 @@ class _CajaViewState extends State<CajaView> {
     try {
       await _servicio.cerrarCaja(widget.tallerId, _dia, totales, notas: texto);
       messenger.showSnackBar(const SnackBar(content: Text('Caja cerrada. El administrador ya puede verla.')));
-      setState(() => _cierres = _cierresSeguros());
+      if (mounted) {
+        setState(() {
+          _cierres = _cierresSeguros();
+        });
+      }
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(mensajeDeError(e)), backgroundColor: AppColors.error));
     } finally {

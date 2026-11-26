@@ -28,7 +28,18 @@ Future<void> avisarPrendaLista(BuildContext context, Pedido pedido) async {
       pedido,
       '✨ ¡Tu prenda está lista! ${pedido.encargo}. Puedes pasar a recogerla en nuestro horario de atención.',
     );
-    messenger.showSnackBar(SnackBar(content: Text('Le avisamos a ${pedido.clienteNombre ?? 'el cliente'} por el chat.')));
+    messenger.showSnackBar(
+      SnackBar(
+        backgroundColor: AppColors.musgo,
+        content: Row(
+          children: [
+            const Icon(Icons.check_circle_rounded, color: Colors.white),
+            const SizedBox(width: 12),
+            Expanded(child: Text('Aviso enviado: ${pedido.clienteNombre ?? 'el cliente'} ya sabe que su prenda está lista.')),
+          ],
+        ),
+      ),
+    );
   } catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(mensajeDeError(e)), backgroundColor: AppColors.error));
   }
