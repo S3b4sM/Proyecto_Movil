@@ -1,0 +1,11 @@
+workflows:
+  flutter-tests:
+    name: Pruebas Modistapp
+    max_build_duration: 15
+    environment:
+      flutter: stable
+    scripts:
+      - name: Instalar dependencias
+        script: flutter pub get
+      - name: Ejecutar pruebas unitarias
+        script: flutter test
